@@ -32,6 +32,7 @@ build/
 ### VS Code ###
 .vscode/
 *.pyc
+/PythonBackend/.idea
 
 # Local secrets and runtime files
 .env
