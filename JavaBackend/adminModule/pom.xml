@@ -23,6 +23,15 @@
 	</properties>
 
 	<dependencies>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-web</artifactId>
+		</dependency>
+		<dependency>
+        <groupId>top.movie.recommendation</groupId>
+        <artifactId>RecommendationModule</artifactId>
+        <version>0.0.1-SNAPSHOT</version> <!-- 填入正确的版本号哦 -->
+    </dependency>
 	</dependencies>
 
 	<build>
