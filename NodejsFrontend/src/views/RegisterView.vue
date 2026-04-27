@@ -1,5 +1,8 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
 
 const step = ref(1)
 
@@ -27,13 +30,91 @@ const steps = [
 ]
 
 const isLastStep = computed(() => step.value === steps.length)
+const loading = ref(false)
+const errorMessage = ref('')
+const successMessage = ref('')
+
+const clearMessages = () => {
+  errorMessage.value = ''
+  successMessage.value = ''
+}
+
+const validateAccount = () => {
+  if (!account.value.username.trim()) return '请输入用户名'
+  if (!account.value.password.trim()) return '请输入密码'
+  if (!account.value.confirm.trim()) return '请再次输入密码'
+  if (account.value.password !== account.value.confirm) return '两次输入的密码不一致'
+  return ''
+}
 
 const next = () => {
+  clearMessages()
+  if (step.value === 1) {
+    const validationError = validateAccount()
+    if (validationError) {
+      errorMessage.value = validationError
+      return
+    }
+  }
+
   if (step.value < steps.length) step.value += 1
 }
 
 const prev = () => {
+  clearMessages()
   if (step.value > 1) step.value -= 1
+}
+
+const submitRegister = async () => {
+  clearMessages()
+
+  const validationError = validateAccount()
+  if (validationError) {
+    errorMessage.value = validationError
+    step.value = 1
+    return
+  }
+
+  loading.value = true
+
+  try {
+    const response = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        username: account.value.username.trim(),
+        email: account.value.email.trim(),
+        password: account.value.password,
+        confirmPassword: account.value.confirm,
+      }),
+    })
+    const result = await response.json()
+
+    if (!response.ok || !result.success) {
+      errorMessage.value = result.message || '注册失败'
+      return
+    }
+
+    successMessage.value = `${result.message || '注册成功'}，即将前往登录页`
+    window.setTimeout(() => {
+      router.push('/login')
+    }, 800)
+  } catch (error) {
+    errorMessage.value = '无法连接注册服务，请确认后端已启动'
+  } finally {
+    loading.value = false
+  }
+}
+
+const handlePrimaryAction = () => {
+  if (isLastStep.value) {
+    submitRegister()
+    return
+  }
+
+  next()
 }
 </script>
 
@@ -99,9 +180,18 @@ const prev = () => {
 
     <div class="form-actions">
       <button class="ghost-btn" type="button" @click="prev" :disabled="step === 1">上一步</button>
-      <button class="primary-btn" type="button" @click="next">
-        {{ isLastStep ? '提交注册' : '下一步' }}
+      <button class="primary-btn" type="button" @click="handlePrimaryAction" :disabled="loading">
+        {{ loading ? '提交中...' : isLastStep ? '提交注册' : '下一步' }}
       </button>
     </div>
+
+    <p
+      v-if="errorMessage || successMessage"
+      class="muted"
+      :style="{ color: errorMessage ? '#b42318' : '#137333', marginTop: '12px' }"
+      role="alert"
+    >
+      {{ errorMessage || successMessage }}
+    </p>
   </div>
 </template>

@@ -1,12 +1,73 @@
 <script setup>
 import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
+
+const router = useRouter()
 
 const form = ref({
-  email: '',
+  username: '',
   password: '',
   remember: true,
 })
+
+const loading = ref(false)
+const errorMessage = ref('')
+const successMessage = ref('')
+
+const clearMessages = () => {
+  errorMessage.value = ''
+  successMessage.value = ''
+}
+
+const validateForm = () => {
+  if (!form.value.username.trim()) return '请输入用户名'
+  if (!form.value.password.trim()) return '请输入密码'
+  return ''
+}
+
+const handleLogin = async () => {
+  clearMessages()
+
+  const validationError = validateForm()
+  if (validationError) {
+    errorMessage.value = validationError
+    return
+  }
+
+  loading.value = true
+
+  try {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        username: form.value.username.trim(),
+        password: form.value.password,
+      }),
+    })
+    const result = await response.json()
+
+    if (!response.ok || !result.success) {
+      errorMessage.value = result.message || '登录失败'
+      return
+    }
+
+    if (form.value.remember && result.data) {
+      localStorage.setItem('movie-rec-current-user', JSON.stringify(result.data))
+    }
+
+    successMessage.value = result.message || '登录成功'
+    window.setTimeout(() => {
+      router.push('/')
+    }, 600)
+  } catch (error) {
+    errorMessage.value = '无法连接登录服务，请确认后端已启动'
+  } finally {
+    loading.value = false
+  }
+}
 </script>
 
 <template>
@@ -19,23 +80,33 @@ const form = ref({
         </div>
         <RouterLink class="link" to="/register">还没有账号？</RouterLink>
       </header>
-      <form class="form-grid">
+      <form class="form-grid" @submit.prevent="handleLogin">
         <div class="field">
-          <label>邮箱</label>
-          <input v-model="form.email" type="email" placeholder="you@example.com" />
+          <label>用户名</label>
+          <input v-model="form.username" autocomplete="username" placeholder="请输入用户名" />
         </div>
         <div class="field">
           <label>密码</label>
-          <input v-model="form.password" type="password" placeholder="••••••••" />
+          <input v-model="form.password" type="password" autocomplete="current-password" placeholder="••••••••" />
         </div>
         <div class="field">
           <label class="row">
             <input v-model="form.remember" type="checkbox" /> 记住我
           </label>
         </div>
+        <p
+          v-if="errorMessage || successMessage"
+          class="muted"
+          :style="{ color: errorMessage ? '#b42318' : '#137333' }"
+          role="alert"
+        >
+          {{ errorMessage || successMessage }}
+        </p>
         <div class="form-actions">
           <RouterLink class="ghost-btn" to="/forgot-password">忘记密码？</RouterLink>
-          <button class="primary-btn" type="button">登录</button>
+          <button class="primary-btn" type="submit" :disabled="loading">
+            {{ loading ? '登录中...' : '登录' }}
+          </button>
         </div>
       </form>
     </div>
