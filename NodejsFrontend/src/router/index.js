@@ -6,6 +6,7 @@ const RegisterView = () => import('../views/RegisterView.vue')
 const ForgotPasswordView = () => import('../views/ForgotPasswordView.vue')
 const ProfileView = () => import('../views/ProfileView.vue')
 const SettingsView = () => import('../views/SettingsView.vue')
+const SearchView = () => import('../views/SearchView.vue')
 const ActorDetailView = () => import('../views/ActorDetailView.vue')
 const MovieDetailView = () => import('../views/MovieDetailView.vue')
 const RoleDetailView = () => import('../views/RoleDetailView.vue')
@@ -22,6 +23,7 @@ const router = createRouter({
     { path: '/forgot-password', name: 'forgot', component: ForgotPasswordView },
     { path: '/profile', name: 'profile', component: ProfileView },
     { path: '/settings', name: 'settings', component: SettingsView },
+    { path: '/search', name: 'search', component: SearchView },
     { path: '/actor/:id', name: 'actor', component: ActorDetailView },
     { path: '/movie/:id', name: 'movie', component: MovieDetailView },
     { path: '/role/:id', name: 'role', component: RoleDetailView },

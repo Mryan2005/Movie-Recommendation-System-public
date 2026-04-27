@@ -1,8 +1,11 @@
 <script setup>
 import { nextTick, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import ActorDetailView from './ActorDetailView.vue'
 import { defaultActor, getActorDetail } from '../data/actorProfiles'
+
+const router = useRouter()
+const searchKeyword = ref('')
 
 const featured = [
   { title: '沙丘2', score: 9.1, tags: ['科幻', '史诗', 'IMAX'] },
@@ -27,6 +30,12 @@ const showActorDetail = ref(false)
 const selectedActor = ref(null)
 const actorError = ref('')
 const lastActorButton = ref(null)
+
+const submitSearch = () => {
+  const keyword = searchKeyword.value.trim()
+  if (!keyword) return
+  router.push({ path: '/search', query: { q: keyword } })
+}
 
 const openActorDetail = (actorName, event) => {
   const detail = getActorDetail(actorName)
@@ -58,11 +67,17 @@ const closeActorDetail = () => {
         <p class="hero-sub">
           基于你喜欢的题材、演员和观影记录，给出个性化的电影推荐。开启沉浸式的观影旅程。
         </p>
-        <div class="search-bar">
+        <form class="search-bar" role="search" @submit.prevent="submitSearch">
           <span class="chip">🔍</span>
-          <input placeholder="搜索电影、演员或标签..." />
-          <a class="primary-btn" href="#hot">发现热榜</a>
-        </div>
+          <input
+            v-model="searchKeyword"
+            type="search"
+            placeholder="搜索电影、演员或角色..."
+            aria-label="搜索关键词"
+            @keydown.enter.prevent="submitSearch"
+          />
+          <button class="primary-btn" type="submit">搜索</button>
+        </form>
         <div class="tag-row">
           <span class="chip">🔥 科幻</span>
           <span class="chip">🎭 剧情</span>
