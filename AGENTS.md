@@ -8,7 +8,7 @@
 
 所有在此仓库中运行的 Code Agent，在生成、修改或重构代码时，必须严格遵循以下规范：
 
-- **技术栈**：TypeScript (严格模式), Node.js (v22.16.0+), Vue (3.5.30), Vite (5.0.8), Java (21), Python (3.11), Spring Boot (3.5.14)
+- **技术栈**：TypeScript (严格模式), Node.js (v22.16.0+), Vue (3.5.30), Vite (5.0.8), Java (21), Python (3.11), Spring Boot (3.5.14)，MyBatis，Prisma, MySQL, Tailwind CSS, JWT。
 - **命名与风格**：变量与函数命名使用 `camelCase`，类名使用 `PascalCase`。Python 代码需严格遵循 PEP 8 规范。
 - **注释规则**：避免为自解释的代码编写冗余注释；针对复杂的业务逻辑、算法或公共方法，必须使用 JSDoc、JavaDoc 或 Python Docstring 进行标准说明。
 - **提交规范**：每次代码变更必须生成符合 Conventional Commits（约定式提交）规范的 Commit Message。
@@ -32,6 +32,8 @@
   - 重构前必须进行行为分析，**严禁改变原有的业务逻辑与输入输出**。
   - 重点降低函数的圈复杂度（Cyclomatic Complexity）。
   - 主动识别重复代码并提取为高内聚的公共函数。
+  - 用户登录用的是 JWT 认证，组件中涉及用户信息的部分必须通过全局状态管理（如 Pinia）获取，**禁止**直接从 Props 或组件内部状态存储用户信息。
+  - 用户注册密码需要使用加密算法进行处理，**禁止**明文存储。
 * **指令示例 (Prompt)**：
   > "请作为重构工程师，分析并优化 `JavaBackend/RecommendationModule/...` 中的推荐处理函数，提取出过长且重复的条件判断逻辑。"
 
@@ -52,6 +54,8 @@
   - 强制使用 Vue 3 的组合式 API (`<script setup>`)。
   - 样式实现统一使用 Tailwind CSS，**严禁**使用内联样式 (Inline Styles)。
   - 组件的 Props 与 Emits 必须定义清晰的 TypeScript 接口约束。
+  - 用户登录用的是 JWT 认证，组件中涉及用户信息的部分必须通过全局状态管理（如 Pinia）获取，**禁止**直接从 Props 或组件内部状态存储用户信息。
+  - 用户注册密码需要使用加密算法进行处理，**禁止**明文存储。
 * **指令示例 (Prompt)**：
   > "请作为前端开发代理，使用 Tailwind CSS 编写一个带有加载状态的电影海报卡片组件，需包含 movieInfo 对象和 onHover 事件的 TypeScript 类型定义。"
 

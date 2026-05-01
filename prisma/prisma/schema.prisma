@@ -39,6 +39,8 @@ model User {
   userFavoriteAnimeCharacters UserFavoriteAnimeCharacter[]
 
   userFavoriteActors UserFavoriteActor[]
+
+  userSearchHistories UserSearchHistory[]
 }
 
 // movie
@@ -223,4 +225,13 @@ model UserFavoriteActor {
   actor Actor @relation(fields: [actor_id], references: [id])
 
   @@id([user_id, actor_id])
+}
+
+model UserSearchHistory {
+  id Int @id @default(autoincrement())
+  user_id Int
+  keyword String @db.VarChar(255)
+  search_time DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id])
 }
