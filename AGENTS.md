@@ -108,5 +108,6 @@
 在生成代码前如需获取项目背景知识，请优先检索以下路径：
 
 - **数据库结构定义**：`prisma/prisma/schema.prisma`
+- **数据库的`DATABASE_URL`**：`prisma/prisma/.env`的`DATABASE_URL`，`DATABASE_URL`要转化为对应的SpringBoot的数据库连接的参数和URL
 - **全局状态与契约**：全局错误码及异常定义请参考 `docs/errors.md` 或后端的 Exception 拦截器。
 - **接口契约**：RESTful API 的完整定义与规范位于 `docs/api.md`。
