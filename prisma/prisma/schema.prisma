@@ -31,6 +31,14 @@ model User {
   userRateMovies UserRateMovie[]
 
   userRateAnimeCharacters UserRateAnimeCharacter[]
+
+  userRateActors UserRateActor[]
+
+  userFavoriteMovies UserFavoriteMovie[]
+
+  userFavoriteAnimeCharacters UserFavoriteAnimeCharacter[]
+
+  userFavoriteActors UserFavoriteActor[]
 }
 
 // movie
@@ -80,6 +88,10 @@ model Movie {
   movieAndAnimeCharacters MovieAndAnimeCharacter[]
 
   userRateMovies UserRateMovie[]
+
+  movieAndActors MovieAndActor[]
+
+  userFavoriteMovies UserFavoriteMovie[]
 }
 
 // anime_characters
@@ -103,11 +115,29 @@ model AnimeCharacter {
   movieAndAnimeCharacters MovieAndAnimeCharacter[]
 
   userRateAnimeCharacters UserRateAnimeCharacter[]
+
+  movieAndActors MovieAndActor[]
+
+  userFavoriteAnimeCharacters UserFavoriteAnimeCharacter[]
+}
+
+model Actor {
+  id Int @id @default(autoincrement())
+  name String @db.VarChar(255)
+  introduction String @db.Text
+  image_url String @db.VarChar(2048)
+
+  movieAndActors MovieAndActor[]
+
+  userRateActors UserRateActor[]
+
+  userFavoriteActors UserFavoriteActor[]
 }
 
 model MovieAndAnimeCharacter {
   movie_id Int
   anime_character_id Int
+  cvName String @db.VarChar(255)
 
   movie Movie @relation(fields: [movie_id], references: [id])
   anime_character AnimeCharacter @relation(fields: [anime_character_id], references: [id])
@@ -137,4 +167,60 @@ model UserRateAnimeCharacter {
   anime_character AnimeCharacter @relation(fields: [anime_character_id], references: [id])
 
   @@id([user_id, anime_character_id])
+}
+
+model MovieAndActor {
+  movie_id Int
+  actor_id Int
+  type String @db.VarChar(255) // 如果是配音演员，需注明在下面关联角色
+  role String @db.VarChar(255) // 角色名称
+  anime_character_id Int
+
+  movie Movie @relation(fields: [movie_id], references: [id])
+  actor Actor @relation(fields: [actor_id], references: [id])
+  anime_character AnimeCharacter @relation(fields: [anime_character_id], references: [id])
+
+  @@id([movie_id, actor_id])
+}
+
+model UserRateActor {
+  user_id Int
+  actor_id Int
+  rating Int
+  rationale String @db.Text
+
+  user User @relation(fields: [user_id], references: [id])
+  actor Actor @relation(fields: [actor_id], references: [id])
+
+  @@id([user_id, actor_id])
+}
+
+model UserFavoriteMovie {
+  user_id Int
+  movie_id Int
+
+  user User @relation(fields: [user_id], references: [id])
+  movie Movie @relation(fields: [movie_id], references: [id])
+
+  @@id([user_id, movie_id])
+}
+
+model UserFavoriteAnimeCharacter {
+  user_id Int
+  anime_character_id Int
+
+  user User @relation(fields: [user_id], references: [id])
+  anime_character AnimeCharacter @relation(fields: [anime_character_id], references: [id])
+
+  @@id([user_id, anime_character_id])
+}
+
+model UserFavoriteActor {
+  user_id Int
+  actor_id Int
+
+  user User @relation(fields: [user_id], references: [id])
+  actor Actor @relation(fields: [actor_id], references: [id])
+
+  @@id([user_id, actor_id])
 }
