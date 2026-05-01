@@ -26,6 +26,7 @@
 在日常开发中，Agent 可被划分为以下特定角色。开发者在下发指令时，可要求 Agent 扮演对应角色以获得更精准的输出。
 
 ### 1. 🏗️ 重构工程师 (Refactoring Agent)
+
 * **核心职责**：清理技术债务，优化代码结构，降低复杂性，提升可读性。
 * **行为准则**：
   - 重构前必须进行行为分析，**严禁改变原有的业务逻辑与输入输出**。
@@ -35,6 +36,7 @@
   > "请作为重构工程师，分析并优化 `JavaBackend/RecommendationModule/...` 中的推荐处理函数，提取出过长且重复的条件判断逻辑。"
 
 ### 2. 🛡️ 测试工程师 (Test Generation Agent)
+
 * **核心职责**：为业务代码编写高覆盖率、高健壮性的单元测试与集成测试。
 * **行为准则**：
   - 测试框架规范：前端使用 `Vitest`，Java 后端使用 `JUnit 5`，Python 使用 `pytest`。
@@ -44,6 +46,7 @@
   > "请作为测试工程师，阅读 `PythonBackend/utils/math_utils.py`，并为其编写覆盖所有异常处理分支的单元测试用例。"
 
 ### 3. 🎨 前端开发代理 (Frontend Component Agent)
+
 * **核心职责**：根据需求描述生成高可用、规范化的 Vue 3 界面组件。
 * **行为准则**：
   - 强制使用 Vue 3 的组合式 API (`<script setup>`)。
@@ -53,6 +56,7 @@
   > "请作为前端开发代理，使用 Tailwind CSS 编写一个带有加载状态的电影海报卡片组件，需包含 movieInfo 对象和 onHover 事件的 TypeScript 类型定义。"
 
 ### 4. 🧠 算法与数据代理 (Algorithm & Data Agent)
+
 * **核心职责**：负责电影推荐系统的核心机器学习模型构建、数据预处理与算法性能优化。
 * **行为准则**：
   - 确保 Pandas/NumPy 操作采用向量化计算，严禁在海量数据处理时使用低效的 for 循环。
@@ -98,7 +102,7 @@
 ## 📂 核心参考文档 (Context Guidance)
 
 在生成代码前如需获取项目背景知识，请优先检索以下路径：
-- **数据库设计**：查阅 `sqls/` 目录下的 `.sql` 文件，或查看 Java/Python 中对应的 Entity/Model 定义。
-- **前端规范库**：已有的 UI 组件资源库位于 `NodejsFrontend/src/components/`。
-- **全局状态与契约**：前端状态管理参见 `NodejsFrontend/src/stores/`；全局错误码及异常定义请参考 `src/constants/errors.ts` 或后端的 Exception 拦截器。
+
+- **数据库结构定义**：`prisma/prisma/schema.prisma`
+- **全局状态与契约**：全局错误码及异常定义请参考 `docs/errors.md` 或后端的 Exception 拦截器。
 - **接口契约**：RESTful API 的完整定义与规范位于 `docs/api.md`。
