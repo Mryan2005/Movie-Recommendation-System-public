@@ -12,37 +12,6 @@ datasource db {
   provider = "mysql"
 }
 
-model User {
-  id       Int      @id @default(autoincrement())
-  username String   @unique @db.VarChar(191)
-  nickname String   @db.VarChar(255)
-  password String   @db.VarChar(1024)
-  email    String   @unique @db.VarChar(191)
-  sex      Int      @default(0)
-  age      Int      @default(0)
-  avatar   String   @default("") @db.VarChar(2048)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  city     String   @default("") @db.VarChar(1024)
-  personal_signature String @default("") @db.VarChar(2048)
-  isDeleted Boolean @default(false)
-  self_introduction String @db.Text
-
-  userRateMovies UserRateMovie[]
-
-  userRateAnimeCharacters UserRateAnimeCharacter[]
-
-  userRateActors UserRateActor[]
-
-  userFavoriteMovies UserFavoriteMovie[]
-
-  userFavoriteAnimeCharacters UserFavoriteAnimeCharacter[]
-
-  userFavoriteActors UserFavoriteActor[]
-
-  userSearchHistories UserSearchHistory[]
-}
-
 // movie
 // url,title,poster_image_url,main_type,synopsis,celebrities,Director,Writer,Cast,Genre,Country_Region,Language,Seasons,Episodes,Runtime,AKA,IMDb,Release_Premiere
 /*
@@ -147,30 +116,6 @@ model MovieAndAnimeCharacter {
   @@id([movie_id, anime_character_id])
 }
 
-model UserRateMovie {
-  user_id Int
-  movie_id Int
-  rating Int
-  rationale String @db.Text
-
-  user User @relation(fields: [user_id], references: [id])
-  movie Movie @relation(fields: [movie_id], references: [id])
-
-  @@id([user_id, movie_id])
-}
-
-model UserRateAnimeCharacter {
-  user_id Int
-  anime_character_id Int
-  rating Int
-  rationale String @db.Text
-
-  user User @relation(fields: [user_id], references: [id])
-  anime_character AnimeCharacter @relation(fields: [anime_character_id], references: [id])
-
-  @@id([user_id, anime_character_id])
-}
-
 model MovieAndActor {
   movie_id Int
   actor_id Int
@@ -185,11 +130,72 @@ model MovieAndActor {
   @@id([movie_id, actor_id])
 }
 
+
+// User Part
+
+model User {
+  id       Int      @id @default(autoincrement())
+  username String   @unique @db.VarChar(191)
+  nickname String   @db.VarChar(255)
+  password String   @db.VarChar(1024)
+  email    String   @unique @db.VarChar(191)
+  sex      Int      @default(0)
+  age      Int      @default(0)
+  avatar   String   @default("") @db.VarChar(2048)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  city     String   @default("") @db.VarChar(1024)
+  personal_signature String @default("") @db.VarChar(2048)
+  isDeleted Boolean @default(false)
+  self_introduction String @db.Text
+
+  userRateMovies UserRateMovie[]
+
+  userRateAnimeCharacters UserRateAnimeCharacter[]
+
+  userRateActors UserRateActor[]
+
+  userFavoriteMovies UserFavoriteMovie[]
+
+  userFavoriteAnimeCharacters UserFavoriteAnimeCharacter[]
+
+  userFavoriteActors UserFavoriteActor[]
+
+  userSearchHistories UserSearchHistory[]
+}
+
+model UserRateMovie {
+  user_id Int
+  movie_id Int
+  rating Int
+  rationale String @db.Text
+  isBlocked Boolean @default(false)
+
+  user User @relation(fields: [user_id], references: [id])
+  movie Movie @relation(fields: [movie_id], references: [id])
+
+  @@id([user_id, movie_id])
+}
+
+model UserRateAnimeCharacter {
+  user_id Int
+  anime_character_id Int
+  rating Int
+  rationale String @db.Text
+  isBlocked Boolean @default(false)
+
+  user User @relation(fields: [user_id], references: [id])
+  anime_character AnimeCharacter @relation(fields: [anime_character_id], references: [id])
+
+  @@id([user_id, anime_character_id])
+}
+
 model UserRateActor {
   user_id Int
   actor_id Int
   rating Int
   rationale String @db.Text
+  isBlocked Boolean @default(false)
 
   user User @relation(fields: [user_id], references: [id])
   actor Actor @relation(fields: [actor_id], references: [id])
@@ -234,4 +240,63 @@ model UserSearchHistory {
   search_time DateTime @default(now())
 
   user User @relation(fields: [user_id], references: [id])
+}
+
+// Admin Part
+
+/*
+管理员账号
+*/
+model Admin {
+  id Int @id @default(autoincrement())
+  username String @unique @db.VarChar(191)
+  password String @db.VarChar(1024)
+  email String @unique @db.VarChar(191)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  adminRoleRelations AdminRoleRelation[]
+
+  adminOperationLogs AdminOperationLog[]
+}
+
+/*
+用户组：
+- 超级管理员：拥有所有权限，可以管理其他管理员账号和用户账号。
+- 内容管理员：负责管理电影、角色和演员的信息，但不具备管理用户账号
+- 用户管理员：负责管理用户账号，但不具备管理电影、角色和演员的信息。
+- 社区管理员：负责管理用户生成的内容，如评论、评分等，但不具备管理用户账号和电影信息的权限。
+*/
+model AdminRole {
+  id Int @id @default(autoincrement())
+  name String @unique @db.VarChar(255)
+  description String @db.Text
+
+  adminRoleRelations AdminRoleRelation[]
+}
+
+/*
+管理员与角色的关系表
+*/
+model AdminRoleRelation {
+  id Int @id @default(autoincrement())
+  admin_id Int
+  role_id Int
+
+  admin Admin @relation(fields: [admin_id], references: [id])
+  role AdminRole @relation(fields: [role_id], references: [id])
+
+  @@unique([admin_id, role_id])
+}
+
+/*
+管理员操作日志表
+*/
+model AdminOperationLog {
+  id Int @id @default(autoincrement())
+  admin_id Int
+  operation String @db.Text
+  timestamp DateTime @default(now())
+
+  admin Admin @relation(fields: [admin_id], references: [id])
 }
