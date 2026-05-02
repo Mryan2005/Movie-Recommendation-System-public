@@ -1,0 +1,8 @@
+node_modules
+
+/generated/prisma
+
+# Local secrets and runtime files
+.env
+.env.*
+!.env.example

@@ -1,0 +1,237 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model User {
+  id       Int      @id @default(autoincrement())
+  username String   @unique @db.VarChar(191)
+  nickname String   @db.VarChar(255)
+  password String   @db.VarChar(1024)
+  email    String   @unique @db.VarChar(191)
+  sex      Int      @default(0)
+  age      Int      @default(0)
+  avatar   String   @default("") @db.VarChar(2048)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  city     String   @default("") @db.VarChar(1024)
+  personal_signature String @default("") @db.VarChar(2048)
+  isDeleted Boolean @default(false)
+  self_introduction String @db.Text
+
+  userRateMovies UserRateMovie[]
+
+  userRateAnimeCharacters UserRateAnimeCharacter[]
+
+  userRateActors UserRateActor[]
+
+  userFavoriteMovies UserFavoriteMovie[]
+
+  userFavoriteAnimeCharacters UserFavoriteAnimeCharacter[]
+
+  userFavoriteActors UserFavoriteActor[]
+
+  userSearchHistories UserSearchHistory[]
+}
+
+// movie
+// url,title,poster_image_url,main_type,synopsis,celebrities,Director,Writer,Cast,Genre,Country_Region,Language,Seasons,Episodes,Runtime,AKA,IMDb,Release_Premiere
+/*
+id: 电影ID
+url: 电影URL
+title: 电影标题
+poster_image_url: 电影海报图片URL
+main_type: 电影类型（如电影、电视剧、动漫等）
+synopsis: 电影简介
+celebrities: 电影相关的名人（如演员、导演等）
+director: 电影导演
+writer: 电影编剧
+cast: 电影演员表
+genre: 电影类型（如动作、喜剧、爱情等）
+country_region: 电影制作国家或地区
+language: 电影语言
+seasons: 电影季数（如果是电视剧）
+episodes: 电影集数（如果是电视剧）
+runtime: 电影时长（分钟）
+aka: 电影别名
+imdb: 电影IMDb评分
+release_premiere: 电影上映日期
+*/
+model Movie {
+  id Int @id @default(autoincrement())
+  url String @db.VarChar(2048)
+  title String @db.VarChar(2048)
+  poster_image_url String @db.VarChar(2048)
+  main_type String @db.VarChar(255)
+  synopsis String @db.Text
+  celebrities String @db.Text
+  director String @db.VarChar(255)
+  writer String @db.VarChar(255)
+  cast String @db.Text
+  genre String @db.VarChar(255)
+  country_region String @db.VarChar(255)
+  language String @db.VarChar(255)
+  seasons Int
+  episodes Int
+  runtime Int
+  aka String @db.Text
+  imdb String @db.VarChar(255)
+  release_premiere String @db.VarChar(2048)
+
+  movieAndAnimeCharacters MovieAndAnimeCharacter[]
+
+  userRateMovies UserRateMovie[]
+
+  movieAndActors MovieAndActor[]
+
+  userFavoriteMovies UserFavoriteMovie[]
+}
+
+// anime_characters
+/*
+id,character_url,name,attributes,content,image_url
+id: 角色ID
+character_url: 角色URL
+name: 角色名称
+attributes: 角色属性（如性别、年龄、身高等）
+content: 角色简介
+image_url: 角色图片URL
+*/
+model AnimeCharacter {
+  id Int @id @default(autoincrement())
+  character_url String @db.VarChar(255)
+  name String @db.VarChar(255)
+  attributes String @db.Text
+  content String @db.Text
+  image_url String @db.VarChar(2048)
+
+  movieAndAnimeCharacters MovieAndAnimeCharacter[]
+
+  userRateAnimeCharacters UserRateAnimeCharacter[]
+
+  movieAndActors MovieAndActor[]
+
+  userFavoriteAnimeCharacters UserFavoriteAnimeCharacter[]
+}
+
+model Actor {
+  id Int @id @default(autoincrement())
+  name String @db.VarChar(255)
+  introduction String @db.Text
+  image_url String @db.VarChar(2048)
+
+  movieAndActors MovieAndActor[]
+
+  userRateActors UserRateActor[]
+
+  userFavoriteActors UserFavoriteActor[]
+}
+
+model MovieAndAnimeCharacter {
+  movie_id Int
+  anime_character_id Int
+  cvName String @db.VarChar(255)
+
+  movie Movie @relation(fields: [movie_id], references: [id])
+  anime_character AnimeCharacter @relation(fields: [anime_character_id], references: [id])
+
+  @@id([movie_id, anime_character_id])
+}
+
+model UserRateMovie {
+  user_id Int
+  movie_id Int
+  rating Int
+  rationale String @db.Text
+
+  user User @relation(fields: [user_id], references: [id])
+  movie Movie @relation(fields: [movie_id], references: [id])
+
+  @@id([user_id, movie_id])
+}
+
+model UserRateAnimeCharacter {
+  user_id Int
+  anime_character_id Int
+  rating Int
+  rationale String @db.Text
+
+  user User @relation(fields: [user_id], references: [id])
+  anime_character AnimeCharacter @relation(fields: [anime_character_id], references: [id])
+
+  @@id([user_id, anime_character_id])
+}
+
+model MovieAndActor {
+  movie_id Int
+  actor_id Int
+  type String @db.VarChar(255) // 如果是配音演员，需注明在下面关联角色
+  role String @db.VarChar(255) // 角色名称
+  anime_character_id Int
+
+  movie Movie @relation(fields: [movie_id], references: [id])
+  actor Actor @relation(fields: [actor_id], references: [id])
+  anime_character AnimeCharacter @relation(fields: [anime_character_id], references: [id])
+
+  @@id([movie_id, actor_id])
+}
+
+model UserRateActor {
+  user_id Int
+  actor_id Int
+  rating Int
+  rationale String @db.Text
+
+  user User @relation(fields: [user_id], references: [id])
+  actor Actor @relation(fields: [actor_id], references: [id])
+
+  @@id([user_id, actor_id])
+}
+
+model UserFavoriteMovie {
+  user_id Int
+  movie_id Int
+
+  user User @relation(fields: [user_id], references: [id])
+  movie Movie @relation(fields: [movie_id], references: [id])
+
+  @@id([user_id, movie_id])
+}
+
+model UserFavoriteAnimeCharacter {
+  user_id Int
+  anime_character_id Int
+
+  user User @relation(fields: [user_id], references: [id])
+  anime_character AnimeCharacter @relation(fields: [anime_character_id], references: [id])
+
+  @@id([user_id, anime_character_id])
+}
+
+model UserFavoriteActor {
+  user_id Int
+  actor_id Int
+
+  user User @relation(fields: [user_id], references: [id])
+  actor Actor @relation(fields: [actor_id], references: [id])
+
+  @@id([user_id, actor_id])
+}
+
+model UserSearchHistory {
+  id Int @id @default(autoincrement())
+  user_id Int
+  keyword String @db.VarChar(255)
+  search_time DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id])
+}
