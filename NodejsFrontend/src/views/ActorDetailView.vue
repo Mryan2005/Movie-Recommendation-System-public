@@ -1,13 +1,14 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
-import { defaultActor } from '../data/actorProfiles'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { displayImage, fetchDetail } from '../services/detailService'
 
+const route = useRoute()
 const router = useRouter()
 const props = defineProps({
   actor: {
     type: Object,
-    default: () => defaultActor,
+    default: null,
   },
   inline: {
     type: Boolean,
@@ -18,25 +19,46 @@ const emit = defineEmits(['close'])
 const modalRef = ref(null)
 const closeBtnRef = ref(null)
 
-const actor = computed(() => props.actor || defaultActor)
+const detail = ref(null)
+const loading = ref(false)
+const error = ref('')
+let activeController = null
 
-const comments = ref([
-  { user: 'Echo', rating: 5, text: '在沙丘中的成长线非常打动我。', time: '2 小时前' },
-  { user: 'Nova', rating: 4, text: '旺卡的表演很灵动，期待更多作品。', time: '昨天' },
-])
-
-const newComment = ref({ user: '', rating: 5, text: '' })
-
-const submitComment = () => {
-  if (!newComment.value.user || !newComment.value.text) return
-  comments.value.unshift({
-    user: newComment.value.user,
-    rating: newComment.value.rating,
-    text: newComment.value.text,
-    time: '刚刚',
-  })
-  newComment.value = { user: '', rating: 5, text: '' }
+const normalizeInlineActor = (actor) => {
+  if (!actor) return null
+  return {
+    id: actor.id || actor.name || 'inline-actor',
+    type: 'actor',
+    title: actor.name || '演员',
+    subtitle: actor.occupation || actor.enName || '',
+    description: actor.bio || '',
+    imageUrl: actor.image || '',
+    tags: actor.highlights || [],
+    facts: [
+      { label: '外文名', value: actor.enName },
+      { label: '国籍', value: actor.nationality },
+      { label: '生日', value: actor.birthdate },
+      { label: '出生地', value: actor.birthplace },
+      { label: '职业', value: actor.occupation },
+    ].filter((item) => item.value),
+    relatedMovies: (actor.films || []).map((film) => ({
+      id: film.title,
+      type: 'movie',
+      title: film.title,
+      subtitle: [film.year, film.role ? `饰 ${film.role}` : ''].filter(Boolean).join(' / '),
+      imageUrl: '',
+      targetPath: '/search',
+    })),
+    relatedActors: [],
+    relatedRoles: [],
+  }
 }
+
+const actor = computed(() => (props.inline ? normalizeInlineActor(props.actor) : detail.value))
+const actorImage = computed(() => displayImage(actor.value, '#1e3a5f'))
+const hasFacts = computed(() => (actor.value?.facts || []).length > 0)
+const hasMovies = computed(() => (actor.value?.relatedMovies || []).length > 0)
+const errorTitle = computed(() => (error.value === '未找到对应详情' ? '未找到演员' : '演员详情暂时不可用'))
 
 const DEFAULT_SIZE = { width: 911, height: 568 }
 const MIN_SIZE = { width: 620, height: 360 }
@@ -92,12 +114,54 @@ const modalStyle = computed(() => ({
   height: `${modalSize.value.height}px`,
 }))
 
+const abortLoad = () => {
+  activeController?.abort()
+  activeController = null
+}
+
+const loadActor = async () => {
+  if (props.inline) {
+    detail.value = null
+    error.value = props.actor ? '' : '未找到对应详情'
+    return
+  }
+
+  abortLoad()
+  const id = typeof route.params.id === 'string' ? route.params.id : ''
+  detail.value = null
+  error.value = ''
+  if (!id) {
+    error.value = '未找到对应详情'
+    return
+  }
+
+  loading.value = true
+  const controller = new AbortController()
+  activeController = controller
+  try {
+    const payload = await fetchDetail('actor', id, { signal: controller.signal })
+    if (activeController !== controller) return
+    detail.value = payload
+  } catch (err) {
+    if (err?.name === 'AbortError') return
+    console.error('[actor-detail] request failed', err)
+    error.value = err?.message || '演员详情暂时不可用'
+  } finally {
+    if (activeController === controller) {
+      loading.value = false
+      activeController = null
+    }
+  }
+}
+
 onMounted(() => {
   modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
   focusModal()
+  loadActor()
 })
 
 onBeforeUnmount(() => {
+  abortLoad()
   stopResizeListeners()
 })
 
@@ -139,8 +203,11 @@ watch(
   () => (props.inline ? props.actor : null),
   (val) => {
     if (val) focusModal()
+    if (props.inline) loadActor()
   }
 )
+
+watch(() => route.params.id, loadActor)
 </script>
 
 <template>
@@ -150,83 +217,47 @@ watch(
         <span aria-hidden="true">×</span>
       </button>
 
-      <div class="ad-inner">
-        <!-- Left: photo + basic info -->
+      <div v-if="loading" class="detail-state">正在加载演员详情...</div>
+
+      <div v-else-if="error" class="detail-state error-state" role="alert">
+        <h3>{{ errorTitle }}</h3>
+        <p>{{ error }}</p>
+      </div>
+
+      <div v-else-if="actor" class="ad-inner">
         <div class="ad-left">
-          <div class="ad-photo" :style="{ backgroundImage: `url(${actor.image})` }"></div>
-          <h3 class="ad-name">{{ actor.name }}</h3>
-          <p class="ad-en-name">{{ actor.enName }}</p>
-          <div class="ad-info-list">
-            <div class="ad-info-row">
-              <span class="ad-info-label">国籍</span>
-              <span>{{ actor.nationality }}</span>
-            </div>
-            <div class="ad-info-row">
-              <span class="ad-info-label">生日</span>
-              <span>{{ actor.birthdate }}</span>
-            </div>
-            <div class="ad-info-row">
-              <span class="ad-info-label">出生地</span>
-              <span>{{ actor.birthplace }}</span>
-            </div>
-            <div class="ad-info-row">
-              <span class="ad-info-label">职业</span>
-              <span>{{ actor.occupation }}</span>
+          <div class="ad-photo" :style="{ backgroundImage: `url(${actorImage})` }"></div>
+          <h3 class="ad-name">{{ actor.title }}</h3>
+          <p v-if="actor.subtitle" class="ad-en-name">{{ actor.subtitle }}</p>
+          <div v-if="hasFacts" class="ad-info-list">
+            <div v-for="fact in actor.facts" :key="`${fact.label}-${fact.value}`" class="ad-info-row">
+              <span class="ad-info-label">{{ fact.label }}</span>
+              <span>{{ fact.value }}</span>
             </div>
           </div>
           <div class="ad-tags">
-            <span v-for="tag in actor.highlights" :key="tag" class="ad-tag">{{ tag }}</span>
+            <span v-for="tag in actor.tags" :key="tag" class="ad-tag">{{ tag }}</span>
           </div>
         </div>
 
-        <!-- Right: bio + filmography + comments -->
         <div class="ad-right">
           <div class="ad-bio-section">
             <h4 class="ad-section-head">简介</h4>
-            <p class="ad-bio">{{ actor.bio }}</p>
+            <p class="ad-bio">{{ actor.description || '暂无简介。' }}</p>
           </div>
 
-          <div class="ad-films-section">
-            <h4 class="ad-section-head">主要作品</h4>
+          <div v-if="hasMovies" class="ad-films-section">
+            <h4 class="ad-section-head">相关作品</h4>
             <ul class="ad-film-list">
-              <li v-for="film in actor.films" :key="film.title" class="ad-film-item">
-                <span class="ad-film-year">{{ film.year }}</span>
+              <RouterLink
+                v-for="film in actor.relatedMovies"
+                :key="film.id"
+                class="ad-film-item"
+                :to="film.targetPath"
+              >
                 <span class="ad-film-title">{{ film.title }}</span>
-                <span class="ad-film-role">饰 {{ film.role }}</span>
-              </li>
-            </ul>
-          </div>
-
-          <div class="ad-comments">
-            <h4 class="ad-section-head">
-              评论与评分
-              <span class="ad-count-badge">{{ comments.length }}</span>
-            </h4>
-            <div class="ad-comment-form">
-              <input v-model="newComment.user" placeholder="昵称" class="ad-input" />
-              <input
-                v-model.number="newComment.rating"
-                type="number"
-                min="1"
-                max="5"
-                placeholder="1-5"
-                class="ad-input ad-input-sm"
-              />
-              <input
-                v-model="newComment.text"
-                placeholder="写下你对演员的看法…"
-                class="ad-input ad-input-flex"
-                @keyup.enter="submitComment"
-              />
-              <button class="ad-submit-btn" type="button" @click="submitComment">发布</button>
-            </div>
-            <ul class="ad-comment-list">
-              <li v-for="(c, i) in comments" :key="i" class="ad-comment-item">
-                <strong>{{ c.user }}</strong>
-                <span class="ad-star-rating">{{ '★'.repeat(Number(c.rating)) }}</span>
-                <span class="ad-comment-text">{{ c.text }}</span>
-                <span class="ad-time">{{ c.time }}</span>
-              </li>
+                <span class="ad-film-role">{{ film.subtitle }}</span>
+              </RouterLink>
             </ul>
           </div>
         </div>
@@ -246,6 +277,31 @@ watch(
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+.detail-state {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  text-align: center;
+  color: rgba(15, 23, 42, 0.68);
+  font-weight: 700;
+}
+
+.detail-state h3 {
+  margin: 0;
+  color: #0f172a;
+}
+
+.detail-state p {
+  margin: 0;
+  color: rgba(15, 23, 42, 0.62);
+}
+
+.detail-state.error-state p {
+  color: #ef4444;
 }
 
 .ad-inner {
@@ -393,6 +449,7 @@ watch(
   padding: 6px 10px;
   font-size: 13px;
   color: rgba(15, 23, 42, 0.80);
+  text-decoration: none;
 }
 
 .ad-film-year {

@@ -34,6 +34,7 @@ const close = () => {
       </RouterLink>
       <nav class="main-nav">
         <RouterLink to="/">首页</RouterLink>
+        <RouterLink to="/search">搜索</RouterLink>
       </nav>
       <div class="actions">
         <div class="dropdown" @mouseleave="close">

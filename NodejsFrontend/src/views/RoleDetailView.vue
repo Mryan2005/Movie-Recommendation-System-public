@@ -1,48 +1,15 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter, RouterLink } from 'vue-router'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useRoute, useRouter, RouterLink } from 'vue-router'
+import { displayImage, fetchDetail } from '../services/detailService'
 
 const router = useRouter()
+const route = useRoute()
 
-const createThumb = (label, color = '#1e3a8a') =>
-  `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='180'><rect width='100%' height='100%' rx='12' fill='${color}'/><text x='50%' y='52%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='22' font-family='Inter, sans-serif'>${label}</text></svg>`
-  )}`
-
-const role = {
-  id: 'paul-atreides',
-  name: '保罗·厄崔迪',
-  enName: 'Paul Atreides',
-  movie: '沙丘2',
-  movieId: 'dune',
-  actor: '蒂莫西·柴勒梅德',
-  actorId: 'paul',
-  source: '科幻小说《沙丘》弗兰克·赫伯特',
-  summary:
-    '阿特雷迪斯家族的贵族子弟，被命运驱使成为沙漠民族弗雷曼人的救世主"奎萨茨哈德拉克"。从一个天赋异禀的少年，背负家族复仇与救世使命，最终以强大的政治与军事力量改写了帝国格局。',
-  traits: ['领袖气质', '宿命感', '家族责任', '超凡预知', '双面人格'],
-  image: createThumb('保罗', '#1e3a8a'),
-  appearance: '金发，蓝色眼睛（接触香料后变为蓝中带蓝），身形修长',
-  abilities: ['近身格斗贝尼·杰赛里特技艺', '香料赐予的未来预知能力', '卓越的战略指挥才能'],
-}
-
-const comments = ref([
-  { user: 'SciFiFan', rating: 5, text: '角色弧线完整，气质契合。', time: '5 小时前' },
-  { user: 'MovieLover', rating: 4, text: '内心戏与动作戏结合得很好。', time: '昨天' },
-])
-
-const newComment = ref({ user: '', rating: 5, text: '' })
-
-const submitComment = () => {
-  if (!newComment.value.user || !newComment.value.text) return
-  comments.value.unshift({
-    user: newComment.value.user,
-    rating: newComment.value.rating,
-    text: newComment.value.text,
-    time: '刚刚',
-  })
-  newComment.value = { user: '', rating: 5, text: '' }
-}
+const role = ref(null)
+const loading = ref(false)
+const error = ref('')
+let activeController = null
 
 const DEFAULT_SIZE = { width: 911, height: 568 }
 const MIN_SIZE = { width: 620, height: 360 }
@@ -98,13 +65,57 @@ const modalStyle = computed(() => ({
   height: `${modalSize.value.height}px`,
 }))
 
+const roleImage = computed(() => displayImage(role.value, '#1e3a8a'))
+const hasFacts = computed(() => (role.value?.facts || []).length > 0)
+const hasMovies = computed(() => (role.value?.relatedMovies || []).length > 0)
+const hasActors = computed(() => (role.value?.relatedActors || []).length > 0)
+const errorTitle = computed(() => (error.value === '未找到对应详情' ? '未找到角色' : '角色详情暂时不可用'))
+
+const abortLoad = () => {
+  activeController?.abort()
+  activeController = null
+}
+
+const loadRole = async () => {
+  abortLoad()
+  const id = typeof route.params.id === 'string' ? route.params.id : ''
+  role.value = null
+  error.value = ''
+  if (!id) {
+    error.value = '未找到对应详情'
+    return
+  }
+
+  loading.value = true
+  const controller = new AbortController()
+  activeController = controller
+  try {
+    const detail = await fetchDetail('role', id, { signal: controller.signal })
+    if (activeController !== controller) return
+    role.value = detail
+  } catch (err) {
+    if (err?.name === 'AbortError') return
+    console.error('[role-detail] request failed', err)
+    error.value = err?.message || '角色详情暂时不可用'
+  } finally {
+    if (activeController === controller) {
+      loading.value = false
+      activeController = null
+    }
+  }
+}
+
 onMounted(() => {
   modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
+  loadRole()
 })
 
 onBeforeUnmount(() => {
+  abortLoad()
   stopResizeListeners()
 })
+
+watch(() => route.params.id, loadRole)
 
 const close = () => router.back()
 </script>
@@ -116,87 +127,66 @@ const close = () => router.back()
         <span aria-hidden="true">×</span>
       </button>
 
-      <div class="rd-inner">
-        <!-- Left: image + identity -->
+      <div v-if="loading" class="detail-state">正在加载角色详情...</div>
+
+      <div v-else-if="error" class="detail-state error-state" role="alert">
+        <h3>{{ errorTitle }}</h3>
+        <p>{{ error }}</p>
+      </div>
+
+      <div v-else-if="role" class="rd-inner">
         <div class="rd-left">
-          <div class="rd-image" :style="{ backgroundImage: `url(${role.image})` }"></div>
-          <h3 class="rd-name">{{ role.name }}</h3>
-          <p class="rd-en-name">{{ role.enName }}</p>
-          <div class="rd-identity">
-            <div class="rd-id-row">
-              <span class="rd-id-label">来源</span>
-              <span>{{ role.movie }}</span>
-            </div>
-            <div class="rd-id-row">
-              <span class="rd-id-label">扮演者</span>
-              <RouterLink :to="`/actor/${role.actorId}`" class="rd-link">{{ role.actor }}</RouterLink>
-            </div>
-            <div class="rd-id-row">
-              <span class="rd-id-label">原著</span>
-              <span>{{ role.source }}</span>
+          <div class="rd-image" :style="{ backgroundImage: `url(${roleImage})` }"></div>
+          <h3 class="rd-name">{{ role.title }}</h3>
+          <p v-if="role.subtitle" class="rd-en-name">{{ role.subtitle }}</p>
+          <div v-if="hasFacts" class="rd-identity">
+            <div v-for="fact in role.facts" :key="`${fact.label}-${fact.value}`" class="rd-id-row">
+              <span class="rd-id-label">{{ fact.label }}</span>
+              <span>{{ fact.value }}</span>
             </div>
           </div>
-          <div class="rd-trait-tags">
-            <span v-for="trait in role.traits" :key="trait" class="rd-tag">{{ trait }}</span>
+          <div v-if="role.tags?.length" class="rd-trait-tags">
+            <span v-for="trait in role.tags" :key="trait" class="rd-tag">{{ trait }}</span>
           </div>
-          <div class="rd-actions">
-            <RouterLink :to="`/movie/${role.movieId}`" class="rd-action-btn">查看电影</RouterLink>
-            <RouterLink :to="`/actor/${role.actorId}`" class="rd-action-btn">查看演员</RouterLink>
+          <div v-if="hasMovies || hasActors" class="rd-actions">
+            <RouterLink
+              v-for="movie in role.relatedMovies"
+              :key="movie.id"
+              :to="movie.targetPath"
+              class="rd-action-btn"
+            >
+              查看作品：{{ movie.title }}
+            </RouterLink>
+            <RouterLink
+              v-for="actor in role.relatedActors"
+              :key="actor.id"
+              :to="actor.targetPath"
+              class="rd-action-btn"
+            >
+              查看演员：{{ actor.title }}
+            </RouterLink>
           </div>
         </div>
 
-        <!-- Right: summary + abilities + comments -->
         <div class="rd-right">
           <div class="rd-summary-section">
             <h4 class="rd-section-head">角色简介</h4>
-            <p class="rd-summary">{{ role.summary }}</p>
+            <p class="rd-summary">{{ role.description || '暂无简介。' }}</p>
           </div>
 
-          <div class="rd-appearance-section">
-            <h4 class="rd-section-head">外貌描述</h4>
-            <p class="rd-appearance">{{ role.appearance }}</p>
-          </div>
-
-          <div class="rd-abilities-section">
-            <h4 class="rd-section-head">能力 / 技能</h4>
-            <ul class="rd-ability-list">
-              <li v-for="ability in role.abilities" :key="ability" class="rd-ability-item">
-                {{ ability }}
-              </li>
-            </ul>
-          </div>
-
-          <div class="rd-comments">
-            <h4 class="rd-section-head">
-              角色讨论
-              <span class="rd-count-badge">{{ comments.length }}</span>
-            </h4>
-            <div class="rd-comment-form">
-              <input v-model="newComment.user" placeholder="昵称" class="rd-input" />
-              <input
-                v-model.number="newComment.rating"
-                type="number"
-                min="1"
-                max="5"
-                placeholder="1-5"
-                class="rd-input rd-input-sm"
-              />
-              <input
-                v-model="newComment.text"
-                placeholder="发表你的解读…"
-                class="rd-input rd-input-flex"
-                @keyup.enter="submitComment"
-              />
-              <button class="rd-submit-btn" type="button" @click="submitComment">发布</button>
+          <div v-if="hasMovies" class="rd-abilities-section">
+            <h4 class="rd-section-head">相关作品</h4>
+            <div class="rd-related-list">
+              <RouterLink
+                v-for="movie in role.relatedMovies"
+                :key="movie.id"
+                class="rd-related-item"
+                :to="movie.targetPath"
+              >
+                <span>{{ movie.title }}</span>
+                <small>{{ movie.subtitle }}</small>
+              </RouterLink>
             </div>
-            <ul class="rd-comment-list">
-              <li v-for="(c, i) in comments" :key="i" class="rd-comment-item">
-                <strong>{{ c.user }}</strong>
-                <span class="rd-star-rating">{{ '★'.repeat(Number(c.rating)) }}</span>
-                <span class="rd-comment-text">{{ c.text }}</span>
-                <span class="rd-time">{{ c.time }}</span>
-              </li>
-            </ul>
           </div>
         </div>
       </div>
@@ -215,6 +205,31 @@ const close = () => router.back()
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+.detail-state {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  text-align: center;
+  color: rgba(15, 23, 42, 0.68);
+  font-weight: 700;
+}
+
+.detail-state h3 {
+  margin: 0;
+  color: #0f172a;
+}
+
+.detail-state p {
+  margin: 0;
+  color: rgba(15, 23, 42, 0.62);
+}
+
+.detail-state.error-state p {
+  color: #ef4444;
 }
 
 .rd-inner {
@@ -393,6 +408,31 @@ const close = () => router.back()
   content: '✦ ';
   color: rgba(15, 23, 42, 0.35);
   font-size: 11px;
+}
+
+.rd-related-list {
+  display: grid;
+  gap: 8px;
+}
+
+.rd-related-item {
+  display: grid;
+  gap: 3px;
+  background: rgba(15, 23, 42, 0.04);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: rgba(15, 23, 42, 0.80);
+  text-decoration: none;
+}
+
+.rd-related-item span {
+  color: #1e293b;
+  font-weight: 700;
+}
+
+.rd-related-item small {
+  color: rgba(15, 23, 42, 0.50);
+  line-height: 1.45;
 }
 
 /* ── Comments ── */

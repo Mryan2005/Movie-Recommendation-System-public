@@ -1,6 +1,7 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { normalizeSearchType, searchItems } from '../services/searchService'
 
 const route = useRoute()
 const router = useRouter()
@@ -23,13 +24,13 @@ const activeType = ref('all')
 const results = ref([])
 const loading = ref(false)
 const error = ref('')
+let activeController = null
 
 const hasQuery = computed(() => searchKeyword.value.trim().length > 0)
 const isEmpty = computed(() => hasQuery.value && !loading.value && !error.value && results.value.length === 0)
 
 const normalizeType = (type) => {
-  const value = typeof type === 'string' ? type : 'all'
-  return filters.some((item) => item.value === value) ? value : 'all'
+  return normalizeSearchType(type)
 }
 
 const queryText = (value) => {
@@ -57,8 +58,19 @@ const selectType = (type) => {
   updateRoute(searchKeyword.value, type)
 }
 
+const resultInitial = (item) => {
+  const title = typeof item?.title === 'string' ? item.title.trim() : ''
+  return title ? title.slice(0, 1) : '搜'
+}
+
+const abortSearch = () => {
+  activeController?.abort()
+  activeController = null
+}
+
 const runSearch = async (keyword, type) => {
   const query = keyword.trim()
+  abortSearch()
   results.value = []
   error.value = ''
   if (!query) {
@@ -66,24 +78,21 @@ const runSearch = async (keyword, type) => {
   }
 
   loading.value = true
+  const controller = new AbortController()
+  activeController = controller
   try {
-    const params = new URLSearchParams({ q: query, type })
-    const response = await fetch(`/api/search?${params.toString()}`)
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`)
-    }
-
-    const payload = await response.json()
-    if (!payload.success) {
-      throw new Error(payload.message || '搜索失败')
-    }
-
-    results.value = payload.data?.results || []
+    const payload = await searchItems({ query, type, signal: controller.signal })
+    if (activeController !== controller) return
+    results.value = payload.results
   } catch (err) {
+    if (err?.name === 'AbortError') return
     console.error('[search] request failed', err)
-    error.value = '搜索服务暂时不可用，请稍后再试。'
+    error.value = err?.message || '搜索服务暂时不可用，请稍后再试。'
   } finally {
-    loading.value = false
+    if (activeController === controller) {
+      loading.value = false
+      activeController = null
+    }
   }
 }
 
@@ -98,6 +107,10 @@ watch(
   },
   { immediate: true }
 )
+
+onBeforeUnmount(() => {
+  abortSearch()
+})
 </script>
 
 <template>
@@ -153,6 +166,10 @@ watch(
           class="panel result-item"
           :to="item.targetPath || '/'"
         >
+          <div class="result-thumb" :class="{ placeholder: !item.imageUrl }" aria-hidden="true">
+            <img v-if="item.imageUrl" :src="item.imageUrl" :alt="`${item.title}图片`" loading="lazy" />
+            <span v-else>{{ resultInitial(item) }}</span>
+          </div>
           <div class="result-main">
             <div class="row">
               <strong>{{ item.title }}</strong>
@@ -244,7 +261,7 @@ watch(
 .result-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 16px;
   color: inherit;
   text-decoration: none;
@@ -256,7 +273,33 @@ watch(
 }
 
 .result-main {
+  flex: 1;
   min-width: 0;
+}
+
+.result-thumb {
+  width: 58px;
+  height: 72px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #f8fafc;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.result-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.result-thumb.placeholder {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(14, 165, 233, 0.12));
+  color: #1e3a8a;
+  font-weight: 800;
 }
 
 .result-main .row {
@@ -271,6 +314,7 @@ watch(
 }
 
 .result-arrow {
+  margin-left: auto;
   color: var(--muted);
   font-size: 28px;
   line-height: 1;

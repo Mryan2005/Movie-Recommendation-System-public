@@ -1,61 +1,15 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { displayImage, fetchDetail } from '../services/detailService'
 
+const route = useRoute()
 const router = useRouter()
 
-const createThumb = (label, color = '#1e3a8a') =>
-  `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='200'><rect width='100%' height='100%' rx='10' fill='${color}'/><text x='50%' y='52%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='16' font-family='Inter, sans-serif'>${label}</text></svg>`
-  )}`
-
-const movie = {
-  id: 'dune',
-  title: '沙丘2',
-  originalTitle: 'Dune: Part Two',
-  year: 2024,
-  duration: '166 分钟',
-  genres: ['科幻', '史诗', 'IMAX'],
-  director: '丹尼斯·维伦纽瓦',
-  rating: 8.2,
-  ratingCount: '182,443 人评价',
-  summary:
-    '保罗·厄崔迪联手弗雷曼人民，踏上一条复仇之路，同时阻止唯一能够拯救他家族的恐怖命运。当他面临在挚爱与宇宙命运之间做出抉择时，他预知成为救世主将带来一场残酷的圣战。保罗带领弗雷曼人民对抗帝国与哈克南家族，视觉与叙事兼具的科幻史诗。',
-  cast: [
-    { name: '蒂莫西·柴勒梅德', role: '保罗·厄崔迪', image: createThumb('柴', '#1e3a8a') },
-    { name: '赞达亚', role: '契尼', image: createThumb('赞', '#1e3a5f') },
-    { name: '丽贝卡·弗格森', role: '拉蒂嘉夫人', image: createThumb('丽', '#1e40af') },
-    { name: '奥斯汀·巴特勒', role: '费德-罗萨', image: createThumb('巴', '#1e3a8a') },
-    { name: '弗洛伦丝·皮尤', role: '伊鲁兰公主', image: createThumb('皮', '#1e3a5f') },
-  ],
-  image: createThumb('沙丘2', '#1e3a8a'),
-  country: '美国',
-  language: '英语',
-  releaseDate: '2024-03-01（中国大陆）',
-}
-
-const comments = ref([
-  { user: 'FilmGeek', rating: 5, text: 'IMAX 体验震撼，配乐和场面全程高能。', time: '1 天前' },
-  { user: 'Aria', rating: 4, text: '叙事更紧凑，想二刷。', time: '3 天前' },
-])
-
-const newComment = ref({ user: '', rating: 5, text: '' })
-
-const submitComment = () => {
-  if (!newComment.value.user || !newComment.value.text) return
-  comments.value.unshift({
-    user: newComment.value.user,
-    rating: newComment.value.rating,
-    text: newComment.value.text,
-    time: '刚刚',
-  })
-  newComment.value = { user: '', rating: 5, text: '' }
-}
-
-const starsForRating = (r) => {
-  const filled = Math.round(r / 2)
-  return '★'.repeat(filled) + '☆'.repeat(5 - filled)
-}
+const movie = ref(null)
+const loading = ref(false)
+const error = ref('')
+let activeController = null
 
 const DEFAULT_SIZE = { width: 911, height: 568 }
 const MIN_SIZE = { width: 620, height: 360 }
@@ -111,13 +65,56 @@ const modalStyle = computed(() => ({
   height: `${modalSize.value.height}px`,
 }))
 
+const movieImage = computed(() => displayImage(movie.value, '#1e3a8a'))
+const hasFacts = computed(() => (movie.value?.facts || []).length > 0)
+const hasActors = computed(() => (movie.value?.relatedActors || []).length > 0)
+const errorTitle = computed(() => (error.value === '未找到对应详情' ? '未找到电影' : '电影详情暂时不可用'))
+
+const abortLoad = () => {
+  activeController?.abort()
+  activeController = null
+}
+
+const loadMovie = async () => {
+  abortLoad()
+  const id = typeof route.params.id === 'string' ? route.params.id : ''
+  movie.value = null
+  error.value = ''
+  if (!id) {
+    error.value = '未找到对应详情'
+    return
+  }
+
+  loading.value = true
+  const controller = new AbortController()
+  activeController = controller
+  try {
+    const detail = await fetchDetail('movie', id, { signal: controller.signal })
+    if (activeController !== controller) return
+    movie.value = detail
+  } catch (err) {
+    if (err?.name === 'AbortError') return
+    console.error('[movie-detail] request failed', err)
+    error.value = err?.message || '电影详情暂时不可用'
+  } finally {
+    if (activeController === controller) {
+      loading.value = false
+      activeController = null
+    }
+  }
+}
+
 onMounted(() => {
   modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
+  loadMovie()
 })
 
 onBeforeUnmount(() => {
+  abortLoad()
   stopResizeListeners()
 })
+
+watch(() => route.params.id, loadMovie)
 
 const close = () => router.back()
 </script>
@@ -129,81 +126,55 @@ const close = () => router.back()
         <span aria-hidden="true">×</span>
       </button>
 
-      <div class="md-inner">
-        <!-- Left: poster + score -->
+      <div v-if="loading" class="detail-state">正在加载电影详情...</div>
+
+      <div v-else-if="error" class="detail-state error-state" role="alert">
+        <h3>{{ errorTitle }}</h3>
+        <p>{{ error }}</p>
+      </div>
+
+      <div v-else-if="movie" class="md-inner">
         <div class="md-left">
-          <div class="md-poster" :style="{ backgroundImage: `url(${movie.image})` }"></div>
-          <div class="md-score-block">
-            <span class="md-score">{{ movie.rating }}</span>
-            <div class="md-stars">{{ starsForRating(movie.rating) }}</div>
-            <span class="md-score-count">{{ movie.ratingCount }}</span>
-          </div>
+          <div class="md-poster" :style="{ backgroundImage: `url(${movieImage})` }"></div>
           <div class="md-genre-tags">
-            <span v-for="g in movie.genres" :key="g" class="md-tag">{{ g }}</span>
+            <span v-for="tag in movie.tags" :key="tag" class="md-tag">{{ tag }}</span>
           </div>
         </div>
 
-        <!-- Right: details + cast + comments -->
         <div class="md-right">
           <div class="md-title-block">
             <h2 class="md-title">{{ movie.title }}</h2>
-            <p class="md-original-title">{{ movie.originalTitle }}</p>
-            <div class="md-meta">
-              <span>{{ movie.year }}</span>
-              <span>{{ movie.duration }}</span>
-              <span>{{ movie.country }}</span>
-              <span>{{ movie.language }}</span>
-            </div>
+            <p v-if="movie.subtitle" class="md-original-title">{{ movie.subtitle }}</p>
           </div>
 
           <div class="md-info">
-            <p><span class="info-label">导演</span>{{ movie.director }}</p>
-            <p><span class="info-label">上映</span>{{ movie.releaseDate }}</p>
-            <p class="md-synopsis">{{ movie.summary }}</p>
+            <p class="md-synopsis">{{ movie.description || '暂无简介。' }}</p>
           </div>
 
-          <div class="md-cast">
-            <h4 class="md-section-head">主演</h4>
-            <div class="md-cast-list">
-              <div v-for="actor in movie.cast" :key="actor.name" class="md-cast-item">
-                <div class="md-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></div>
-                <div class="md-cast-name">{{ actor.name }}</div>
-                <div class="md-cast-role">{{ actor.role }}</div>
+          <div v-if="hasFacts" class="md-facts">
+            <h4 class="md-section-head">基础信息</h4>
+            <div class="md-fact-grid">
+              <div v-for="fact in movie.facts" :key="`${fact.label}-${fact.value}`" class="md-fact">
+                <span>{{ fact.label }}</span>
+                <strong>{{ fact.value }}</strong>
               </div>
             </div>
           </div>
 
-          <div class="md-comments">
-            <h4 class="md-section-head">
-              观众评论
-              <span class="md-count-badge">{{ comments.length }}</span>
-            </h4>
-            <div class="md-comment-form">
-              <input v-model="newComment.user" placeholder="昵称" class="md-input" />
-              <input
-                v-model.number="newComment.rating"
-                type="number"
-                min="1"
-                max="5"
-                placeholder="1-5"
-                class="md-input md-input-sm"
-              />
-              <input
-                v-model="newComment.text"
-                placeholder="写下你的想法…"
-                class="md-input md-input-flex"
-                @keyup.enter="submitComment"
-              />
-              <button class="md-submit-btn" type="button" @click="submitComment">发布</button>
+          <div v-if="hasActors" class="md-cast">
+            <h4 class="md-section-head">相关演员</h4>
+            <div class="md-cast-list">
+              <RouterLink
+                v-for="actor in movie.relatedActors"
+                :key="actor.id"
+                class="md-cast-item"
+                :to="actor.targetPath"
+              >
+                <div class="md-cast-thumb" :style="{ backgroundImage: `url(${displayImage(actor, '#1e3a5f')})` }"></div>
+                <div class="md-cast-name">{{ actor.title }}</div>
+                <div class="md-cast-role">{{ actor.subtitle }}</div>
+              </RouterLink>
             </div>
-            <ul class="md-comment-list">
-              <li v-for="(c, i) in comments" :key="i" class="md-comment-item">
-                <strong>{{ c.user }}</strong>
-                <span class="md-star-rating">{{ '★'.repeat(Number(c.rating)) }}</span>
-                <span class="md-comment-text">{{ c.text }}</span>
-                <span class="md-time">{{ c.time }}</span>
-              </li>
-            </ul>
           </div>
         </div>
       </div>
@@ -222,6 +193,31 @@ const close = () => router.back()
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+.detail-state {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  text-align: center;
+  color: rgba(15, 23, 42, 0.68);
+  font-weight: 700;
+}
+
+.detail-state h3 {
+  margin: 0;
+  color: #0f172a;
+}
+
+.detail-state p {
+  margin: 0;
+  color: rgba(15, 23, 42, 0.62);
+}
+
+.detail-state.error-state p {
+  color: #ef4444;
 }
 
 .md-inner {
@@ -388,6 +384,36 @@ const close = () => router.back()
   padding-top: 10px;
 }
 
+.md-facts {
+  border-top: 1px solid rgba(15, 23, 42, 0.10);
+  padding-top: 10px;
+}
+
+.md-fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.md-fact {
+  background: rgba(15, 23, 42, 0.04);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 3px;
+}
+
+.md-fact span {
+  color: rgba(15, 23, 42, 0.45);
+  font-size: 12px;
+}
+
+.md-fact strong {
+  color: #1e293b;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .md-cast-list {
   display: flex;
   gap: 10px;
@@ -401,6 +427,7 @@ const close = () => router.back()
   gap: 4px;
   width: 68px;
   text-align: center;
+  color: inherit;
 }
 
 .md-cast-thumb {

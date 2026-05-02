@@ -6,6 +6,7 @@ public record SearchResultItem(
         String title,
         String subtitle,
         String description,
+        String imageUrl,
         String targetPath
 ) {
 }
