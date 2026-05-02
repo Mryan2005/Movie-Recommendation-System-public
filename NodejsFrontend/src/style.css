@@ -156,6 +156,13 @@ a {
   background: #f8fafc;
 }
 
+.dropdown-action {
+  text-align: left;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
 .primary-btn,
 .ghost-btn {
   padding: 10px 14px;
@@ -183,6 +190,14 @@ a {
 
 .ghost-btn:hover {
   background: rgba(255, 255, 255, 0.07);
+}
+
+.primary-btn:disabled,
+.ghost-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+  transform: none;
+  box-shadow: none;
 }
 
 .page {
@@ -361,6 +376,25 @@ a {
   justify-content: flex-end;
   gap: 10px;
   margin-top: 12px;
+}
+
+.step-form {
+  margin-top: 16px;
+}
+
+.alert {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.alert.error {
+  color: #991b1b;
+  background: #fef2f2;
+  border-color: #fecaca;
 }
 
 .muted {

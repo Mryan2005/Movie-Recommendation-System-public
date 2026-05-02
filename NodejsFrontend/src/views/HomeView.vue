@@ -96,7 +96,7 @@ const closeActorDetail = () => {
         <h2>热门推荐</h2>
         <p>根据口碑、热度与个性偏好实时刷新</p>
       </div>
-      <a class="ghost-btn" href="#login">登录后同步我的偏好</a>
+      <RouterLink class="ghost-btn" to="/login">登录后同步我的偏好</RouterLink>
     </div>
 
     <div class="card-grid">

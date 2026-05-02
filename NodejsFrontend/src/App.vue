@@ -1,9 +1,13 @@
 <script setup>
-import { ref, computed } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
+import { ref, computed, onMounted } from 'vue'
+import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { logout as requestLogout } from './services/authApi'
+import { useAuthStore } from './stores/authStore'
 
-const isLoggedIn = ref(false)
 const open = ref(false)
+const router = useRouter()
+const auth = useAuthStore()
+const isLoggedIn = auth.isLoggedIn
 
 const menuItems = computed(() =>
   isLoggedIn.value
@@ -24,6 +28,20 @@ const toggle = () => {
 const close = () => {
   open.value = false
 }
+
+const logout = async () => {
+  const token = auth.state.token
+  auth.clearSession()
+  close()
+  router.push('/')
+  if (token) {
+    requestLogout(token).catch(() => {})
+  }
+}
+
+onMounted(() => {
+  auth.hydrate()
+})
 </script>
 
 <template>
@@ -38,13 +56,16 @@ const close = () => {
       <div class="actions">
         <div class="dropdown" @mouseleave="close">
           <button class="dropdown-button" type="button" @click="toggle">
-            账号
+            {{ isLoggedIn ? auth.state.user?.nickname || auth.state.user?.username : '账号' }}
             <span class="caret">▾</span>
           </button>
           <div v-if="open" class="dropdown-menu">
             <RouterLink v-for="item in menuItems" :key="item.to" :to="item.to" class="dropdown-item" @click="close">
               {{ item.label }}
             </RouterLink>
+            <button v-if="isLoggedIn" class="dropdown-item dropdown-action" type="button" @click="logout">
+              退出登录
+            </button>
           </div>
         </div>
       </div>

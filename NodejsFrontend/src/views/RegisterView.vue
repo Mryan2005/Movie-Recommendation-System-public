@@ -1,7 +1,14 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import { register } from '../services/authApi'
+import { useAuthStore } from '../stores/authStore'
 
 const step = ref(1)
+const router = useRouter()
+const auth = useAuthStore()
+const loading = ref(false)
+const error = ref('')
 
 const account = ref({
   username: '',
@@ -35,16 +42,52 @@ const next = () => {
 const prev = () => {
   if (step.value > 1) step.value -= 1
 }
+
+const validateAccount = () => {
+  if (account.value.password !== account.value.confirm) {
+    throw new Error('两次输入的密码不一致')
+  }
+}
+
+const submit = async () => {
+  error.value = ''
+  loading.value = true
+
+  try {
+    validateAccount()
+    const response = await register({
+      username: account.value.username,
+      email: account.value.email,
+      password: account.value.password,
+      confirmPassword: account.value.confirm,
+      nickname: account.value.username,
+    })
+    auth.setSession(response, true)
+    router.push('/profile')
+  } catch (exception) {
+    error.value = exception.message || '注册失败，请稍后重试'
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleNext = () => {
+  if (!isLastStep.value) {
+    next()
+    return
+  }
+  submit()
+}
 </script>
 
 <template>
-  <div class="panel">
+  <form class="panel" @submit.prevent="handleNext">
     <header class="section-title">
       <div>
         <h2>注册新账号</h2>
         <p>完善信息后即可获得精准推荐</p>
       </div>
-      <div class="pill">共 {{ steps.length }} 步</div>
+      <RouterLink class="link" to="/login">已有账号？</RouterLink>
     </header>
 
     <div class="steps">
@@ -54,26 +97,26 @@ const prev = () => {
       </div>
     </div>
 
-    <div v-if="step === 1" class="form-grid" style="margin-top: 16px">
+    <div v-if="step === 1" class="form-grid step-form">
       <div class="field">
         <label>用户名</label>
-        <input v-model="account.username" placeholder="取一个喜欢的名字" />
+        <input v-model.trim="account.username" autocomplete="username" placeholder="取一个喜欢的名字" />
       </div>
       <div class="field">
         <label>邮箱</label>
-        <input v-model="account.email" type="email" placeholder="you@example.com" />
+        <input v-model.trim="account.email" autocomplete="email" type="email" placeholder="you@example.com" />
       </div>
       <div class="field">
         <label>密码</label>
-        <input v-model="account.password" type="password" placeholder="至少 8 位" />
+        <input v-model="account.password" autocomplete="new-password" type="password" placeholder="至少 8 位" />
       </div>
       <div class="field">
         <label>确认密码</label>
-        <input v-model="account.confirm" type="password" placeholder="再次输入密码" />
+        <input v-model="account.confirm" autocomplete="new-password" type="password" placeholder="再次输入密码" />
       </div>
     </div>
 
-    <div v-else-if="step === 2" class="form-grid" style="margin-top: 16px">
+    <div v-else-if="step === 2" class="form-grid step-form">
       <div class="field">
         <label>喜欢的电影题材</label>
         <textarea :value="interests.genres.join('、')" readonly></textarea>
@@ -86,7 +129,7 @@ const prev = () => {
       </div>
     </div>
 
-    <div v-else class="form-grid" style="margin-top: 16px">
+    <div v-else class="form-grid step-form">
       <div class="field">
         <label>关注的导演/编剧</label>
         <textarea :value="people.roles.join('、')" readonly></textarea>
@@ -97,11 +140,13 @@ const prev = () => {
       </div>
     </div>
 
+    <p v-if="error" class="alert error">{{ error }}</p>
+
     <div class="form-actions">
-      <button class="ghost-btn" type="button" @click="prev" :disabled="step === 1">上一步</button>
-      <button class="primary-btn" type="button" @click="next">
-        {{ isLastStep ? '提交注册' : '下一步' }}
+      <button class="ghost-btn" type="button" @click="prev" :disabled="step === 1 || loading">上一步</button>
+      <button class="primary-btn" type="submit" :disabled="loading">
+        {{ loading ? '提交中...' : isLastStep ? '提交注册' : '下一步' }}
       </button>
     </div>
-  </div>
+  </form>
 </template>
