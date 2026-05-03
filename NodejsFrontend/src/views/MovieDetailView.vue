@@ -9,6 +9,7 @@ const router = useRouter()
 const movie = ref(null)
 const loading = ref(false)
 const error = ref('')
+const failedImages = ref(new Set())
 let activeController = null
 
 const DEFAULT_SIZE = { width: 911, height: 568 }
@@ -65,10 +66,24 @@ const modalStyle = computed(() => ({
   height: `${modalSize.value.height}px`,
 }))
 
-const movieImage = computed(() => displayImage(movie.value, '#1e3a8a'))
 const hasFacts = computed(() => (movie.value?.facts || []).length > 0)
 const hasActors = computed(() => (movie.value?.relatedActors || []).length > 0)
 const errorTitle = computed(() => (error.value === '未找到对应详情' ? '未找到电影' : '电影详情暂时不可用'))
+
+const imageKey = (prefix, item) => `${prefix}:${item?.id || item?.targetPath || item?.title || 'unknown'}`
+
+const imageFor = (prefix, item, color) => {
+  if (failedImages.value.has(imageKey(prefix, item))) {
+    return displayImage({ title: item?.title, imageUrl: '' }, color)
+  }
+  return displayImage(item, color)
+}
+
+const movieImage = computed(() => imageFor('movie', movie.value, '#1e3a8a'))
+
+const handleImageError = (prefix, item) => {
+  failedImages.value = new Set([...failedImages.value, imageKey(prefix, item)])
+}
 
 const abortLoad = () => {
   activeController?.abort()
@@ -135,7 +150,9 @@ const close = () => router.back()
 
       <div v-else-if="movie" class="md-inner">
         <div class="md-left">
-          <div class="md-poster" :style="{ backgroundImage: `url(${movieImage})` }"></div>
+          <div class="md-poster">
+            <img :src="movieImage" :alt="`${movie.title} 图片`" @error="handleImageError('movie', movie)" />
+          </div>
           <div class="md-genre-tags">
             <span v-for="tag in movie.tags" :key="tag" class="md-tag">{{ tag }}</span>
           </div>
@@ -170,7 +187,13 @@ const close = () => router.back()
                 class="md-cast-item"
                 :to="actor.targetPath"
               >
-                <div class="md-cast-thumb" :style="{ backgroundImage: `url(${displayImage(actor, '#1e3a5f')})` }"></div>
+                <div class="md-cast-thumb">
+                  <img
+                    :src="imageFor('actor', actor, '#1e3a5f')"
+                    :alt="`${actor.title} 图片`"
+                    @error="handleImageError('actor', actor)"
+                  />
+                </div>
                 <div class="md-cast-name">{{ actor.title }}</div>
                 <div class="md-cast-role">{{ actor.subtitle }}</div>
               </RouterLink>
@@ -242,11 +265,17 @@ const close = () => router.back()
   width: 130px;
   height: 185px;
   border-radius: 10px;
-  background-size: cover;
-  background-position: center;
   background-color: rgba(15, 23, 42, 0.06);
   border: 2px solid rgba(15, 23, 42, 0.12);
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.md-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .md-score-block {
@@ -434,10 +463,16 @@ const close = () => router.back()
   width: 52px;
   height: 52px;
   border-radius: 8px;
-  background-size: cover;
-  background-position: center;
   background-color: rgba(15, 23, 42, 0.06);
   border: 1px solid rgba(15, 23, 42, 0.10);
+  overflow: hidden;
+}
+
+.md-cast-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .md-cast-name {

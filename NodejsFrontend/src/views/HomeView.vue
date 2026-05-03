@@ -1,8 +1,6 @@
 <script setup>
-import { nextTick, ref } from 'vue'
+import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import ActorDetailView from './ActorDetailView.vue'
-import { defaultActor, getActorDetail } from '../data/actorProfiles'
 
 const router = useRouter()
 const searchKeyword = ref('')
@@ -21,15 +19,10 @@ const picks = [
 ]
 
 const actors = [
-  { name: '蒂莫西·柴勒梅德', role: '保罗·厄崔迪', film: '沙丘2' },
-  { name: '小罗伯特·唐尼', role: '路易斯·施特劳斯', film: '奥本海默' },
-  { name: '杨紫琼', role: '秀莲', film: '瞬息全宇宙' },
+  { id: '27550728', name: '蒂莫西·柴勒梅德', role: '保罗·厄崔迪', film: '沙丘2' },
+  { id: '27222404', name: '小罗伯特·唐尼', role: '路易斯·施特劳斯', film: '奥本海默' },
+  { id: '27228391', name: '杨紫琼', role: '秀莲', film: '瞬息全宇宙' },
 ]
-
-const showActorDetail = ref(false)
-const selectedActor = ref(null)
-const actorError = ref('')
-const lastActorButton = ref(null)
 
 const submitSearch = () => {
   const keyword = searchKeyword.value.trim()
@@ -37,25 +30,7 @@ const submitSearch = () => {
   router.push({ path: '/search', query: { q: keyword } })
 }
 
-const openActorDetail = (actorName, event) => {
-  const detail = getActorDetail(actorName)
-  if (!detail) {
-    actorError.value = '未找到该演员的资料'
-    return
-  }
-  actorError.value = ''
-  lastActorButton.value = event?.currentTarget || null
-  selectedActor.value = detail
-  showActorDetail.value = true
-}
-
-const closeActorDetail = () => {
-  showActorDetail.value = false
-  selectedActor.value = null
-  nextTick(() => {
-    lastActorButton.value?.focus?.()
-  })
-}
+const actorPath = (actor) => `/actor/${actor.id}`
 </script>
 
 <template>
@@ -137,7 +112,13 @@ const closeActorDetail = () => {
     </div>
 
     <div class="card-grid">
-      <div v-for="actor in actors" :key="actor.name" class="panel">
+      <RouterLink
+        v-for="actor in actors"
+        :key="actor.id"
+        class="panel actor-card"
+        :to="actorPath(actor)"
+        :aria-label="`查看${actor.name}的演员详情`"
+      >
         <header>
           <span>{{ actor.name }}</span>
           <span class="pill">{{ actor.film }}</span>
@@ -146,34 +127,16 @@ const closeActorDetail = () => {
         <div class="tag-row">
           <span class="tag">关注</span>
           <span class="tag">订阅新片</span>
-          <button
-            class="tag link"
-            type="button"
-            :aria-label="`查看${actor.name}的演员资料`"
-            aria-haspopup="dialog"
-            @click="openActorDetail(actor.name, $event)"
-          >
-            演员资料
-          </button>
+          <span class="tag link">演员详情</span>
         </div>
-      </div>
+      </RouterLink>
     </div>
-
-    <p v-if="actorError" class="actor-error" role="alert">{{ actorError }}</p>
-
-    <ActorDetailView
-      v-if="showActorDetail && selectedActor"
-      :actor="selectedActor"
-      inline
-      @close="closeActorDetail"
-    />
   </div>
 </template>
 
 <style scoped>
-.actor-error {
-  margin: 12px 0;
-  color: var(--danger);
-  font-weight: 600;
+.actor-card {
+  color: inherit;
+  text-decoration: none;
 }
 </style>

@@ -9,6 +9,7 @@ const route = useRoute()
 const role = ref(null)
 const loading = ref(false)
 const error = ref('')
+const failedImages = ref(new Set())
 let activeController = null
 
 const DEFAULT_SIZE = { width: 911, height: 568 }
@@ -65,11 +66,25 @@ const modalStyle = computed(() => ({
   height: `${modalSize.value.height}px`,
 }))
 
-const roleImage = computed(() => displayImage(role.value, '#1e3a8a'))
 const hasFacts = computed(() => (role.value?.facts || []).length > 0)
 const hasMovies = computed(() => (role.value?.relatedMovies || []).length > 0)
 const hasActors = computed(() => (role.value?.relatedActors || []).length > 0)
 const errorTitle = computed(() => (error.value === '未找到对应详情' ? '未找到角色' : '角色详情暂时不可用'))
+
+const imageKey = (prefix, item) => `${prefix}:${item?.id || item?.targetPath || item?.title || 'unknown'}`
+
+const imageFor = (prefix, item, color) => {
+  if (failedImages.value.has(imageKey(prefix, item))) {
+    return displayImage({ title: item?.title, imageUrl: '' }, color)
+  }
+  return displayImage(item, color)
+}
+
+const roleImage = computed(() => imageFor('role', role.value, '#1e3a8a'))
+
+const handleImageError = (prefix, item) => {
+  failedImages.value = new Set([...failedImages.value, imageKey(prefix, item)])
+}
 
 const abortLoad = () => {
   activeController?.abort()
@@ -136,7 +151,9 @@ const close = () => router.back()
 
       <div v-else-if="role" class="rd-inner">
         <div class="rd-left">
-          <div class="rd-image" :style="{ backgroundImage: `url(${roleImage})` }"></div>
+          <div class="rd-image">
+            <img :src="roleImage" :alt="`${role.title} 图片`" @error="handleImageError('role', role)" />
+          </div>
           <h3 class="rd-name">{{ role.title }}</h3>
           <p v-if="role.subtitle" class="rd-en-name">{{ role.subtitle }}</p>
           <div v-if="hasFacts" class="rd-identity">
@@ -257,11 +274,17 @@ const close = () => router.back()
   width: 130px;
   height: 170px;
   border-radius: 12px;
-  background-size: cover;
-  background-position: center;
   background-color: rgba(15, 23, 42, 0.06);
   border: 2px solid rgba(15, 23, 42, 0.12);
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.rd-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .rd-name {

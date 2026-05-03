@@ -22,6 +22,7 @@ const closeBtnRef = ref(null)
 const detail = ref(null)
 const loading = ref(false)
 const error = ref('')
+const failedImages = ref(new Set())
 let activeController = null
 
 const normalizeInlineActor = (actor) => {
@@ -55,10 +56,24 @@ const normalizeInlineActor = (actor) => {
 }
 
 const actor = computed(() => (props.inline ? normalizeInlineActor(props.actor) : detail.value))
-const actorImage = computed(() => displayImage(actor.value, '#1e3a5f'))
 const hasFacts = computed(() => (actor.value?.facts || []).length > 0)
 const hasMovies = computed(() => (actor.value?.relatedMovies || []).length > 0)
 const errorTitle = computed(() => (error.value === '未找到对应详情' ? '未找到演员' : '演员详情暂时不可用'))
+
+const imageKey = (prefix, item) => `${prefix}:${item?.id || item?.targetPath || item?.title || 'unknown'}`
+
+const imageFor = (prefix, item, color) => {
+  if (failedImages.value.has(imageKey(prefix, item))) {
+    return displayImage({ title: item?.title, imageUrl: '' }, color)
+  }
+  return displayImage(item, color)
+}
+
+const actorImage = computed(() => imageFor('actor', actor.value, '#1e3a5f'))
+
+const handleImageError = (prefix, item) => {
+  failedImages.value = new Set([...failedImages.value, imageKey(prefix, item)])
+}
 
 const DEFAULT_SIZE = { width: 911, height: 568 }
 const MIN_SIZE = { width: 620, height: 360 }
@@ -226,7 +241,9 @@ watch(() => route.params.id, loadActor)
 
       <div v-else-if="actor" class="ad-inner">
         <div class="ad-left">
-          <div class="ad-photo" :style="{ backgroundImage: `url(${actorImage})` }"></div>
+          <div class="ad-photo">
+            <img :src="actorImage" :alt="`${actor.title} 图片`" @error="handleImageError('actor', actor)" />
+          </div>
           <h3 class="ad-name">{{ actor.title }}</h3>
           <p v-if="actor.subtitle" class="ad-en-name">{{ actor.subtitle }}</p>
           <div v-if="hasFacts" class="ad-info-list">
@@ -329,11 +346,17 @@ watch(() => route.params.id, loadActor)
   width: 130px;
   height: 170px;
   border-radius: 12px;
-  background-size: cover;
-  background-position: center;
   background-color: rgba(15, 23, 42, 0.06);
   border: 2px solid rgba(15, 23, 42, 0.12);
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.ad-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .ad-name {

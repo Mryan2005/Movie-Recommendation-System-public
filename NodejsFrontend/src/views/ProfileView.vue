@@ -1,10 +1,42 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 const createThumb = (label, color = '#334155') =>
   `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='180'><rect width='100%' height='100%' rx='14' fill='${color}'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='20' font-family='Inter, sans-serif'>${label}</text></svg>`
   )}`
+
+const router = useRouter()
+
+const detailPathByName = {
+  movie: {
+    少林足球: '/movie/1297747',
+    赌神: '/movie/1300883',
+    六福喜事: '/movie/25728590',
+    功夫: '/movie/1291543',
+    上海滩: '/movie/1299645',
+    文豪野犬: '/movie/26596140',
+    '文豪野犬 第二季': '/movie/26881134',
+    '文豪野犬 第三季': '/movie/30279994',
+  },
+  actor: {
+    周星驰: '/actor/27253787',
+    周润发: '/actor/27250655',
+    黄子华: '/actor/27257240',
+    谢君豪: '/actor/27363799',
+    王志文: '/actor/27215899',
+    姜文: '/actor/27227726',
+  },
+}
+
+const detailPathFor = (type, item) => {
+  const normalizedType = type === 'cos' ? 'role' : type
+  if (item?.targetPath) return item.targetPath
+  if (item?.id) return `/${normalizedType}/${encodeURIComponent(item.id)}`
+  const name = normalizedType === 'movie' ? item?.title : item?.name
+  return detailPathByName[normalizedType]?.[name] || null
+}
 
 const profile = ref({
   name: 'Demo',
@@ -178,6 +210,7 @@ const favoriteRoles = ref([
     image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/dazai.jpg?raw=true',
     summary: '武装侦探社干部，以"人间失格"为异能名，外表玩世不恭实则背负着深重的过去，在生死边缘游走，是《文豪野犬》中最复杂的角色之一。',
     traits: ['玩世不恭', '智谋深沉', '内心复杂', '反差萌'],
+    targetPath: '/role/mPPAk',
   },
   {
     name: '温迪',
@@ -299,6 +332,7 @@ const cosplayRoles = ref([
     image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/dazai.jpg?raw=true',
     summary: '武装侦探社干部，以"人间失格"为异能名，外表玩世不恭实则背负着深重的过去，在生死边缘游走，是《文豪野犬》中最复杂的角色之一。',
     traits: ['玩世不恭', '智谋深沉', '内心复杂', '反差萌'],
+    targetPath: '/role/mPPAk',
   },
   {
     name: '温迪',
@@ -454,7 +488,6 @@ const showLanguageEditor = ref(false)
 const showRoleEditor = ref(false)
 const showCosEditor = ref(false)
 const showMovieEditor = ref(false)
-const detailModal = ref(null)
 const visibleActors = computed(() => favoriteActors.value.map((item, idx) => ({ item, idx })).slice(0, 10))
 const visibleRoles = computed(() => favoriteRoles.value.map((item, idx) => ({ item, idx })).slice(0, 10))
 const visibleCos = computed(() => cosplayRoles.value.map((item, idx) => ({ item, idx })).slice(0, 10))
@@ -579,15 +612,21 @@ const toggleStatsSection = (key) => {
 
 const isSectionExpanded = (key) => expandedStats.value?.[key] !== false
 
-const openDetail = (type, item) => {
-  if (!item) return
-  closePopovers()
-  resetModalSize()
-  detailModal.value = { type, item }
+const notifyMissingDetail = () => {
+  if (typeof window !== 'undefined') {
+    window.alert('该自定义条目暂无详情页')
+  }
 }
 
-const closeDetail = () => {
-  detailModal.value = null
+const goToDetail = (type, item) => {
+  const targetPath = detailPathFor(type, item)
+  if (!targetPath) {
+    notifyMissingDetail()
+    return
+  }
+  closePopovers()
+  closeList()
+  router.push(targetPath)
 }
 
 const clampModalSize = (width, height) => {
@@ -636,7 +675,7 @@ const startResize = (event) => {
   }
 }
 
-const detailModalStyle = computed(() => ({
+const modalStyle = computed(() => ({
   width: `${modalSize.value.width}px`,
   height: `${modalSize.value.height}px`,
 }))
@@ -851,7 +890,7 @@ onBeforeUnmount(() => {
             :title="`演员：${actor.item.name}`"
             role="button"
             tabindex="0"
-            @click="openDetail('actor', actor.item)"
+            @click="goToDetail('actor', actor.item)"
           >
             <div class="thumb small" :style="{ backgroundImage: `url(${actor.item.image})` }"></div>
             <span>{{ actor.item.name }}</span>
@@ -905,7 +944,7 @@ onBeforeUnmount(() => {
             :title="`角色：${role.item.name} · 来自：${role.item.from}`"
             role="button"
             tabindex="0"
-            @click="openDetail('role', role.item)"
+            @click="goToDetail('role', role.item)"
           >
             <div class="thumb small" :style="{ backgroundImage: `url(${role.item.image})` }"></div>
             <div>
@@ -937,7 +976,7 @@ onBeforeUnmount(() => {
             :title="`角色：${role.item.name} · 来自：${role.item.from}`"
             role="button"
             tabindex="0"
-            @click="openDetail('cos', role.item)"
+            @click="goToDetail('cos', role.item)"
           >
             <div class="thumb small" :style="{ backgroundImage: `url(${role.item.image})` }"></div>
             <div>
@@ -975,7 +1014,7 @@ onBeforeUnmount(() => {
           :title="`${movie.item.title} · ${movie.item.genre} · ${movie.item.language} · ${movie.item.type}`"
           role="button"
           tabindex="0"
-          @click="openDetail('movie', movie.item)"
+          @click="goToDetail('movie', movie.item)"
         >
           <div class="row">
             <div class="thumb large" :style="{ backgroundImage: `url(${movie.item.image})` }"></div>
@@ -1010,7 +1049,7 @@ onBeforeUnmount(() => {
   </div>
 
   <div v-if="addModal" class="detail-backdrop add-layer" @click.self="closeAdd">
-    <div class="detail-modal" :style="detailModalStyle">
+    <div class="detail-modal" :style="modalStyle">
       <button class="close-btn" type="button" aria-label="关闭" @click="closeAdd">
         <span aria-hidden="true">×</span>
       </button>
@@ -1095,122 +1134,8 @@ onBeforeUnmount(() => {
     </div>
   </div>
 
-  <div v-if="detailModal" class="detail-backdrop detail-layer" @click.self="closeDetail">
-    <div class="detail-modal pd-modal" :style="detailModalStyle">
-      <button class="close-btn" type="button" aria-label="关闭" @click="closeDetail">
-        <span aria-hidden="true">×</span>
-      </button>
-
-      <!-- ── Actor ── -->
-      <div v-if="detailModal.type === 'actor'" class="pd-inner">
-        <div class="pd-left">
-          <div class="pd-photo" :style="{ backgroundImage: `url(${detailModal.item.image})` }"></div>
-          <h3 class="pd-name">{{ detailModal.item.name }}</h3>
-        </div>
-        <div class="pd-right">
-          <div class="pd-section pd-section-sep">
-            <h4 class="pd-section-head">关于演员</h4>
-            <p class="pd-body-text">{{ detailModal.item.bio || '暂无介绍。' }}</p>
-          </div>
-          <div v-if="detailModal.item.highlights?.length" class="pd-section pd-section-sep">
-            <h4 class="pd-section-head">特点</h4>
-            <div class="pd-tags">
-              <span v-for="tag in detailModal.item.highlights" :key="tag" class="pd-tag">{{ tag }}</span>
-            </div>
-          </div>
-          <div v-if="detailModal.item.films?.length" class="pd-section">
-            <h4 class="pd-section-head">代表作品</h4>
-            <ul class="pd-film-list">
-              <li v-for="film in detailModal.item.films" :key="film.title" class="pd-film-item">
-                <span class="pd-film-year">{{ film.year }}</span>
-                <span class="pd-film-title">{{ film.title }}</span>
-                <span v-if="film.role" class="pd-film-role">饰 {{ film.role }}</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      <!-- ── Role / Cos ── -->
-      <div v-else-if="detailModal.type === 'role' || detailModal.type === 'cos'" class="pd-inner">
-        <div class="pd-left">
-          <div class="pd-photo" :style="{ backgroundImage: `url(${detailModal.item.image})` }"></div>
-          <h3 class="pd-name">{{ detailModal.item.name }}</h3>
-          <div class="pd-identity">
-            <div class="pd-id-row">
-              <span class="pd-id-label">来源</span>
-              <span>{{ detailModal.item.from }}</span>
-            </div>
-          </div>
-        </div>
-        <div class="pd-right">
-          <div class="pd-section pd-section-sep">
-            <h4 class="pd-section-head">角色简介</h4>
-            <p class="pd-body-text">{{ detailModal.item.summary || '暂无简介。' }}</p>
-          </div>
-          <div v-if="detailModal.item.traits?.length" class="pd-section">
-            <h4 class="pd-section-head">性格特点</h4>
-            <div class="pd-tags">
-              <span v-for="trait in detailModal.item.traits" :key="trait" class="pd-tag">{{ trait }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ── Movie ── -->
-      <div v-else-if="detailModal.type === 'movie'" class="pd-inner">
-        <div class="pd-left">
-          <div class="pd-poster" :style="{ backgroundImage: `url(${detailModal.item.image})` }"></div>
-          <div class="pd-tags">
-            <span
-              v-for="tag in [detailModal.item.genre, detailModal.item.language, detailModal.item.type].filter(Boolean)"
-              :key="tag"
-              class="pd-tag"
-            >{{ tag }}</span>
-          </div>
-        </div>
-        <div class="pd-right">
-          <div class="pd-section pd-section-sep">
-            <h2 class="pd-title">{{ detailModal.item.title }}</h2>
-            <p class="pd-meta">{{ [detailModal.item.genre, detailModal.item.language, detailModal.item.type].filter(Boolean).join(' · ') }}</p>
-            <div class="pd-movie-meta-row">
-              <span v-if="detailModal.item.year" class="pd-meta-tag">{{ detailModal.item.year }}</span>
-              <span v-if="detailModal.item.director" class="pd-meta-tag">导演：{{ detailModal.item.director }}</span>
-            </div>
-          </div>
-          <div class="pd-section">
-            <h4 class="pd-section-head">剧情简介</h4>
-            <p class="pd-body-text">{{ detailModal.item.summary || '暂无简介。' }}</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- ── Language / fallback ── -->
-      <div v-else class="pd-inner">
-        <div class="pd-left">
-          <div class="pd-photo" :style="{ backgroundImage: `url(${detailModal.item.image})` }"></div>
-          <h3 class="pd-name">{{ detailModal.item.name }}</h3>
-        </div>
-        <div class="pd-right">
-          <div class="pd-section pd-section-sep">
-            <h4 class="pd-section-head">关于{{ detailModal.item.name }}</h4>
-            <p class="pd-body-text">{{ detailModal.item.description || '暂无介绍。' }}</p>
-          </div>
-          <div v-if="detailModal.item.examples?.length" class="pd-section">
-            <h4 class="pd-section-head">代表作品</h4>
-            <ul class="pd-example-list">
-              <li v-for="ex in detailModal.item.examples" :key="ex" class="pd-example-item">{{ ex }}</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      <div class="resize-handle" @mousedown="startResize"></div>
-    </div>
-  </div>
-
   <div v-if="listModalData" class="detail-backdrop list-layer" @click.self="closeList">
-    <div class="detail-modal list-modal" :style="detailModalStyle">
+    <div class="detail-modal list-modal" :style="modalStyle">
       <button class="close-btn" type="button" aria-label="关闭" @click="closeList">
         <span aria-hidden="true">×</span>
       </button>
@@ -1236,7 +1161,7 @@ onBeforeUnmount(() => {
               :title="listModalData.type === 'actor' ? `演员：${entry.item.name}` : `角色：${entry.item.name} · 来自：${entry.item.from}`"
               role="button"
               tabindex="0"
-              @click="openDetail(listModalData.type, entry.item)"
+              @click="goToDetail(listModalData.type, entry.item)"
             >
               <div class="thumb small" :style="{ backgroundImage: `url(${entry.item.image})` }"></div>
               <div>
@@ -1280,7 +1205,7 @@ onBeforeUnmount(() => {
               :title="`${entry.item.title} · ${entry.item.genre} · ${entry.item.language} · ${entry.item.type}`"
               role="button"
               tabindex="0"
-              @click="openDetail('movie', entry.item)"
+              @click="goToDetail('movie', entry.item)"
             >
               <div class="row">
                 <div class="thumb large" :style="{ backgroundImage: `url(${entry.item.image})` }"></div>
@@ -1332,121 +1257,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* ── Profile detail modal — two-column layout ── */
-.pd-modal {
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.pd-inner {
-  display: flex;
-  gap: 16px;
-  height: 100%;
-  padding-top: 8px;
-  overflow: hidden;
-}
-
-/* ── Left column ── */
-.pd-left {
-  width: 200px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(15, 23, 42, 0.2) transparent;
-}
-
-.pd-photo {
-  width: 130px;
-  height: 170px;
-  border-radius: 12px;
-  background-size: cover;
-  background-position: center;
-  background-color: rgba(15, 23, 42, 0.06);
-  border: 2px solid rgba(15, 23, 42, 0.12);
-  flex-shrink: 0;
-}
-
-.pd-poster {
-  width: 130px;
-  height: 185px;
-  border-radius: 10px;
-  background-size: cover;
-  background-position: center;
-  background-color: rgba(15, 23, 42, 0.06);
-  border: 2px solid rgba(15, 23, 42, 0.12);
-  flex-shrink: 0;
-}
-
-.pd-name {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 800;
-  color: #0f172a;
-  text-align: center;
-}
-
-.pd-identity {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  border-top: 1px solid rgba(15, 23, 42, 0.10);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.10);
-  padding: 8px 0;
-}
-
-.pd-id-row {
-  display: flex;
-  gap: 6px;
-  font-size: 12px;
-  color: rgba(15, 23, 42, 0.80);
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.pd-id-label {
-  color: rgba(15, 23, 42, 0.45);
-  flex-shrink: 0;
-}
-
-.pd-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  justify-content: center;
-}
-
-.pd-tag {
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.07);
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  font-size: 11px;
-  color: #334155;
-}
-
-/* ── Right column ── */
-.pd-right {
-  flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding-right: 4px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(15, 23, 42, 0.2) transparent;
-}
-
-.pd-section {
-  padding-bottom: 12px;
-}
-
 .collapsible-field {
   margin-top: 8px;
   margin-bottom: 8px;
@@ -1454,108 +1264,6 @@ onBeforeUnmount(() => {
 
 .bar-chart {
   padding: 8px;
-}
-
-.pd-section-sep {
-  border-bottom: 1px solid rgba(15, 23, 42, 0.10);
-}
-
-.pd-section-head {
-  margin: 0 0 8px;
-  font-size: 14px;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.pd-title {
-  margin: 0 0 4px;
-  font-size: 22px;
-  font-weight: 800;
-  color: #0f172a;
-}
-
-.pd-meta {
-  margin: 0;
-  font-size: 13px;
-  color: rgba(15, 23, 42, 0.55);
-}
-
-.pd-body-text {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.7;
-  color: rgba(15, 23, 42, 0.60);
-}
-
-/* ── Film list (actor detail) ── */
-.pd-film-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.pd-film-item {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 13px;
-  color: rgba(15, 23, 42, 0.80);
-}
-
-.pd-film-year {
-  font-size: 11px;
-  color: rgba(15, 23, 42, 0.40);
-  flex-shrink: 0;
-  min-width: 32px;
-}
-
-.pd-film-title {
-  font-weight: 600;
-  color: #0f172a;
-}
-
-.pd-film-role {
-  font-size: 12px;
-  color: rgba(15, 23, 42, 0.50);
-}
-
-/* ── Movie meta row ── */
-.pd-movie-meta-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.pd-meta-tag {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.06);
-  border: 1px solid rgba(15, 23, 42, 0.10);
-  font-size: 12px;
-  color: #334155;
-}
-
-/* ── Language example list ── */
-.pd-example-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.pd-example-item {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.05);
-  border: 1px solid rgba(15, 23, 42, 0.10);
-  font-size: 12px;
-  color: #334155;
 }
 
 .stats-anchor {
