@@ -37,6 +37,7 @@
               <dd><a href="#actor-management">演员信息管理</a></dd>
               <dd><a href="#manga-character-management">漫画角色信息管理</a></dd>
               <dd><a href="#admin-user-management">后台用户管理</a></dd>
+              <dd><a href="#community-management">评论评分管理</a></dd>
             </dl>
           </li>
         </ul>
@@ -135,6 +136,17 @@
               <button class="layui-btn layui-btn-normal" type="button" data-action="admin-create" aria-label="新增管理员">新增管理员</button>
               <button class="layui-btn layui-btn-primary" type="button" data-action="admin-permission" aria-label="分配权限">分配权限</button>
               <button class="layui-btn" type="button" data-action="admin-list" aria-label="查看列表">查看列表</button>
+            </div>
+          </div>
+        </div>
+        <div class="layui-card admin-card" id="community-management">
+          <div class="layui-card-header">评论评分管理</div>
+          <div class="layui-card-body">
+            <div>处理用户评分与评论，支持屏蔽或恢复内容。</div>
+            <div class="admin-actions">
+              <button class="layui-btn layui-btn-normal" type="button" data-action="rating-review" aria-label="审核评分">审核评分</button>
+              <button class="layui-btn layui-btn-primary" type="button" data-action="comment-block" aria-label="屏蔽评论">屏蔽评论</button>
+              <button class="layui-btn" type="button" data-action="comment-list" aria-label="查看列表">查看列表</button>
             </div>
           </div>
         </div>

@@ -5,7 +5,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import top.movie.recommendation.adminmoduel.dto.AdminProfileResponse;
 import top.movie.recommendation.adminmoduel.entity.Admin;
+import top.movie.recommendation.adminmoduel.entity.AdminOperationLog;
 import top.movie.recommendation.adminmoduel.entity.AdminRole;
+import top.movie.recommendation.adminmoduel.mapper.AdminOperationLogMapper;
 import top.movie.recommendation.adminmoduel.mapper.AdminMapper;
 import top.movie.recommendation.adminmoduel.mapper.AdminRoleMapper;
 import top.movie.recommendation.adminmoduel.mapper.AdminRoleRelationMapper;
@@ -20,9 +22,11 @@ import java.util.stream.Collectors;
 @Service
 public class AdminService {
 
-    public static final String ROLE_SYSTEM_ADMIN = "系统管理员";
+    public static final String ROLE_SUPER_ADMIN = "超级管理员";
     public static final String ROLE_CONTENT_ADMIN = "内容管理员";
     public static final String ROLE_USER_ADMIN = "用户管理员";
+    public static final String ROLE_COMMUNITY_ADMIN = "社区管理员";
+    public static final String ROLE_LEGACY_SYSTEM_ADMIN = "系统管理员";
 
     @Autowired
     private AdminMapper adminMapper;
@@ -36,6 +40,9 @@ public class AdminService {
     @Autowired
     private AdminRoleRelationMapper adminRoleRelationMapper;
 
+    @Autowired
+    private AdminOperationLogMapper adminOperationLogMapper;
+
     public Admin authenticate(String username, String password) {
         Admin admin = adminMapper.findByUsername(username);
         if (admin != null) {
@@ -47,19 +54,24 @@ public class AdminService {
     }
 
     public boolean registerAdmin(String username, String rawPassword, String email) {
-        if (adminMapper.findByUsername(username) != null) {
+        return createAdmin(username, rawPassword, email) != null;
+    }
+
+    public boolean registerSuperAdmin(String username, String rawPassword, String email) {
+        ensureDefaultRoles();
+        Admin admin = createAdmin(username, rawPassword, email);
+        if (admin == null || admin.getId() == null) {
             return false;
         }
-
-        Admin newAdmin = new Admin();
-        newAdmin.setUsername(username);
-        // 用户注册密码需要使用加密算法进行处理，禁止明文存储
-        newAdmin.setPassword(passwordUtils.encodePassword(rawPassword));
-        newAdmin.setEmail(email);
-        newAdmin.setCreatedAt(LocalDateTime.now());
-        newAdmin.setUpdatedAt(LocalDateTime.now());
-
-        return adminMapper.insertAdmin(newAdmin) > 0;
+        Integer roleId = getRoleIdByName(ROLE_SUPER_ADMIN);
+        if (roleId == null) {
+            return false;
+        }
+        if (adminRoleRelationMapper.insertRelation(admin.getId(), roleId) <= 0) {
+            return false;
+        }
+        logOperation(admin.getId(), "创建超级管理员并分配角色：" + ROLE_SUPER_ADMIN);
+        return true;
     }
 
     public AdminProfileResponse buildProfile(Admin admin) {
@@ -94,6 +106,9 @@ public class AdminService {
         if (requiredRoles == null || requiredRoles.length == 0) {
             return true;
         }
+        if (isSuperAdmin(adminId)) {
+            return true;
+        }
         List<String> roles = getRoleNamesByAdminId(adminId);
         for (String requiredRole : requiredRoles) {
             if (roles.contains(requiredRole)) {
@@ -106,6 +121,14 @@ public class AdminService {
     public List<AdminRole> getAvailableRoles() {
         ensureDefaultRoles();
         return adminRoleMapper.findAll();
+    }
+
+    public boolean isSuperAdmin(Integer adminId) {
+        if (adminId == null) {
+            return false;
+        }
+        List<String> roles = getRoleNamesByAdminId(adminId);
+        return roles.contains(ROLE_SUPER_ADMIN) || roles.contains(ROLE_LEGACY_SYSTEM_ADMIN);
     }
 
     public Integer getPrimaryRoleId(Integer adminId) {
@@ -142,7 +165,7 @@ public class AdminService {
                 continue;
             }
             List<String> roles = getRoleNamesByAdminId(admin.getId());
-            String roleName = roles.isEmpty() ? "未设置" : roles.get(0);
+            String roleName = roles.isEmpty() ? "未设置" : normalizeRoleName(roles.get(0));
             roleMap.put(admin.getId(), roleName);
         }
         return roleMap;
@@ -212,17 +235,76 @@ public class AdminService {
     }
 
     private void ensureDefaultRoles() {
-        createRoleIfMissing(ROLE_SYSTEM_ADMIN, "管理系统配置与后台账号");
-        createRoleIfMissing(ROLE_CONTENT_ADMIN, "管理影视内容与基础资料");
-        createRoleIfMissing(ROLE_USER_ADMIN, "管理前台用户与账号状态");
+        int roleCount = adminRoleMapper.countRoles();
+        if (roleCount == 0) {
+            insertRole(ROLE_SUPER_ADMIN, "拥有所有权限，可管理管理员账号与用户账号");
+            insertRole(ROLE_CONTENT_ADMIN, "负责管理电影、角色和演员的信息");
+            insertRole(ROLE_USER_ADMIN, "负责管理用户账号");
+            insertRole(ROLE_COMMUNITY_ADMIN, "负责管理评论、评分等社区内容");
+            return;
+        }
+        if (adminRoleMapper.findByName(ROLE_LEGACY_SYSTEM_ADMIN) != null
+                && adminRoleMapper.findByName(ROLE_SUPER_ADMIN) == null) {
+            adminRoleMapper.updateRoleByName(ROLE_LEGACY_SYSTEM_ADMIN, ROLE_SUPER_ADMIN,
+                    "拥有所有权限，可管理管理员账号与用户账号");
+        }
+        createRoleIfMissing(ROLE_SUPER_ADMIN, "拥有所有权限，可管理管理员账号与用户账号");
+        createRoleIfMissing(ROLE_CONTENT_ADMIN, "负责管理电影、角色和演员的信息");
+        createRoleIfMissing(ROLE_USER_ADMIN, "负责管理用户账号");
+        createRoleIfMissing(ROLE_COMMUNITY_ADMIN, "负责管理评论、评分等社区内容");
     }
 
     private void createRoleIfMissing(String name, String description) {
         if (adminRoleMapper.findByName(name) == null) {
-            AdminRole role = new AdminRole();
-            role.setName(name);
-            role.setDescription(description);
-            adminRoleMapper.insertRole(role);
+            insertRole(name, description);
         }
+    }
+
+    private void insertRole(String name, String description) {
+        AdminRole role = new AdminRole();
+        role.setName(name);
+        role.setDescription(description);
+        adminRoleMapper.insertRole(role);
+    }
+
+    private Admin createAdmin(String username, String rawPassword, String email) {
+        if (adminMapper.findByUsername(username) != null) {
+            return null;
+        }
+
+        Admin newAdmin = new Admin();
+        newAdmin.setUsername(username);
+        // 用户注册密码需要使用加密算法进行处理，禁止明文存储
+        newAdmin.setPassword(passwordUtils.encodePassword(rawPassword));
+        newAdmin.setEmail(email);
+        newAdmin.setCreatedAt(LocalDateTime.now());
+        newAdmin.setUpdatedAt(LocalDateTime.now());
+
+        if (adminMapper.insertAdmin(newAdmin) > 0) {
+            return newAdmin;
+        }
+        return null;
+    }
+
+    private Integer getRoleIdByName(String roleName) {
+        AdminRole role = adminRoleMapper.findByName(roleName);
+        return role == null ? null : role.getId();
+    }
+
+    private String normalizeRoleName(String roleName) {
+        if (ROLE_LEGACY_SYSTEM_ADMIN.equals(roleName)) {
+            return ROLE_SUPER_ADMIN;
+        }
+        return roleName;
+    }
+
+    private void logOperation(Integer adminId, String operation) {
+        if (adminId == null || operation == null) {
+            return;
+        }
+        AdminOperationLog log = new AdminOperationLog();
+        log.setAdminId(adminId);
+        log.setOperation(operation);
+        adminOperationLogMapper.insertLog(log);
     }
 }

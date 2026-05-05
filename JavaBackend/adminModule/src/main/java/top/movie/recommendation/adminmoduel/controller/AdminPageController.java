@@ -18,6 +18,7 @@ import top.movie.recommendation.adminmoduel.entity.AdminRole;
 import top.movie.recommendation.adminmoduel.entity.AnimeCharacter;
 import top.movie.recommendation.adminmoduel.entity.Movie;
 import top.movie.recommendation.adminmoduel.entity.User;
+import top.movie.recommendation.adminmoduel.service.AdminCommunityService;
 import top.movie.recommendation.adminmoduel.service.AdminActorService;
 import top.movie.recommendation.adminmoduel.service.AdminAnimeCharacterService;
 import top.movie.recommendation.adminmoduel.service.AdminMovieService;
@@ -36,19 +37,22 @@ public class AdminPageController {
     private final AdminUserService adminUserService;
     private final AdminActorService adminActorService;
     private final AdminAnimeCharacterService adminAnimeCharacterService;
+    private final AdminCommunityService adminCommunityService;
 
     public AdminPageController(AdminService adminService,
                                AdminOverviewService adminOverviewService,
                                AdminMovieService adminMovieService,
                                AdminUserService adminUserService,
                                AdminActorService adminActorService,
-                               AdminAnimeCharacterService adminAnimeCharacterService) {
+                               AdminAnimeCharacterService adminAnimeCharacterService,
+                               AdminCommunityService adminCommunityService) {
         this.adminService = adminService;
         this.adminOverviewService = adminOverviewService;
         this.adminMovieService = adminMovieService;
         this.adminUserService = adminUserService;
         this.adminActorService = adminActorService;
         this.adminAnimeCharacterService = adminAnimeCharacterService;
+        this.adminCommunityService = adminCommunityService;
     }
 
     @GetMapping
@@ -107,7 +111,7 @@ public class AdminPageController {
 
     @GetMapping("/movies")
     public String movies(Model model, HttpSession session) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -118,7 +122,7 @@ public class AdminPageController {
 
     @GetMapping("/movies/new")
     public String newMovie(Model model, HttpSession session) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -131,7 +135,7 @@ public class AdminPageController {
 
     @PostMapping("/movies")
     public String createMovie(Movie movie, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -145,7 +149,7 @@ public class AdminPageController {
 
     @GetMapping("/movies/{id}/edit")
     public String editMovie(@PathVariable("id") Integer id, Model model, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -163,7 +167,7 @@ public class AdminPageController {
 
     @PostMapping("/movies/{id}")
     public String updateMovie(@PathVariable("id") Integer id, Movie movie, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -178,7 +182,7 @@ public class AdminPageController {
 
     @PostMapping("/movies/{id}/delete")
     public String deleteMovie(@PathVariable("id") Integer id, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -192,7 +196,7 @@ public class AdminPageController {
 
     @GetMapping("/users")
     public String users(Model model, HttpSession session) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_USER_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_USER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -203,7 +207,7 @@ public class AdminPageController {
 
     @GetMapping("/users/new")
     public String newUser(Model model, HttpSession session) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_USER_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_USER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -216,7 +220,7 @@ public class AdminPageController {
 
     @PostMapping("/users")
     public String createUser(User user, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_USER_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_USER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -230,7 +234,7 @@ public class AdminPageController {
 
     @GetMapping("/users/{id}/edit")
     public String editUser(@PathVariable("id") Integer id, Model model, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_USER_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_USER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -249,7 +253,7 @@ public class AdminPageController {
 
     @PostMapping("/users/{id}")
     public String updateUser(@PathVariable("id") Integer id, User user, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_USER_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_USER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -264,7 +268,7 @@ public class AdminPageController {
 
     @PostMapping("/users/{id}/delete")
     public String deleteUser(@PathVariable("id") Integer id, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_USER_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_USER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -278,7 +282,7 @@ public class AdminPageController {
 
     @GetMapping("/actors")
     public String actors(Model model, HttpSession session) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -289,7 +293,7 @@ public class AdminPageController {
 
     @GetMapping("/actors/new")
     public String newActor(Model model, HttpSession session) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -302,7 +306,7 @@ public class AdminPageController {
 
     @PostMapping("/actors")
     public String createActor(Actor actor, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -316,7 +320,7 @@ public class AdminPageController {
 
     @GetMapping("/actors/{id}/edit")
     public String editActor(@PathVariable("id") Integer id, Model model, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -334,7 +338,7 @@ public class AdminPageController {
 
     @PostMapping("/actors/{id}")
     public String updateActor(@PathVariable("id") Integer id, Actor actor, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -349,7 +353,7 @@ public class AdminPageController {
 
     @PostMapping("/actors/{id}/delete")
     public String deleteActor(@PathVariable("id") Integer id, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -363,7 +367,7 @@ public class AdminPageController {
 
     @GetMapping("/characters")
     public String characters(Model model, HttpSession session) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -374,7 +378,7 @@ public class AdminPageController {
 
     @GetMapping("/characters/new")
     public String newCharacter(Model model, HttpSession session) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -387,7 +391,7 @@ public class AdminPageController {
 
     @PostMapping("/characters")
     public String createCharacter(AnimeCharacter character, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -401,7 +405,7 @@ public class AdminPageController {
 
     @GetMapping("/characters/{id}/edit")
     public String editCharacter(@PathVariable("id") Integer id, Model model, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -419,7 +423,7 @@ public class AdminPageController {
 
     @PostMapping("/characters/{id}")
     public String updateCharacter(@PathVariable("id") Integer id, AnimeCharacter character, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -434,7 +438,7 @@ public class AdminPageController {
 
     @PostMapping("/characters/{id}/delete")
     public String deleteCharacter(@PathVariable("id") Integer id, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN, AdminService.ROLE_CONTENT_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -446,9 +450,76 @@ public class AdminPageController {
         return "redirect:/admin/characters";
     }
 
+    @GetMapping("/ratings")
+    public String ratings(Model model, HttpSession session) {
+        String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        applyAdminContext(model, session, "ratings");
+        model.addAttribute("movieRatings", adminCommunityService.getMovieRatings());
+        model.addAttribute("actorRatings", adminCommunityService.getActorRatings());
+        model.addAttribute("characterRatings", adminCommunityService.getAnimeCharacterRatings());
+        return "admin/ratings";
+    }
+
+    @PostMapping("/ratings/movies/{userId}/{movieId}")
+    public String updateMovieRating(@PathVariable("userId") Integer userId,
+                                    @PathVariable("movieId") Integer movieId,
+                                    @RequestParam("blocked") boolean blocked,
+                                    HttpSession session,
+                                    RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        if (!adminCommunityService.updateMovieRatingBlocked(userId, movieId, blocked)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "更新影视评分状态失败");
+            return "redirect:/admin/ratings";
+        }
+        redirectAttributes.addFlashAttribute("successMessage", "更新影视评分状态成功");
+        return "redirect:/admin/ratings";
+    }
+
+    @PostMapping("/ratings/actors/{userId}/{actorId}")
+    public String updateActorRating(@PathVariable("userId") Integer userId,
+                                    @PathVariable("actorId") Integer actorId,
+                                    @RequestParam("blocked") boolean blocked,
+                                    HttpSession session,
+                                    RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        if (!adminCommunityService.updateActorRatingBlocked(userId, actorId, blocked)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "更新演员评分状态失败");
+            return "redirect:/admin/ratings";
+        }
+        redirectAttributes.addFlashAttribute("successMessage", "更新演员评分状态成功");
+        return "redirect:/admin/ratings";
+    }
+
+    @PostMapping("/ratings/characters/{userId}/{characterId}")
+    public String updateCharacterRating(@PathVariable("userId") Integer userId,
+                                        @PathVariable("characterId") Integer characterId,
+                                        @RequestParam("blocked") boolean blocked,
+                                        HttpSession session,
+                                        RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        if (!adminCommunityService.updateAnimeCharacterRatingBlocked(userId, characterId, blocked)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "更新角色评分状态失败");
+            return "redirect:/admin/ratings";
+        }
+        redirectAttributes.addFlashAttribute("successMessage", "更新角色评分状态成功");
+        return "redirect:/admin/ratings";
+    }
+
     @GetMapping("/admins")
     public String admins(Model model, HttpSession session) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_SUPER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -461,7 +532,7 @@ public class AdminPageController {
 
     @GetMapping("/admins/new")
     public String newAdmin(Model model, HttpSession session) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_SUPER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -480,7 +551,7 @@ public class AdminPageController {
                               @RequestParam("roleId") Integer roleId,
                               HttpSession session,
                               RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_SUPER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -498,7 +569,7 @@ public class AdminPageController {
 
     @GetMapping("/admins/{id}/edit")
     public String editAdmin(@PathVariable("id") Integer id, Model model, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_SUPER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -525,7 +596,7 @@ public class AdminPageController {
                               @RequestParam("roleId") Integer roleId,
                               HttpSession session,
                               RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_SUPER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -544,7 +615,7 @@ public class AdminPageController {
 
     @PostMapping("/admins/{id}/delete")
     public String deleteAdmin(@PathVariable("id") Integer id, HttpSession session, RedirectAttributes redirectAttributes) {
-        String redirect = guardAccess(session, AdminService.ROLE_SYSTEM_ADMIN);
+        String redirect = guardAccess(session, AdminService.ROLE_SUPER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
@@ -577,6 +648,9 @@ public class AdminPageController {
         if (adminId == null) {
             return "redirect:/admin/login";
         }
+        if (adminService.isSuperAdmin(adminId)) {
+            return null;
+        }
         if (requiredRoles != null && requiredRoles.length > 0 && !adminService.hasAnyRole(adminId, requiredRoles)) {
             return "redirect:/admin/login?error=权限不足";
         }
@@ -588,7 +662,8 @@ public class AdminPageController {
             return null;
         }
         for (AdminRole role : roles) {
-            if (AdminService.ROLE_SYSTEM_ADMIN.equals(role.getName())) {
+            if (AdminService.ROLE_SUPER_ADMIN.equals(role.getName())
+                    || AdminService.ROLE_LEGACY_SYSTEM_ADMIN.equals(role.getName())) {
                 return role.getId();
             }
         }

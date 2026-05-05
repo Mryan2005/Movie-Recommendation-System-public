@@ -5,6 +5,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 import top.movie.recommendation.adminmoduel.entity.AdminRole;
 
 import java.util.List;
@@ -25,6 +26,14 @@ public interface AdminRoleMapper {
 
     @Select("SELECT * FROM AdminRole WHERE id = #{id}")
     AdminRole findById(@Param("id") Integer id);
+
+    @Select("SELECT COUNT(*) FROM AdminRole")
+    int countRoles();
+
+    @Update("UPDATE AdminRole SET name = #{name}, description = #{description} WHERE name = #{oldName}")
+    int updateRoleByName(@Param("oldName") String oldName,
+                         @Param("name") String name,
+                         @Param("description") String description);
 
     @Insert("INSERT INTO AdminRole (name, description) VALUES (#{name}, #{description})")
     @Options(useGeneratedKeys = true, keyProperty = "id")

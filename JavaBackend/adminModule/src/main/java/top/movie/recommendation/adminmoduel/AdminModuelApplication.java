@@ -20,6 +20,8 @@ public class AdminModuelApplication {
     @Bean
     public ApplicationRunner hybridRunner(ApplicationContext context) {
         return args -> {
+            AdminService adminService = context.getBean(AdminService.class);
+            adminService.getAvailableRoles();
             if (args.containsOption("setup-admin")) {
                 Scanner scanner = new Scanner(System.in);
                 System.out.println("====== Administrator Setup CLI ======");
@@ -29,9 +31,8 @@ public class AdminModuelApplication {
                 String password = scanner.nextLine().trim();
                 System.out.print("Enter super admin email: ");
                 String email = scanner.nextLine().trim();
-                
-                AdminService adminService = context.getBean(AdminService.class);
-                boolean success = adminService.registerAdmin(username, password, email);
+
+                boolean success = adminService.registerSuperAdmin(username, password, email);
                 
                 if (success) {
                     System.out.println("Super admin account [" + username + "] created successfully.");
