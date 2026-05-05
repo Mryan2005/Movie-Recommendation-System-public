@@ -413,9 +413,10 @@ public class AdminPageController {
         if (items == null || items.isEmpty()) {
             return 1;
         }
-        return items.stream()
+        int maxValue = items.stream()
                 .map(item -> item.getValue() == null ? 0 : item.getValue())
                 .max(Integer::compareTo)
-                .orElse(1);
+                .orElse(0);
+        return Math.max(1, maxValue);
     }
 }
