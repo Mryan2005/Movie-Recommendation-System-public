@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="AdminModuelApplication 设置超管" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="adminModule" />
+    <option name="PROGRAM_PARAMETERS" value="--setup-admin" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="top.movie.recommendation.adminmoduel.AdminModuelApplication" />
+    <option name="VM_PARAMETERS" value="-Xms256m -Xmx256m -XX:MaxMetaspaceSize=128m -Xss256k -XX:+UseSerialGC" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

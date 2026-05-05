@@ -3,23 +3,23 @@
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 
-	<!-- 【魔法关键 1：指向你自己的父工程】 -->
+	<!-- 【魔法关�?1：指向你自己的父工程�?-->
 	<parent>
-		<groupId>top.movie.recommendation</groupId> <!-- 换成你父工程的 groupId -->
-		<artifactId>javabackend</artifactId>      <!-- 换成你父工程的 artifactId -->
-		<version>0.0.1-SNAPSHOT</version>         <!-- 换成你父工程的 version -->
-		<!-- 如果它就在父工程目录的下一级，这里的 relativePath 默认找 ../pom.xml 即可 -->
+		<groupId>top.movie.recommendation</groupId> <!-- 换成你父工程�?groupId -->
+		<artifactId>javabackend</artifactId>      <!-- 换成你父工程�?artifactId -->
+		<version>0.0.1-SNAPSHOT</version>         <!-- 换成你父工程�?version -->
+		<!-- 如果它就在父工程目录的下一级，这里�?relativePath 默认�?../pom.xml 即可 -->
 		<relativePath>../pom.xml</relativePath>
 	</parent>
 
-	<!-- 【魔法关键 2：子模块只需要定义自己的 artifactId，其他继承父亲】 -->
+	<!-- 【魔法关�?2：子模块只需要定义自己的 artifactId，其他继承父亲�?-->
 	<artifactId>adminModule</artifactId> <!-- 顺手帮你修饰了拼写哟 -->
 	<name>adminModule</name>
 	<description>Admin Module for Movie Recommendation</description>
 
-	<!-- properties 可以保留模块自己特有的，但 java.version 最好放到父工程里统一定义 -->
+	<!-- properties 可以保留模块自己特有的，�?java.version 最好放到父工程里统一定义 -->
 	<properties>
-		<!-- 仅举例：如果你父工程没定义，可以留在这 -->
+		<!-- 仅举例：如果你父工程没定义，可以留在�?-->
 	</properties>
 
 	<dependencies>
@@ -33,16 +33,30 @@
                 </exclusion>
             </exclusions>
         </dependency>
-        <dependency>
+		<dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-undertow</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-thymeleaf</artifactId>
         </dependency>
 		<dependency>
         <groupId>top.movie.recommendation</groupId>
         <artifactId>RecommendationModule</artifactId>
-        <version>0.0.1-SNAPSHOT</version> <!-- 填入正确的版本号哦 -->
+        <version>0.0.1-SNAPSHOT</version> <!-- 填入正确的版本号�?-->
     </dependency>
-	</dependencies>
+	    <dependency>
+        <groupId>org.mybatis.spring.boot</groupId>
+        <artifactId>mybatis-spring-boot-starter</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>mysql</groupId>
+        <artifactId>mysql-connector-java</artifactId>
+        <version>8.0.33</version>
+        <scope>runtime</scope>
+    </dependency>
+</dependencies>
 
 	<build>
 		<plugins>
@@ -58,7 +72,7 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
-				<configuration>
+				<configuration><mainClass>top.movie.recommendation.adminmoduel.AdminModuelApplication</mainClass>
 					<excludes>
 						<exclude>
 							<groupId>org.projectlombok</groupId>
