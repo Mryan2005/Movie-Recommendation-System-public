@@ -9,6 +9,7 @@ import top.movie.recommendation.adminmoduel.entity.Admin;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import jakarta.annotation.PostConstruct;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -27,10 +28,13 @@ public class JwtUtils {
         this.properties = properties;
     }
 
+    @PostConstruct
+    public void validateSecret() {
+        getSecretOrThrow();
+    }
+
     public String generateToken(Admin admin) {
-        if (properties.getSecret() == null || properties.getSecret().isBlank()) {
-            throw new IllegalStateException("JWT secret is not configured.");
-        }
+        String secret = getSecretOrThrow();
         long exp = Instant.now().plusSeconds(properties.getExpirationMinutes() * 60).getEpochSecond();
         Map<String, Object> header = new LinkedHashMap<>();
         header.put("alg", "HS256");
@@ -45,7 +49,7 @@ public class JwtUtils {
         String encodedHeader = encodeJson(header);
         String encodedPayload = encodeJson(payload);
         String unsignedToken = encodedHeader + "." + encodedPayload;
-        String signature = sign(unsignedToken);
+        String signature = sign(unsignedToken, secret);
         return unsignedToken + "." + signature;
     }
 
@@ -58,7 +62,7 @@ public class JwtUtils {
             return Optional.empty();
         }
         String unsignedToken = parts[0] + "." + parts[1];
-        String expectedSignature = sign(unsignedToken);
+        String expectedSignature = sign(unsignedToken, getSecretOrThrow());
         byte[] expectedBytes = Base64.getUrlDecoder().decode(expectedSignature);
         byte[] actualBytes;
         try {
@@ -95,14 +99,22 @@ public class JwtUtils {
         }
     }
 
-    private String sign(String input) {
+    private String sign(String input, String secret) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(properties.getSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             byte[] signatureBytes = mac.doFinal(input.getBytes(StandardCharsets.UTF_8));
             return Base64.getUrlEncoder().withoutPadding().encodeToString(signatureBytes);
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to sign JWT token.", ex);
         }
+    }
+
+    private String getSecretOrThrow() {
+        String secret = properties.getSecret();
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException("JWT secret is not configured.");
+        }
+        return secret;
     }
 }
