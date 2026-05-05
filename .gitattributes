@@ -1,0 +1,7 @@
+*.md linguist-language=Markdown 
+*.html linguist-language=html 
+*.js linguist-language=JavaScript 
+*.css linguist-language=css 
+*.sql linguist-language=sql
+*.java linguist-language=Java 
+*.py linguist-language=Python 
