@@ -12,13 +12,16 @@
     <div class="layui-header">
       <div class="layui-logo">管理后台</div>
       <ul class="layui-nav layui-layout-left">
-        <li class="layui-nav-item layui-this"><a href="javascript:;">总览</a></li>
+          <li class="layui-nav-item layui-this"><a href="#overview">总览</a></li>
         <li class="layui-nav-item"><a href="#movie-management">影视管理</a></li>
         <li class="layui-nav-item"><a href="#user-management">用户管理</a></li>
       </ul>
       <ul class="layui-nav layui-layout-right">
         <li class="layui-nav-item">
-          <a href="javascript:;">admin</a>
+          <a href="javascript:;" id="admin-username">admin</a>
+        </li>
+        <li class="layui-nav-item">
+          <a href="javascript:;" id="admin-logout">退出</a>
         </li>
       </ul>
     </div>
@@ -43,6 +46,40 @@
 
     <div class="layui-body">
       <div class="admin-content">
+        <div class="layui-card admin-card" id="overview">
+          <div class="layui-card-header">总览</div>
+          <div class="layui-card-body admin-overview">
+            <div class="admin-overview-error" id="overview-error" hidden></div>
+            <div class="admin-summary-grid">
+              <div class="admin-summary-item">
+                <div class="admin-summary-label">影片总数</div>
+                <div class="admin-summary-value" id="summary-movie-count">-</div>
+              </div>
+              <div class="admin-summary-item">
+                <div class="admin-summary-label">用户总数</div>
+                <div class="admin-summary-value" id="summary-user-count">-</div>
+              </div>
+              <div class="admin-summary-item">
+                <div class="admin-summary-label">演员总数</div>
+                <div class="admin-summary-value" id="summary-actor-count">-</div>
+              </div>
+              <div class="admin-summary-item">
+                <div class="admin-summary-label">管理员总数</div>
+                <div class="admin-summary-value" id="summary-admin-count">-</div>
+              </div>
+            </div>
+            <div class="admin-chart-grid">
+              <div class="admin-chart-card">
+                <div class="admin-chart-title">影片类型分布</div>
+                <div class="admin-chart-bars" id="movie-type-chart"></div>
+              </div>
+              <div class="admin-chart-card">
+                <div class="admin-chart-title">近 7 日用户注册</div>
+                <div class="admin-chart-bars" id="user-registration-chart"></div>
+              </div>
+            </div>
+          </div>
+        </div>
         <div class="layui-card admin-card" id="movie-management">
           <div class="layui-card-header">影视管理</div>
           <div class="layui-card-body">
@@ -109,5 +146,6 @@
       © 2026 Movie Recommendation Admin
     </div>
   </div>
+  <script src="admin.js"></script>
 </body>
 </html>
