@@ -2,6 +2,7 @@ package top.movie.recommendation.adminmoduel.service;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import top.movie.recommendation.adminmoduel.dto.AdminProfileResponse;
 import top.movie.recommendation.adminmoduel.entity.Admin;
 import top.movie.recommendation.adminmoduel.entity.AdminRole;
@@ -74,5 +75,59 @@ public class AdminService {
         }
         Admin admin = adminMapper.findById(adminId);
         return buildProfile(admin);
+    }
+
+    public List<Admin> getAdmins() {
+        return adminMapper.findAll();
+    }
+
+    public Admin getAdmin(Integer id) {
+        if (id == null) {
+            return null;
+        }
+        return adminMapper.findById(id);
+    }
+
+    public boolean createAdmin(Admin admin) {
+        if (admin == null || !StringUtils.hasText(admin.getUsername())
+                || !StringUtils.hasText(admin.getPassword()) || !StringUtils.hasText(admin.getEmail())) {
+            return false;
+        }
+        if (adminMapper.findByUsername(admin.getUsername()) != null) {
+            return false;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        admin.setPassword(passwordUtils.encodePassword(admin.getPassword()));
+        admin.setCreatedAt(now);
+        admin.setUpdatedAt(now);
+        return adminMapper.insertAdmin(admin) > 0;
+    }
+
+    public boolean updateAdmin(Admin admin) {
+        if (admin == null || admin.getId() == null) {
+            return false;
+        }
+        Admin existing = adminMapper.findById(admin.getId());
+        if (existing == null) {
+            return false;
+        }
+        admin.setUpdatedAt(LocalDateTime.now());
+        admin.setCreatedAt(existing.getCreatedAt());
+        if (!StringUtils.hasText(admin.getEmail())) {
+            admin.setEmail(existing.getEmail());
+        }
+        if (!StringUtils.hasText(admin.getPassword())) {
+            admin.setPassword(existing.getPassword());
+        } else {
+            admin.setPassword(passwordUtils.encodePassword(admin.getPassword()));
+        }
+        return adminMapper.updateAdmin(admin) > 0;
+    }
+
+    public boolean deleteAdmin(Integer id) {
+        if (id == null) {
+            return false;
+        }
+        return adminMapper.deleteById(id) > 0;
     }
 }

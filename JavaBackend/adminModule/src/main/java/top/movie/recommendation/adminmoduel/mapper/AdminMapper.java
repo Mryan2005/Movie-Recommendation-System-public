@@ -3,6 +3,7 @@ package top.movie.recommendation.adminmoduel.mapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Update;
@@ -29,4 +30,7 @@ public interface AdminMapper {
 
     @Update("UPDATE Admin SET password = #{password}, email = #{email}, updatedAt = #{updatedAt} WHERE id = #{id}")
     int updateAdmin(Admin admin);
+
+    @Delete("DELETE FROM Admin WHERE id = #{id}")
+    int deleteById(@Param("id") Integer id);
 }

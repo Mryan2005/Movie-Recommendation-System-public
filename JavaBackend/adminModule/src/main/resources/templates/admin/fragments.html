@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<body>
+  <div class="layui-header" th:fragment="header(activeNav, adminUsername)">
+    <div class="layui-logo">管理后台</div>
+    <ul class="layui-nav layui-layout-left">
+      <li class="layui-nav-item" th:classappend="${activeNav == 'overview'} ? 'layui-this' : ''">
+        <a th:href="@{/admin/overview}">总览</a>
+      </li>
+      <li class="layui-nav-item" th:classappend="${activeNav == 'movies'} ? 'layui-this' : ''">
+        <a th:href="@{/admin/movies}">影视管理</a>
+      </li>
+      <li class="layui-nav-item" th:classappend="${activeNav == 'users'} ? 'layui-this' : ''">
+        <a th:href="@{/admin/users}">用户管理</a>
+      </li>
+      <li class="layui-nav-item" th:classappend="${activeNav == 'actors'} ? 'layui-this' : ''">
+        <a th:href="@{/admin/actors}">演员管理</a>
+      </li>
+      <li class="layui-nav-item" th:classappend="${activeNav == 'characters'} ? 'layui-this' : ''">
+        <a th:href="@{/admin/characters}">漫画角色</a>
+      </li>
+      <li class="layui-nav-item" th:classappend="${activeNav == 'admins'} ? 'layui-this' : ''">
+        <a th:href="@{/admin/admins}">后台用户</a>
+      </li>
+    </ul>
+    <ul class="layui-nav layui-layout-right">
+      <li class="layui-nav-item">
+        <a href="javascript:;" th:text="${adminUsername}">admin</a>
+      </li>
+      <li class="layui-nav-item">
+        <form th:action="@{/admin/logout}" method="post">
+          <button class="layui-btn layui-btn-primary layui-btn-sm" type="submit">退出</button>
+        </form>
+      </li>
+    </ul>
+  </div>
+
+  <div class="layui-side layui-bg-black" th:fragment="sidebar(activeNav)">
+    <div class="layui-side-scroll">
+      <ul class="layui-nav layui-nav-tree layui-inline" lay-filter="admin-nav">
+        <li class="layui-nav-item layui-nav-itemed">
+          <a href="javascript:;">内容管理</a>
+          <dl class="layui-nav-child">
+            <dd th:classappend="${activeNav == 'movies'} ? 'layui-this' : ''">
+              <a th:href="@{/admin/movies}">影视管理</a>
+            </dd>
+            <dd th:classappend="${activeNav == 'users'} ? 'layui-this' : ''">
+              <a th:href="@{/admin/users}">用户管理</a>
+            </dd>
+            <dd th:classappend="${activeNav == 'actors'} ? 'layui-this' : ''">
+              <a th:href="@{/admin/actors}">演员信息管理</a>
+            </dd>
+            <dd th:classappend="${activeNav == 'characters'} ? 'layui-this' : ''">
+              <a th:href="@{/admin/characters}">漫画角色信息管理</a>
+            </dd>
+            <dd th:classappend="${activeNav == 'admins'} ? 'layui-this' : ''">
+              <a th:href="@{/admin/admins}">后台用户管理</a>
+            </dd>
+          </dl>
+        </li>
+        <li class="layui-nav-item"><a href="javascript:;">系统设置</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="layui-footer" th:fragment="footer">
+    © 2026 Movie Recommendation Admin
+  </div>
+</body>
+</html>

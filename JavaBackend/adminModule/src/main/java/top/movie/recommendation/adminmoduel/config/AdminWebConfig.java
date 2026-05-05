@@ -7,9 +7,11 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class AdminWebConfig implements WebMvcConfigurer {
     private final AdminAuthInterceptor adminAuthInterceptor;
+    private final AdminPageAuthInterceptor adminPageAuthInterceptor;
 
-    public AdminWebConfig(AdminAuthInterceptor adminAuthInterceptor) {
+    public AdminWebConfig(AdminAuthInterceptor adminAuthInterceptor, AdminPageAuthInterceptor adminPageAuthInterceptor) {
         this.adminAuthInterceptor = adminAuthInterceptor;
+        this.adminPageAuthInterceptor = adminPageAuthInterceptor;
     }
 
     @Override
@@ -17,5 +19,15 @@ public class AdminWebConfig implements WebMvcConfigurer {
         registry.addInterceptor(adminAuthInterceptor)
                 .addPathPatterns("/api/admin/**")
                 .excludePathPatterns("/api/admin/login");
+        registry.addInterceptor(adminPageAuthInterceptor)
+                .addPathPatterns("/admin/**")
+                .excludePathPatterns(
+                        "/admin/login",
+                        "/admin/layui/**",
+                        "/admin/font/**",
+                        "/admin/styles.css",
+                        "/admin/admin.js",
+                        "/admin/login.js"
+                );
     }
 }
