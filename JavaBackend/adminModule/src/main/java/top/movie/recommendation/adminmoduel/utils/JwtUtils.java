@@ -59,7 +59,14 @@ public class JwtUtils {
         }
         String unsignedToken = parts[0] + "." + parts[1];
         String expectedSignature = sign(unsignedToken);
-        if (!MessageDigest.isEqual(expectedSignature.getBytes(StandardCharsets.UTF_8), parts[2].getBytes(StandardCharsets.UTF_8))) {
+        byte[] expectedBytes = Base64.getUrlDecoder().decode(expectedSignature);
+        byte[] actualBytes;
+        try {
+            actualBytes = Base64.getUrlDecoder().decode(parts[2]);
+        } catch (IllegalArgumentException ex) {
+            return Optional.empty();
+        }
+        if (!MessageDigest.isEqual(expectedBytes, actualBytes)) {
             return Optional.empty();
         }
         try {

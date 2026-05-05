@@ -26,7 +26,7 @@ public class AdminController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AdminLoginResponse>> login(@RequestBody LoginRequest request) {
         if (request == null || !StringUtils.hasText(request.getUsername()) || !StringUtils.hasText(request.getPassword())) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Username and password are required."));
+            return ResponseEntity.status(401).body(ApiResponse.error("Invalid credentials"));
         }
         Admin admin = adminService.authenticate(request.getUsername(), request.getPassword());
         if (admin == null) {

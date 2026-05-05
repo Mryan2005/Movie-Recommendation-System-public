@@ -21,7 +21,7 @@ public interface AdminOverviewMapper {
     @Select("SELECT COUNT(*) FROM `Admin`")
     int countAdmins();
 
-    @Select("SELECT COALESCE(main_type, '未知') AS label, COUNT(*) AS value " +
+    @Select("SELECT main_type AS label, COUNT(*) AS value " +
             "FROM `Movie` GROUP BY main_type ORDER BY value DESC LIMIT 6")
     List<OverviewChartItem> countMoviesByMainType();
 

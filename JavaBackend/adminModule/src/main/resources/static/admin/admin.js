@@ -46,7 +46,8 @@ function updateSummary(summary) {
   Object.entries(summaryMap).forEach(([id, value]) => {
     const el = document.getElementById(id);
     if (el) {
-      el.textContent = value ?? 0;
+      const numericValue = Number(value ?? 0);
+      el.textContent = Number.isNaN(numericValue) ? '0' : numericValue.toLocaleString();
     }
   });
 }
@@ -63,11 +64,12 @@ function renderBarChart(containerId, items) {
 
     const barValue = document.createElement('div');
     barValue.className = 'bar-value';
-    barValue.textContent = item.value ?? 0;
+    const numericValue = Number(item.value ?? 0);
+    barValue.textContent = Number.isNaN(numericValue) ? '0' : numericValue.toLocaleString();
 
     const barFill = document.createElement('div');
     barFill.className = 'bar-fill';
-    barFill.style.height = `${(Number(item.value ?? 0) / maxValue) * 100}%`;
+    barFill.style.height = `${(Number.isNaN(numericValue) ? 0 : numericValue / maxValue) * 100}%`;
 
     const barLabel = document.createElement('div');
     barLabel.className = 'bar-label';
