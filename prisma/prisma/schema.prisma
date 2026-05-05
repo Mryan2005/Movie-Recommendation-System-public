@@ -10,6 +10,9 @@ generator client {
 
 datasource db {
   provider = "mysql"
+  url      = env("DATABASE_URL")
+  // 其他配置
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
 }
 
 // movie
