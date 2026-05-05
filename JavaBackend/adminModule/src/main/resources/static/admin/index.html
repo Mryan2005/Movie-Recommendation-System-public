@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>管理后台 - Layui</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/layui@2.9.11/dist/css/layui.css" />
+  <style>
+    body {
+      background-color: #f2f2f2;
+    }
+    .admin-content {
+      padding: 24px;
+    }
+    .admin-card {
+      margin-bottom: 16px;
+    }
+    .admin-card .layui-card-body {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .admin-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body class="layui-layout-body">
+  <div class="layui-layout layui-layout-admin">
+    <div class="layui-header">
+      <div class="layui-logo">管理后台</div>
+      <ul class="layui-nav layui-layout-left">
+        <li class="layui-nav-item layui-this"><a href="javascript:;">总览</a></li>
+        <li class="layui-nav-item"><a href="#movie-management">影视管理</a></li>
+        <li class="layui-nav-item"><a href="#user-management">用户管理</a></li>
+      </ul>
+      <ul class="layui-nav layui-layout-right">
+        <li class="layui-nav-item">
+          <a href="javascript:;">admin</a>
+        </li>
+      </ul>
+    </div>
+
+    <div class="layui-side layui-bg-black">
+      <div class="layui-side-scroll">
+        <ul class="layui-nav layui-nav-tree layui-inline" lay-filter="admin-nav">
+          <li class="layui-nav-item layui-nav-itemed">
+            <a href="javascript:;">内容管理</a>
+            <dl class="layui-nav-child">
+              <dd><a href="#movie-management">影视管理</a></dd>
+              <dd><a href="#user-management">用户管理</a></dd>
+              <dd><a href="#actor-management">演员信息管理</a></dd>
+              <dd><a href="#manga-character-management">漫画角色信息管理</a></dd>
+              <dd><a href="#admin-user-management">后台用户管理</a></dd>
+            </dl>
+          </li>
+          <li class="layui-nav-item"><a href="javascript:;">系统设置</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="layui-body">
+      <div class="admin-content">
+        <div class="layui-card admin-card" id="movie-management">
+          <div class="layui-card-header">影视管理</div>
+          <div class="layui-card-body">
+            <div>管理影片基础信息、上映状态与推荐标签。</div>
+            <div class="admin-actions">
+              <button class="layui-btn layui-btn-normal">新增影视</button>
+              <button class="layui-btn layui-btn-primary">批量导入</button>
+              <button class="layui-btn">查看列表</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="layui-card admin-card" id="user-management">
+          <div class="layui-card-header">用户管理</div>
+          <div class="layui-card-body">
+            <div>维护用户资料、兴趣标签与账号状态。</div>
+            <div class="admin-actions">
+              <button class="layui-btn layui-btn-normal">新增用户</button>
+              <button class="layui-btn layui-btn-primary">导出用户</button>
+              <button class="layui-btn">查看列表</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="layui-card admin-card" id="actor-management">
+          <div class="layui-card-header">演员信息管理</div>
+          <div class="layui-card-body">
+            <div>维护演员档案、代表作与热度数据。</div>
+            <div class="admin-actions">
+              <button class="layui-btn layui-btn-normal">新增演员</button>
+              <button class="layui-btn layui-btn-primary">更新资料</button>
+              <button class="layui-btn">查看列表</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="layui-card admin-card" id="manga-character-management">
+          <div class="layui-card-header">漫画角色信息管理</div>
+          <div class="layui-card-body">
+            <div>管理漫画角色设定、形象与关联作品。</div>
+            <div class="admin-actions">
+              <button class="layui-btn layui-btn-normal">新增角色</button>
+              <button class="layui-btn layui-btn-primary">同步资料</button>
+              <button class="layui-btn">查看列表</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="layui-card admin-card" id="admin-user-management">
+          <div class="layui-card-header">后台用户管理</div>
+          <div class="layui-card-body">
+            <div>配置后台账号、角色权限与登录策略。</div>
+            <div class="admin-actions">
+              <button class="layui-btn layui-btn-normal">新增管理员</button>
+              <button class="layui-btn layui-btn-primary">分配权限</button>
+              <button class="layui-btn">查看列表</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="layui-footer">
+      © 2026 Movie Recommendation Admin
+    </div>
+  </div>
+</body>
+</html>
