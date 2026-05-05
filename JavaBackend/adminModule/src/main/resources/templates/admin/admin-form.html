@@ -38,6 +38,19 @@
                 </div>
               </div>
               <div class="layui-form-item">
+                <label class="layui-form-label">管理员类别</label>
+                <div class="layui-input-block">
+                  <select name="roleId" required>
+                    <option th:each="role : ${roles}"
+                            th:value="${role.id}"
+                            th:text="${role.name}"
+                            th:selected="${role.id == selectedRoleId}">
+                      系统管理员
+                    </option>
+                  </select>
+                </div>
+              </div>
+              <div class="layui-form-item">
                 <button class="layui-btn" type="submit">保存</button>
                 <a class="layui-btn layui-btn-primary" th:href="@{/admin/admins}">返回列表</a>
               </div>

@@ -32,6 +32,7 @@
                   <th>ID</th>
                   <th>账号</th>
                   <th>邮箱</th>
+                  <th>类别</th>
                   <th>创建时间</th>
                   <th>操作</th>
                 </tr>
@@ -41,6 +42,7 @@
                   <td th:text="${admin.id}">1</td>
                   <td th:text="${admin.username}">admin</td>
                   <td th:text="${admin.email}">email</td>
+                  <td th:text="${adminRoleMap[admin.id]}">系统管理员</td>
                   <td th:text="${admin.createdAt}">time</td>
                   <td>
                     <a class="layui-btn layui-btn-xs" th:href="@{/admin/admins/{id}/edit(id=${admin.id})}">编辑</a>
@@ -50,7 +52,7 @@
                   </td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(admins)}">
-                  <td colspan="5" style="text-align: center;">暂无管理员数据</td>
+                  <td colspan="6" style="text-align: center;">暂无管理员数据</td>
                 </tr>
               </tbody>
             </table>
