@@ -64,13 +64,16 @@ public class AdminPageController {
     @PostMapping("/login")
     public String login(@RequestParam("username") String username,
                         @RequestParam("password") String password,
-                        HttpSession session) {
+                        HttpSession session,
+                        RedirectAttributes redirectAttributes) {
         if (!StringUtils.hasText(username) || !StringUtils.hasText(password)) {
-            return "redirect:/admin/login?error=请输入账号和密码";
+            redirectAttributes.addAttribute("error", "请输入账号和密码");
+            return "redirect:/admin/login";
         }
         Admin admin = adminService.authenticate(username, password);
         if (admin == null) {
-            return "redirect:/admin/login?error=账号或密码错误";
+            redirectAttributes.addAttribute("error", "账号或密码错误");
+            return "redirect:/admin/login";
         }
         session.setAttribute("adminId", admin.getId());
         session.setAttribute("adminUsername", admin.getUsername());
