@@ -257,10 +257,11 @@ model Admin {
   email String @unique @db.VarChar(191)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  adminRoleRelations AdminRoleRelation[]
+  role_id Int
 
   adminOperationLogs AdminOperationLog[]
+
+  role AdminRole @relation(fields: [role_id], references: [id])
 }
 
 /*
@@ -275,21 +276,7 @@ model AdminRole {
   name String @unique @db.VarChar(255)
   description String @db.Text
 
-  adminRoleRelations AdminRoleRelation[]
-}
-
-/*
-管理员与角色的关系表
-*/
-model AdminRoleRelation {
-  id Int @id @default(autoincrement())
-  admin_id Int
-  role_id Int
-
-  admin Admin @relation(fields: [admin_id], references: [id])
-  role AdminRole @relation(fields: [role_id], references: [id])
-
-  @@unique([admin_id, role_id])
+  admins Admin[]
 }
 
 /*
