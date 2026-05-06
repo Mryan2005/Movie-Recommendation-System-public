@@ -141,7 +141,7 @@ public class UserService {
             return;
         }
         Set<Integer> existingSet = new LinkedHashSet<>(existing);
-        if (existingSet.size() != requested.size()) {
+        if (!existingSet.containsAll(requested)) {
             throw PortalExceptions.badRequest(message);
         }
     }

@@ -30,7 +30,7 @@ public class UserSessionService {
             throw PortalExceptions.unauthorized("请先登录");
         }
         String prefix = "Bearer ";
-        if (!authorization.regionMatches(true, 0, prefix, 0, prefix.length())) {
+        if (!authorization.startsWith(prefix)) {
             throw PortalExceptions.unauthorized("登录状态无效");
         }
         return authorization.substring(prefix.length()).trim();

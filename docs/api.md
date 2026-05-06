@@ -158,6 +158,17 @@ JWT 为无状态认证，服务端不保存会话；前端收到成功响应后�
 }
 ```
 
+成功响应：
+
+```json
+{
+  "success": true,
+  "code": 0,
+  "message": "密码已更新",
+  "data": null
+}
+```
+
 ### 更新收藏电影
 
 `PUT /api/users/me/favorites/movies`
@@ -169,6 +180,17 @@ JWT 为无状态认证，服务端不保存会话；前端收到成功响应后�
 ```json
 {
   "ids": [1, 2, 3]
+}
+```
+
+成功响应：
+
+```json
+{
+  "success": true,
+  "code": 0,
+  "message": "已更新收藏电影",
+  "data": null
 }
 ```
 
@@ -186,6 +208,17 @@ JWT 为无状态认证，服务端不保存会话；前端收到成功响应后�
 }
 ```
 
+成功响应：
+
+```json
+{
+  "success": true,
+  "code": 0,
+  "message": "已更新收藏角色",
+  "data": null
+}
+```
+
 ### 更新收藏演员
 
 `PUT /api/users/me/favorites/actors`
@@ -197,6 +230,17 @@ JWT 为无状态认证，服务端不保存会话；前端收到成功响应后�
 ```json
 {
   "ids": [5, 8]
+}
+```
+
+成功响应：
+
+```json
+{
+  "success": true,
+  "code": 0,
+  "message": "已更新收藏演员",
+  "data": null
 }
 ```
 

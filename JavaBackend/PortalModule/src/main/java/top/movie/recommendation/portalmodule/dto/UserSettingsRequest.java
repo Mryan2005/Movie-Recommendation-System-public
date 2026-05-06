@@ -13,7 +13,7 @@ public record UserSettingsRequest(
         Integer sex,
 
         @Min(value = 0, message = "年龄取值不合法")
-        @Max(value = 200, message = "年龄取值不合法")
+        @Max(value = 150, message = "年龄取值不合法")
         Integer age,
 
         @Size(max = 2048, message = "头像地址过长")
