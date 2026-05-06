@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '../stores/authStore'
 
 const HomeView = () => import('../views/HomeView.vue')
 const LoginView = () => import('../views/LoginView.vue')
@@ -17,15 +18,30 @@ const router = createRouter({
   },
   routes: [
     { path: '/', name: 'home', component: HomeView },
-    { path: '/login', name: 'login', component: LoginView },
-    { path: '/register', name: 'register', component: RegisterView },
+    { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
+    { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
     { path: '/forgot-password', name: 'forgot', component: ForgotPasswordView },
-    { path: '/profile', name: 'profile', component: ProfileView },
-    { path: '/settings', name: 'settings', component: SettingsView },
+    { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
+    { path: '/settings', name: 'settings', component: SettingsView, meta: { requiresAuth: true } },
     { path: '/actor/:id', name: 'actor', component: ActorDetailView },
     { path: '/movie/:id', name: 'movie', component: MovieDetailView },
     { path: '/role/:id', name: 'role', component: RoleDetailView },
   ],
+})
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  await auth.hydrate()
+
+  if (to.meta.requiresAuth && !auth.isLoggedIn.value) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+
+  if (to.meta.guestOnly && auth.isLoggedIn.value) {
+    return { name: 'profile' }
+  }
+
+  return true
 })
 
 export default router
