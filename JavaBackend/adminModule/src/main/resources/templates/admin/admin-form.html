@@ -40,11 +40,10 @@
               <div class="layui-form-item">
                 <label class="layui-form-label">管理员类别</label>
                 <div class="layui-input-block">
-                  <select name="roleId" required>
+                  <select th:field="*{roleId}" required>
                     <option th:each="role : ${roles}"
                             th:value="${role.id}"
-                            th:text="${role.name}"
-                            th:selected="${role.id == selectedRoleId}">
+                            th:text="${role.name}">
                       系统管理员
                     </option>
                   </select>

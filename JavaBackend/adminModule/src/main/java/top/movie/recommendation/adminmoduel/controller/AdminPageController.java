@@ -528,10 +528,13 @@ public class AdminPageController {
             return redirect;
         }
         applyAdminContext(model, session, "admins");
-        model.addAttribute("admin", new Admin());
+        Admin admin = new Admin();
         List<AdminRole> roles = adminService.getAvailableRoles();
+        Integer selectedRoleId = resolveDefaultRoleId(roles);
+        admin.setRoleId(selectedRoleId);
+        model.addAttribute("admin", admin);
         model.addAttribute("roles", roles);
-        model.addAttribute("selectedRoleId", resolveDefaultRoleId(roles));
+        model.addAttribute("selectedRoleId", selectedRoleId);
         model.addAttribute("formTitle", "新增管理员");
         model.addAttribute("formAction", "/admin/admins");
         return "admin/admin-form";
@@ -572,11 +575,13 @@ public class AdminPageController {
         }
         admin.setPassword("");
         applyAdminContext(model, session, "admins");
-        model.addAttribute("admin", admin);
         List<AdminRole> roles = adminService.getAvailableRoles();
-        model.addAttribute("roles", roles);
         Integer selectedRoleId = adminService.getPrimaryRoleId(id);
-        model.addAttribute("selectedRoleId", selectedRoleId == null ? resolveDefaultRoleId(roles) : selectedRoleId);
+        Integer resolvedRoleId = selectedRoleId == null ? resolveDefaultRoleId(roles) : selectedRoleId;
+        admin.setRoleId(resolvedRoleId);
+        model.addAttribute("admin", admin);
+        model.addAttribute("roles", roles);
+        model.addAttribute("selectedRoleId", resolvedRoleId);
         model.addAttribute("formTitle", "编辑管理员");
         model.addAttribute("formAction", "/admin/admins/" + id);
         return "admin/admin-form";
