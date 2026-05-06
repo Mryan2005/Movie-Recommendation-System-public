@@ -11,9 +11,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import top.movie.recommendation.portalmodule.dto.ApiResponse;
 import top.movie.recommendation.portalmodule.dto.AuthResponse;
-import top.movie.recommendation.portalmodule.dto.AuthUser;
 import top.movie.recommendation.portalmodule.dto.LoginRequest;
 import top.movie.recommendation.portalmodule.dto.RegisterRequest;
+import top.movie.recommendation.portalmodule.dto.UserProfile;
 import top.movie.recommendation.portalmodule.service.AuthService;
 
 @RestController
@@ -34,7 +34,7 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    public ApiResponse<AuthUser> currentUser(
+    public ApiResponse<UserProfile> currentUser(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         return ApiResponse.ok(authService.currentUser(authorization));
     }

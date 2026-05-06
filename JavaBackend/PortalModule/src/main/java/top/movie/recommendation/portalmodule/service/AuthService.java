@@ -6,9 +6,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import top.movie.recommendation.portalmodule.dto.AuthResponse;
-import top.movie.recommendation.portalmodule.dto.AuthUser;
 import top.movie.recommendation.portalmodule.dto.LoginRequest;
 import top.movie.recommendation.portalmodule.dto.RegisterRequest;
+import top.movie.recommendation.portalmodule.dto.UserProfile;
 import top.movie.recommendation.portalmodule.exception.BusinessException;
 import top.movie.recommendation.portalmodule.mapper.UserMapper;
 import top.movie.recommendation.portalmodule.model.User;
@@ -59,37 +59,20 @@ public class AuthService {
 
     public AuthResponse login(LoginRequest request) {
         String account = normalizeAccount(request.account());
-        User user = userMapper.findActiveByUsernameOrEmail(account);
+        User user = userMapper.findActiveByAccount(account);
         if (user == null || !passwordEncoder.matches(request.password(), user.getPassword())) {
             throw unauthorized("账号或密码错误");
         }
         return createAuthResponse(user, request.remember());
     }
 
-    public AuthUser currentUser(String authorization) {
-        String token = resolveBearerToken(authorization);
-        TokenClaims claims = jwtTokenService.parse(token);
-        User user = userMapper.findActiveById(claims.userId());
-        if (user == null) {
-            throw unauthorized("登录用户不存在或已被禁用");
-        }
-        return AuthUser.from(user);
+    public UserProfile currentUser(String authorization) {
+        return UserProfile.from(resolveActiveUser(authorization));
     }
 
     private AuthResponse createAuthResponse(User user, boolean remember) {
         JwtTokenService.TokenIssue tokenIssue = jwtTokenService.issue(user, remember);
-        return new AuthResponse(tokenIssue.token(), "Bearer", tokenIssue.expiresIn(), AuthUser.from(user));
-    }
-
-    private String resolveBearerToken(String authorization) {
-        if (authorization == null || authorization.isBlank()) {
-            throw unauthorized("请先登录");
-        }
-        String prefix = "Bearer ";
-        if (!authorization.regionMatches(true, 0, prefix, 0, prefix.length())) {
-            throw unauthorized("登录状态无效");
-        }
-        return authorization.substring(prefix.length()).trim();
+        return new AuthResponse(tokenIssue.token(), "Bearer", tokenIssue.expiresIn(), UserProfile.from(user));
     }
 
     private String normalizeAccount(String account) {
@@ -106,6 +89,27 @@ public class AuthService {
             return username;
         }
         return nickname.trim();
+    }
+
+    private User resolveActiveUser(String authorization) {
+        String token = resolveBearerToken(authorization);
+        TokenClaims claims = jwtTokenService.parse(token);
+        User user = userMapper.findActiveById(claims.userId());
+        if (user == null) {
+            throw unauthorized("登录用户不存在或已被禁用");
+        }
+        return user;
+    }
+
+    private String resolveBearerToken(String authorization) {
+        if (authorization == null || authorization.isBlank()) {
+            throw unauthorized("请先登录");
+        }
+        String prefix = "Bearer ";
+        if (!authorization.regionMatches(true, 0, prefix, 0, prefix.length())) {
+            throw unauthorized("登录状态无效");
+        }
+        return authorization.substring(prefix.length()).trim();
     }
 
     private BusinessException badRequest(String message) {

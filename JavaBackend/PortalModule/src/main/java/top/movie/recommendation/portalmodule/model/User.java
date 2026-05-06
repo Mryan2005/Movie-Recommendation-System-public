@@ -19,6 +19,6 @@ public class User {
     private LocalDateTime updatedAt;
     private String city;
     private String personalSignature;
-    private Boolean deleted;
+    private Boolean isDeleted;
     private String selfIntroduction;
 }

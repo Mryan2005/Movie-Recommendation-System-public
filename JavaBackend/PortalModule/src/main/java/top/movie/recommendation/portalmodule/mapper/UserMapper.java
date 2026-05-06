@@ -5,50 +5,23 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 import top.movie.recommendation.portalmodule.model.User;
 
 @Mapper
 public interface UserMapper {
 
     @Select("""
-            SELECT
-                id,
-                username,
-                nickname,
-                password,
-                email,
-                sex,
-                age,
-                avatar,
-                createdAt,
-                updatedAt,
-                city,
-                personal_signature AS personalSignature,
-                isDeleted AS deleted,
-                self_introduction AS selfIntroduction
+            SELECT *
             FROM `User`
             WHERE isDeleted = false
               AND (username = #{account} OR email = #{account})
             LIMIT 1
             """)
-    User findActiveByUsernameOrEmail(@Param("account") String account);
+    User findActiveByAccount(@Param("account") String account);
 
     @Select("""
-            SELECT
-                id,
-                username,
-                nickname,
-                password,
-                email,
-                sex,
-                age,
-                avatar,
-                createdAt,
-                updatedAt,
-                city,
-                personal_signature AS personalSignature,
-                isDeleted AS deleted,
-                self_introduction AS selfIntroduction
+            SELECT *
             FROM `User`
             WHERE isDeleted = false
               AND id = #{id}
@@ -95,4 +68,28 @@ public interface UserMapper {
             """)
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(User user);
+
+    @Update("""
+            UPDATE `User`
+            SET nickname = #{nickname},
+                sex = #{sex},
+                age = #{age},
+                avatar = #{avatar},
+                city = #{city},
+                personal_signature = #{personalSignature},
+                self_introduction = #{selfIntroduction},
+                updatedAt = NOW(3)
+            WHERE id = #{id}
+              AND isDeleted = false
+            """)
+    int updateProfile(User user);
+
+    @Update("""
+            UPDATE `User`
+            SET password = #{password},
+                updatedAt = NOW(3)
+            WHERE id = #{id}
+              AND isDeleted = false
+            """)
+    int updatePassword(@Param("id") Integer id, @Param("password") String password);
 }
