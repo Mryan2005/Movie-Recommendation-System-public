@@ -23,13 +23,18 @@ public interface AdminMapper {
     @Select("SELECT * FROM Admin")
     List<Admin> findAll();
     
-    @Insert("INSERT INTO Admin (username, password, email, createdAt, updatedAt) " +
-            "VALUES (#{username}, #{password}, #{email}, #{createdAt}, #{updatedAt})")
+    @Insert("INSERT INTO Admin (username, password, email, createdAt, updatedAt, role_id) " +
+            "VALUES (#{username}, #{password}, #{email}, #{createdAt}, #{updatedAt}, #{roleId})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insertAdmin(Admin admin);
 
     @Update("UPDATE Admin SET password = #{password}, email = #{email}, updatedAt = #{updatedAt} WHERE id = #{id}")
     int updateAdmin(Admin admin);
+
+    @Update("UPDATE Admin SET role_id = #{roleId}, updatedAt = #{updatedAt} WHERE id = #{adminId}")
+    int updateRoleId(@Param("adminId") Integer adminId,
+                     @Param("roleId") Integer roleId,
+                     @Param("updatedAt") java.time.LocalDateTime updatedAt);
 
     @Delete("DELETE FROM Admin WHERE id = #{id}")
     int deleteById(@Param("id") Integer id);

@@ -546,6 +546,7 @@ public class AdminPageController {
         if (redirect != null) {
             return redirect;
         }
+        admin.setRoleId(roleId);
         if (!adminService.createAdmin(admin)) {
             redirectAttributes.addFlashAttribute("errorMessage", "新增管理员失败");
             return "redirect:/admin/admins";

@@ -14,4 +14,5 @@ public class Admin {
     private String email;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Integer roleId;
 }

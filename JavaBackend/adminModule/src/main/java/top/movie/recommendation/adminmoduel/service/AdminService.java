@@ -10,7 +10,6 @@ import top.movie.recommendation.adminmoduel.entity.AdminRole;
 import top.movie.recommendation.adminmoduel.mapper.AdminOperationLogMapper;
 import top.movie.recommendation.adminmoduel.mapper.AdminMapper;
 import top.movie.recommendation.adminmoduel.mapper.AdminRoleMapper;
-import top.movie.recommendation.adminmoduel.mapper.AdminRoleRelationMapper;
 import top.movie.recommendation.adminmoduel.utils.PasswordUtils;
 
 import java.time.LocalDateTime;
@@ -38,9 +37,6 @@ public class AdminService {
     private AdminRoleMapper adminRoleMapper;
 
     @Autowired
-    private AdminRoleRelationMapper adminRoleRelationMapper;
-
-    @Autowired
     private AdminOperationLogMapper adminOperationLogMapper;
 
     public Admin authenticate(String username, String password) {
@@ -54,20 +50,22 @@ public class AdminService {
     }
 
     public boolean registerAdmin(String username, String rawPassword, String email) {
-        return createAdmin(username, rawPassword, email) != null;
+        ensureDefaultRoles();
+        Integer roleId = getRoleIdByName(ROLE_USER_ADMIN);
+        if (roleId == null) {
+            return false;
+        }
+        return createAdmin(username, rawPassword, email, roleId) != null;
     }
 
     public boolean registerSuperAdmin(String username, String rawPassword, String email) {
         ensureDefaultRoles();
-        Admin admin = createAdmin(username, rawPassword, email);
-        if (admin == null || admin.getId() == null) {
-            return false;
-        }
         Integer roleId = getRoleIdByName(ROLE_SUPER_ADMIN);
         if (roleId == null) {
             return false;
         }
-        if (adminRoleRelationMapper.insertRelation(admin.getId(), roleId) <= 0) {
+        Admin admin = createAdmin(username, rawPassword, email, roleId);
+        if (admin == null || admin.getId() == null) {
             return false;
         }
         logOperation(admin.getId(), "创建超级管理员并分配角色：" + ROLE_SUPER_ADMIN);
@@ -135,11 +133,8 @@ public class AdminService {
         if (adminId == null) {
             return null;
         }
-        List<Integer> roleIds = adminRoleRelationMapper.findRoleIdsByAdminId(adminId);
-        if (roleIds == null || roleIds.isEmpty()) {
-            return null;
-        }
-        return roleIds.get(0);
+        Admin admin = adminMapper.findById(adminId);
+        return admin == null ? null : admin.getRoleId();
     }
 
     public boolean updateAdminRole(Integer adminId, Integer roleId) {
@@ -151,8 +146,7 @@ public class AdminService {
         if (role == null) {
             return false;
         }
-        adminRoleRelationMapper.deleteByAdminId(adminId);
-        return adminRoleRelationMapper.insertRelation(adminId, roleId) > 0;
+        return adminMapper.updateRoleId(adminId, roleId, LocalDateTime.now()) > 0;
     }
 
     public Map<Integer, String> getAdminRoleNameMap(List<Admin> admins) {
@@ -195,6 +189,13 @@ public class AdminService {
                 || !StringUtils.hasText(admin.getPassword()) || !StringUtils.hasText(admin.getEmail())) {
             return false;
         }
+        ensureDefaultRoles();
+        if (admin.getRoleId() == null) {
+            return false;
+        }
+        if (adminRoleMapper.findById(admin.getRoleId()) == null) {
+            return false;
+        }
         if (adminMapper.findByUsername(admin.getUsername()) != null) {
             return false;
         }
@@ -230,7 +231,6 @@ public class AdminService {
         if (id == null) {
             return false;
         }
-        adminRoleRelationMapper.deleteByAdminId(id);
         return adminMapper.deleteById(id) > 0;
     }
 
@@ -267,8 +267,11 @@ public class AdminService {
         adminRoleMapper.insertRole(role);
     }
 
-    private Admin createAdmin(String username, String rawPassword, String email) {
+    private Admin createAdmin(String username, String rawPassword, String email, Integer roleId) {
         if (adminMapper.findByUsername(username) != null) {
+            return null;
+        }
+        if (roleId == null) {
             return null;
         }
 
@@ -277,6 +280,7 @@ public class AdminService {
         // 用户注册密码需要使用加密算法进行处理，禁止明文存储
         newAdmin.setPassword(passwordUtils.encodePassword(rawPassword));
         newAdmin.setEmail(email);
+        newAdmin.setRoleId(roleId);
         newAdmin.setCreatedAt(LocalDateTime.now());
         newAdmin.setUpdatedAt(LocalDateTime.now());
 

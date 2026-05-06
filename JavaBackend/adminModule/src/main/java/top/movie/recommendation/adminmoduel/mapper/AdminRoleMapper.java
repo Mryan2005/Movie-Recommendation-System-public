@@ -14,8 +14,8 @@ import java.util.List;
 public interface AdminRoleMapper {
 
     @Select("SELECT ar.* FROM AdminRole ar " +
-            "INNER JOIN AdminRoleRelation arr ON ar.id = arr.role_id " +
-            "WHERE arr.admin_id = #{adminId}")
+            "INNER JOIN Admin a ON a.role_id = ar.id " +
+            "WHERE a.id = #{adminId}")
     List<AdminRole> findRolesByAdminId(@Param("adminId") Integer adminId);
 
     @Select("SELECT * FROM AdminRole")
