@@ -10,6 +10,10 @@ body {
   margin-bottom: 16px;
 }
 
+.admin-form select {
+  display: block !important;
+}
+
 .admin-card .layui-card-body {
   display: flex;
   flex-wrap: wrap;

@@ -17,7 +17,7 @@
         <div class="layui-card admin-card">
           <div class="layui-card-header" th:text="${formTitle}">管理员表单</div>
           <div class="layui-card-body">
-            <form class="layui-form" th:action="@{${formAction}}" method="post" th:object="${admin}">
+            <form class="layui-form admin-form" th:action="@{${formAction}}" method="post" th:object="${admin}">
               <input type="hidden" th:field="*{id}" />
               <div class="layui-form-item">
                 <label class="layui-form-label">账号</label>
