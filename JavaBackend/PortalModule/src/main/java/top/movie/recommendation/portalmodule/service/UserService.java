@@ -1,7 +1,6 @@
 package top.movie.recommendation.portalmodule.service;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,7 +8,7 @@ import top.movie.recommendation.portalmodule.dto.ChangePasswordRequest;
 import top.movie.recommendation.portalmodule.dto.FavoriteIdsRequest;
 import top.movie.recommendation.portalmodule.dto.UserProfile;
 import top.movie.recommendation.portalmodule.dto.UserSettingsRequest;
-import top.movie.recommendation.portalmodule.exception.BusinessException;
+import top.movie.recommendation.portalmodule.exception.PortalExceptions;
 import top.movie.recommendation.portalmodule.mapper.ActorMapper;
 import top.movie.recommendation.portalmodule.mapper.AnimeCharacterMapper;
 import top.movie.recommendation.portalmodule.mapper.MovieMapper;
@@ -18,8 +17,6 @@ import top.movie.recommendation.portalmodule.mapper.UserFavoriteAnimeCharacterMa
 import top.movie.recommendation.portalmodule.mapper.UserFavoriteMovieMapper;
 import top.movie.recommendation.portalmodule.mapper.UserMapper;
 import top.movie.recommendation.portalmodule.model.User;
-import top.movie.recommendation.portalmodule.security.JwtTokenService;
-import top.movie.recommendation.portalmodule.security.TokenClaims;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -38,15 +35,15 @@ public class UserService {
     private final UserFavoriteAnimeCharacterMapper userFavoriteAnimeCharacterMapper;
     private final UserFavoriteActorMapper userFavoriteActorMapper;
     private final PasswordEncoder passwordEncoder;
-    private final JwtTokenService jwtTokenService;
+    private final UserSessionService userSessionService;
 
     public UserProfile currentUser(String authorization) {
-        return UserProfile.from(resolveActiveUser(authorization));
+        return UserProfile.from(userSessionService.resolveActiveUser(authorization));
     }
 
     @Transactional
     public UserProfile updateSettings(String authorization, UserSettingsRequest request) {
-        User user = resolveActiveUser(authorization);
+        User user = userSessionService.resolveActiveUser(authorization);
         applySettings(user, request);
         userMapper.updateProfile(user);
         return UserProfile.from(user);
@@ -54,19 +51,19 @@ public class UserService {
 
     @Transactional
     public void changePassword(String authorization, ChangePasswordRequest request) {
-        User user = resolveActiveUser(authorization);
+        User user = userSessionService.resolveActiveUser(authorization);
         if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
-            throw unauthorized("原密码不正确");
+            throw PortalExceptions.unauthorized("原密码不正确");
         }
         if (!request.newPassword().equals(request.confirmPassword())) {
-            throw badRequest("两次输入的新密码不一致");
+            throw PortalExceptions.badRequest("两次输入的新密码不一致");
         }
         userMapper.updatePassword(user.getId(), passwordEncoder.encode(request.newPassword()));
     }
 
     @Transactional
     public void updateFavoriteMovies(String authorization, FavoriteIdsRequest request) {
-        User user = resolveActiveUser(authorization);
+        User user = userSessionService.resolveActiveUser(authorization);
         List<Integer> movieIds = normalizeIds(request);
         if (!movieIds.isEmpty()) {
             validateExisting(movieIds, movieMapper.findExistingIds(movieIds), "部分电影不存在");
@@ -79,7 +76,7 @@ public class UserService {
 
     @Transactional
     public void updateFavoriteAnimeCharacters(String authorization, FavoriteIdsRequest request) {
-        User user = resolveActiveUser(authorization);
+        User user = userSessionService.resolveActiveUser(authorization);
         List<Integer> characterIds = normalizeIds(request);
         if (!characterIds.isEmpty()) {
             validateExisting(characterIds, animeCharacterMapper.findExistingIds(characterIds), "部分角色不存在");
@@ -92,7 +89,7 @@ public class UserService {
 
     @Transactional
     public void updateFavoriteActors(String authorization, FavoriteIdsRequest request) {
-        User user = resolveActiveUser(authorization);
+        User user = userSessionService.resolveActiveUser(authorization);
         List<Integer> actorIds = normalizeIds(request);
         if (!actorIds.isEmpty()) {
             validateExisting(actorIds, actorMapper.findExistingIds(actorIds), "部分演员不存在");
@@ -106,7 +103,7 @@ public class UserService {
     private void applySettings(User user, UserSettingsRequest request) {
         if (request.nickname() != null) {
             String nickname = request.nickname().trim();
-            user.setNickname(nickname.isBlank() ? user.getUsername() : nickname);
+            user.setNickname(nickname.isBlank() ? user.getUsername().trim() : nickname);
         }
         if (request.sex() != null) {
             user.setSex(request.sex());
@@ -145,36 +142,7 @@ public class UserService {
         }
         Set<Integer> existingSet = new LinkedHashSet<>(existing);
         if (existingSet.size() != requested.size()) {
-            throw badRequest(message);
+            throw PortalExceptions.badRequest(message);
         }
-    }
-
-    private User resolveActiveUser(String authorization) {
-        String token = resolveBearerToken(authorization);
-        TokenClaims claims = jwtTokenService.parse(token);
-        User user = userMapper.findActiveById(claims.userId());
-        if (user == null) {
-            throw unauthorized("登录用户不存在或已被禁用");
-        }
-        return user;
-    }
-
-    private String resolveBearerToken(String authorization) {
-        if (authorization == null || authorization.isBlank()) {
-            throw unauthorized("请先登录");
-        }
-        String prefix = "Bearer ";
-        if (!authorization.regionMatches(true, 0, prefix, 0, prefix.length())) {
-            throw unauthorized("登录状态无效");
-        }
-        return authorization.substring(prefix.length()).trim();
-    }
-
-    private BusinessException badRequest(String message) {
-        return new BusinessException(40000, HttpStatus.BAD_REQUEST, message);
-    }
-
-    private BusinessException unauthorized(String message) {
-        return new BusinessException(40100, HttpStatus.UNAUTHORIZED, message);
     }
 }

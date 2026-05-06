@@ -38,7 +38,8 @@ class AuthServiceTest {
         JwtProperties jwtProperties = new JwtProperties();
         jwtProperties.setSecret("test-secret-must-be-at-least-32-bytes-long");
         JwtTokenService jwtTokenService = new JwtTokenService(new ObjectMapper(), jwtProperties);
-        authService = new AuthService(userMapper, passwordEncoder, jwtTokenService);
+        UserSessionService userSessionService = new UserSessionService(userMapper, jwtTokenService);
+        authService = new AuthService(userMapper, passwordEncoder, jwtTokenService, userSessionService);
     }
 
     @Test

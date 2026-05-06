@@ -12,7 +12,21 @@ import top.movie.recommendation.portalmodule.model.User;
 public interface UserMapper {
 
     @Select("""
-            SELECT *
+            SELECT
+                id,
+                username,
+                nickname,
+                password,
+                email,
+                sex,
+                age,
+                avatar,
+                createdAt,
+                updatedAt,
+                city,
+                personal_signature AS personalSignature,
+                isDeleted AS isDeleted,
+                self_introduction AS selfIntroduction
             FROM `User`
             WHERE isDeleted = false
               AND (username = #{account} OR email = #{account})
@@ -21,7 +35,21 @@ public interface UserMapper {
     User findActiveByAccount(@Param("account") String account);
 
     @Select("""
-            SELECT *
+            SELECT
+                id,
+                username,
+                nickname,
+                password,
+                email,
+                sex,
+                age,
+                avatar,
+                createdAt,
+                updatedAt,
+                city,
+                personal_signature AS personalSignature,
+                isDeleted AS isDeleted,
+                self_introduction AS selfIntroduction
             FROM `User`
             WHERE isDeleted = false
               AND id = #{id}
