@@ -55,15 +55,6 @@ public class AdminPageController {
         this.adminCommunityService = adminCommunityService;
     }
 
-    @GetMapping
-    public String adminHome(HttpSession session) {
-        String redirect = guardAccess(session);
-        if (redirect != null) {
-            return redirect;
-        }
-        return "redirect:/admin/overview";
-    }
-
     @GetMapping("/login")
     public String loginPage(@RequestParam(value = "error", required = false) String error, Model model) {
         model.addAttribute("errorMessage", error);
