@@ -1,423 +1,65 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch, reactive } from 'vue'
+import { useAuthStore } from '../stores/authStore'
+import {
+  getCurrentUser,
+  updateUserSettings,
+  listMovies,
+  listActors,
+  listAnimeCharacters,
+  updateFavoriteMovies,
+  updateFavoriteActors,
+  updateFavoriteAnimeCharacters,
+} from '../services/authApi'
 
 const createThumb = (label, color = '#334155') =>
   `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='180'><rect width='100%' height='100%' rx='14' fill='${color}'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='20' font-family='Inter, sans-serif'>${label}</text></svg>`
   )}`
 
-const profile = ref({
-  name: 'Demo',
-  email: 'demo@example.com',
-  gender: '',
-  avatar: createThumb('D', '#7c3aed'),
-  bio: '电影爱好者',
+const auth = useAuthStore()
+
+const profile = reactive({
+  id: null,
+  username: '',
+  nickname: '',
+  email: '',
+  sex: 0,
+  age: 0,
+  avatar: '',
   city: '',
-  signature: ''
+  personalSignature: '',
+  selfIntroduction: '',
 })
+const profileLoading = ref(false)
+const profileError = ref('')
+const profileSuccess = ref('')
 
-const favorites = []
+const catalogMovies = ref([])
+const catalogActors = ref([])
+const catalogCharacters = ref([])
+const catalogLoading = ref(false)
+const catalogError = ref('')
 
-const likedMovies = ref([
-  {
-    title: '少林足球',
-    genre: '喜剧',
-    language: '粤语',
-    type: '电影',
-    image: createThumb('少林足球', '#0ea5e9'),
-    year: 2001,
-    director: '周星驰',
-    summary: '一群怀揣绝技的少林弟子与落魄足球教练合力组队，凭借少林武功踢遍强敌，笑料百出又热血励志，是周星驰无厘头喜剧的巅峰之作之一。',
-  },
-  {
-    title: '赌神',
-    genre: '喜剧',
-    language: '粤语',
-    type: '电影',
-    image: createThumb('赌神', '#1f2937'),
-    year: 1989,
-    director: '王晶',
-    summary: '周润发饰演赌神高进，因失忆而被人利用，最终凭借天赋与智慧重夺赌神宝座。影片将赌博技艺与情义江湖融为一体，是香港赌片的奠基之作。',
-  },
-  {
-    title: '六福喜事',
-    genre: '喜剧',
-    language: '粤语',
-    type: '电影',
-    image: createThumb('六福喜事', '#475569'),
-    year: 1992,
-    director: '高志森',
-    summary: '香港贺岁喜剧经典，融合家庭温情与爆笑情节，展现香港市井生活的温暖与幽默，是本港电影文化的重要代表作之一。',
-  },
-  {
-    title: '功夫',
-    genre: '喜剧',
-    language: '粤语',
-    type: '电影',
-    image: createThumb('功夫', '#7c3aed'),
-    year: 2004,
-    director: '周星驰',
-    summary: '以1940年代上海为背景，小混混阿星阴差阳错卷入帮派恩怨，最终觉醒武学天赋。周星驰将功夫、喜剧与热血融为一炉，视觉奇观与情感共鸣兼具。',
-  },
-  {
-    title: '上海滩',
-    genre: '民国，爱情',
-    language: '粤语',
-    type: '电视剧',
-    image: createThumb('上海滩', '#475569'),
-    year: 1980,
-    director: '招振强',
-    summary: '许文强与冯程程的乱世情缘，在上海滩的枪林弹雨与权谋角力中展开，是华语电视剧史上最经典的民国传奇，主题曲《上海滩》至今传唱不衰。',
-  },
-  {
-    title: '文豪野犬',
-    genre: '动画，悬疑',
-    language: '日语',
-    type: '电视剧',
-    image: createThumb('文豪野犬', '#475569'),
-    year: 2016,
-    director: '五十嵐卓哉',
-    summary: '以太宰治、芥川龙之介等文豪为主角的原创故事，融合了悬疑与超能力元素，展现了文豪们在现代社会中的奋斗与成长。',
-  },
-  {
-    title: '文豪野犬 第二季',
-    genre: '动画，悬疑',
-    language: '日语',
-    type: '电视剧',
-    image: createThumb('文豪野犬 第二季', '#475569'),
-    year: 2016,
-    director: '五十嵐卓哉',
-    summary: '《文豪野犬 第二季》继续讲述文豪们在现代社会中的奋斗与成长，融入更多悬疑与超能力元素，带来全新的故事体验。',
-  },
-  {
-    title: '文豪野犬 第三季',
-    genre: '动画，悬疑', 
-    language: '日语',
-    type: '电视剧',
-    image: createThumb('文豪野犬 第三季', '#475569'),
-    year: 2019,
-    director: '五十嵐卓哉',
-    summary: '《文豪野犬 第三季》继续深入文豪们的内心世界，探讨他们在现代社会中的挣扎与成长，融入更多悬疑与超能力元素，带来全新的故事体验。',
-  },
-  {
-    title: '文豪野犬 第四季',
-    genre: '动画，悬疑',
-    language: '日语',
-    type: '电视剧',
-    image: createThumb('文豪野犬 第四季', '#475569'),
-    year: 2023,
-    director: '五十嵐卓哉',
-    summary: '《文豪野犬 第四季》继续探索文豪们的内心世界，揭示他们在现代社会中的挣扎与成长，融入更多悬疑与超能力元素，带来全新的故事体验。',
-  },
-  {
-    title: '文豪野犬 第五季',
-    genre: '动画，悬疑',
-    language: '日语',
-    type: '电视剧',
-    image: createThumb('文豪野犬 第五季', '#475569'),
-    year: 2023,
-    director: '五十嵐卓哉',
-    summary: '《文豪野犬 第五季》继续讲述文豪们在现代社会中的奋斗与成长，融入更多悬疑与超能力元素，带来全新的故事体验。',
-  },
-])
+const likedMovies = ref([])
+const favoriteRoles = ref([])
+const cosplayRoles = ref([])
+const favoriteActors = ref([])
+const favorites = computed(() =>
+  likedMovies.value.map((movie) => ({
+    title: movie.title,
+    tag: [movie.genre, movie.type].filter(Boolean).join(' · '),
+  }))
+)
 
-const stats = computed(() => {
-  const genreMap = new Map()
-  const languageMap = new Map()
-  const typeMap = new Map()
-  likedMovies.value.forEach((m) => {
-    genreMap.set(m.genre, (genreMap.get(m.genre) || 0) + 1)
-    languageMap.set(m.language, (languageMap.get(m.language) || 0) + 1)
-    typeMap.set(m.type, (typeMap.get(m.type) || 0) + 1)
-  })
-  return {
-    genres: Array.from(genreMap.entries()).map(([label, count]) => ({ label, count })),
-    languages: Array.from(languageMap.entries()).map(([label, count]) => ({ label, count })),
-    types: Array.from(typeMap.entries()).map(([label, count]) => ({ label, count })),
-  }
-})
-const roleStats = computed(() => {
-  const traitMap = new Map()
-  const sourceMap = new Map()
-  favoriteRoles.value.forEach((role) => {
-    if (role.from) {
-      sourceMap.set(role.from, (sourceMap.get(role.from) || 0) + 1)
-    }
-    ;(role.traits || []).forEach((trait) => {
-      traitMap.set(trait, (traitMap.get(trait) || 0) + 1)
-    })
-  })
-  return {
-    traits: Array.from(traitMap.entries()).map(([label, count]) => ({ label, count })),
-    sources: Array.from(sourceMap.entries()).map(([label, count]) => ({ label, count })),
-  }
-})
-const statsModal = ref(null)
-const listModal = ref(null)
-const listSearch = ref('')
-const expandedStats = ref({})
+const favoritesLoading = ref(false)
+const favoritesError = ref('')
+const favoritesSuccess = ref('')
 
-const favoriteRoles = ref([
-  {
-    name: '月代雪',
-    from: '魔法少女的魔女审判',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/Tsukishiro%20Yuki.png?raw=true',
-    summary: '月代雪是《魔法少女的魔女审判》中的核心角色，外表清冷温柔却拥有坚定的内心，在魔法与审判的世界里始终坚守自己的信念与情感。',
-    traits: ['清冷温柔', '内心坚定', '正义感强', '友情至上'],
-  },
-  {
-    name: '伊蕾娜',
-    from: '魔女之旅',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/Elaina.jpg?raw=true',
-    summary: '灰发灰眸的独行魔女，才华横溢却略显孤傲，以旅行者的身份游历各地，经历了无数温柔与残酷交织的故事，是《魔女之旅》的精神内核。',
-    traits: ['独立自主', '才华横溢', '淡定从容', '灰发美少女'],
-  },
-  {
-    name: '太宰治',
-    from: '文豪野犬',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/dazai.jpg?raw=true',
-    summary: '武装侦探社干部，以"人间失格"为异能名，外表玩世不恭实则背负着深重的过去，在生死边缘游走，是《文豪野犬》中最复杂的角色之一。',
-    traits: ['玩世不恭', '智谋深沉', '内心复杂', '反差萌'],
-  },
-  {
-    name: '温迪',
-    from: '原神',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/venti.png?raw=true',
-    summary: '蒙德城的风神芭巴托斯化身，以行吟诗人的身份游走人间，酷爱美酒与自由，是七神中最随性洒脱的一位，象征着风与自由的精神。',
-    traits: ['自由奔放', '爱好美酒', '温柔善良', '风神化身'],
-  },
-  {
-    name: '白钰袖',
-    from: '风灵玉秀',
-    image: createThumb('B', '#7c3aed'),
-    summary: '《风灵玉秀》中的温婉角色，以灵秀的气质与深厚的情感深受喜爱，是一位在命运与情感中挣扎前行的少女形象。',
-    traits: ['温婉灵秀', '情感丰富', '坚韧不拔'],
-  },
-  {
-    name: '朝武芳乃',
-    from: '千恋万花',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/yoshino.jpg?raw=true',
-    summary: '《千恋万花》中的女主角之一，来自古老神社世家，外表传统端庄，内心温柔细腻，是日式传统美少女的典型形象。',
-    traits: ['传统端庄', '温柔细腻', '神社巫女', '家族责任'],
-  },
-  {
-    name: '丛雨',
-    from: '千恋万花',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/congyu.jpg?raw=true',
-    summary: '《千恋万花》中的另一位主要角色，性格活泼可爱，偶有腹黑，与朝武芳乃形成鲜明对比，给故事增添了不少活力与趣味。',
-    traits: ['活泼可爱', '偶有腹黑', '元气满满', '反差萌'],
-  },
-  {
-    name: '东海帝王',
-    from: 'Pretty Derby',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/Tokai%20Teio.jpg?raw=true',
-    summary: '《赛马娘 Pretty Derby》中的人气角色，以强大的竞技精神和粗犷帅气的外形著称，是一位不甘平凡、热血励志的赛马娘。',
-    traits: ['热血励志', '竞技精神强', '粗犷帅气', '自强不息'],
-  },
-  {
-    name: '秋川弥生',
-    from: 'Pretty Derby',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/akikawayayoi.png?raw=true',
-    summary: '《赛马娘 Pretty Derby》中的训练师角色，以认真负责的工作态度和对赛马娘的深切关怀著称，是游戏中重要的支持角色。',
-    traits: ['认真负责', '关怀备至', '专业训练师', '温柔坚强'],
-  },
-  {
-    name: '堂吉诃德',
-    from: '堂吉诃德',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/tangjihede.png?raw=true',
-    summary: '塞万提斯笔下的经典文学角色，沉迷骑士小说的乡绅，骑着瘦马手持长矛行侠仗义，将风车当作巨人，是文学史上最著名的理想主义者形象。',
-    traits: ['理想主义', '骑士精神', '脱离现实', '文学经典'],
-  },
-  {
-    name: '卡提希娅',
-    from: '鸣潮',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/Cartethyia.png?raw=true',
-    summary: '《鸣潮》中的角色，以独特的气质与战斗风格受到玩家喜爱，在鸣潮的世界观中扮演着重要的角色，其背景故事充满深度。',
-    traits: ['独特气质', '战斗力强', '故事深度'],
-  },
-  {
-    name: '菲比',
-    from: '鸣潮',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/feibi.jpg?raw=true',
-    summary: '《鸣潮》中的知名角色，活泼可爱的外表下隐藏着不为人知的力量与秘密，是鸣潮世界中深受玩家喜爱的人物之一。',
-    traits: ['外表活泼', '隐藏力量', '可爱', '神秘'],
-  },
-  {
-    name: '今汐',
-    from: '鸣潮',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/jinxi.jpg?raw=true',
-    summary: '《鸣潮》中以优雅沉静著称的角色，拥有独特的水系能力，举止高雅，在鸣潮的世界观中是极具辨识度的人气角色。',
-    traits: ['优雅沉静', '水系能力', '高雅气质', '人气角色'],
-  },
-  {
-    name: '彦卿',
-    from: '崩坏：星穹铁道',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/yanqing.jpg?raw=true',
-    summary: '《崩坏：星穹铁道》中的高人气角色，以凌厉的剑法和高冷外表著称，背后藏着深厚的情感与故事，是米哈游旗下作品中极受欢迎的角色之一。',
-    traits: ['高冷剑客', '剑法凌厉', '内心深沉', '高人气'],
-  },
-  {
-    name: '派蒙',
-    from: '原神',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/Paimon.jpg?raw=true',
-    summary: '《原神》中旅行者的小伙伴，圆滚滚、爱吃饭的可爱精灵，外表幼小却常常承担向导的角色，是原神世界的标志性形象之一。',
-    traits: ['爱吃饭', '可爱圆滚', '向导角色', '梗文化代表'],
-  },
-  {
-    name: '灰原哀',
-    from: '名侦探柯南',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/Haibara%20Ai.png?raw=true',
-    summary: '《名侦探柯南》中的重要人物，原本是黑衣组织的科学家，服用APTX4869后变成小孩，以灰原哀之名与柯南共同行动，冷静聪慧，形象深入人心。',
-    traits: ['冷静聪慧', '神秘气质', '前组织成员', '反差萌'],
-  },
-  {
-    name: '夏洛克·福尔摩斯',
-    from: '大侦探福尔摩斯',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/Sherlock%20Holmes.jpg?raw=true',
-    summary: '阿瑟·柯南·道尔笔下的经典侦探角色，以超凡的推理能力和独特的个性著称，是文学史上最著名的侦探形象之一，影响了无数后续的侦探作品。',
-    traits: ['天才推理', '高冷怪咖', '经典侦探', '文学巨匠'],
-  },
-  {
-    name: '憨豆先生',
-    from: '憨豆先生',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/mrbean.jpg?raw=true',
-    summary: '英国喜剧演员罗温·艾金森饰演的经典角色，以夸张的肢体语言和几乎不开口的无声喜剧风格享誉全球，是跨越语言文化的喜剧符号。',
-    traits: ['无声喜剧', '肢体夸张', '跨文化喜剧符号', '经典形象'],
-  },
-])
-const cosplayRoles = ref([
-  {
-    name: '月代雪',
-    from: '魔法少女的魔女审判',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/Tsukishiro%20Yuki.png?raw=true',
-    summary: '月代雪是《魔法少女的魔女审判》中的核心角色，外表清冷温柔却拥有坚定的内心，在魔法与审判的世界里始终坚守自己的信念与情感。',
-    traits: ['清冷温柔', '内心坚定', '正义感强', '友情至上'],
-  },
-  {
-    name: '太宰治',
-    from: '文豪野犬',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/dazai.jpg?raw=true',
-    summary: '武装侦探社干部，以"人间失格"为异能名，外表玩世不恭实则背负着深重的过去，在生死边缘游走，是《文豪野犬》中最复杂的角色之一。',
-    traits: ['玩世不恭', '智谋深沉', '内心复杂', '反差萌'],
-  },
-  {
-    name: '温迪',
-    from: '原神',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/venti.png?raw=true',
-    summary: '蒙德城的风神芭巴托斯化身，以行吟诗人的身份游走人间，酷爱美酒与自由，是七神中最随性洒脱的一位，象征着风与自由的精神。',
-    traits: ['自由奔放', '爱好美酒', '温柔善良', '风神化身'],
-  },
-  {
-    name: '白钰袖',
-    from: '风灵玉秀',
-    image: createThumb('B', '#7c3aed'),
-    summary: '《风灵玉秀》中的温婉角色，以灵秀的气质与深厚的情感深受喜爱，是一位在命运与情感中挣扎前行的少女形象。',
-    traits: ['温婉灵秀', '情感丰富', '坚韧不拔'],
-  },
-  {
-    name: '朝武芳乃',
-    from: '千恋万花',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/yoshino.jpg?raw=true',
-    summary: '《千恋万花》中的女主角之一，来自古老神社世家，外表传统端庄，内心温柔细腻，是日式传统美少女的典型形象。',
-    traits: ['传统端庄', '温柔细腻', '神社巫女', '家族责任'],
-  },
-  {
-    name: '灰原哀',
-    from: '名侦探柯南',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/Haibara%20Ai.png?raw=true',
-    summary: '《名侦探柯南》中的重要人物，原本是黑衣组织的科学家，服用APTX4869后变成小孩，以灰原哀之名与柯南共同行动，冷静聪慧，形象深入人心。',
-    traits: ['冷静聪慧', '神秘气质', '前组织成员', '反差萌'],
-  },
-  {
-    name: '堂吉诃德',
-    from: '堂吉诃德',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/tangjihede.png?raw=true',
-    summary: '塞万提斯笔下的经典文学角色，沉迷骑士小说的乡绅，骑着瘦马手持长矛行侠仗义，将风车当作巨人，是文学史上最著名的理想主义者形象。',
-    traits: ['理想主义', '骑士精神', '脱离现实', '文学经典'],
-  },
-  {
-    name: '憨豆先生',
-    from: '憨豆先生',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/mrbean.jpg?raw=true',
-    summary: '英国喜剧演员罗温·艾金森饰演的经典角色，以夸张的肢体语言和几乎不开口的无声喜剧风格享誉全球，是跨越语言文化的喜剧符号。',
-    traits: ['无声喜剧', '肢体夸张', '跨文化喜剧符号', '经典形象'],
-  },
-])
-const favoriteActors = ref([
-  {
-    name: '周星驰',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/xingye.png?raw=true',
-    bio: '香港著名喜剧演员、编剧与导演，以无厘头喜剧风格闻名华语影坛。代表作涵盖《大话西游》《少林足球》《功夫》《喜剧之王》等，是华语电影史上最具影响力的喜剧人之一。',
-    highlights: ['无厘头喜剧', '演而优则导', '港产片传奇', '国际知名'],
-    films: [
-      { title: '少林足球', year: 2001, role: '强雄' },
-      { title: '功夫', year: 2004, role: '阿星' },
-      { title: '大话西游之月光宝盒', year: 1995, role: '至尊宝' },
-      { title: '喜剧之王', year: 1999, role: '尹天仇' },
-    ],
-  },
-  {
-    name: '周润发',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/fa_ge.jpg?raw=true',
-    bio: '香港著名演员，以《英雄本色》一举成名，凭借《上海滩》《赌神》《监狱风云》等确立其影坛地位，后赴好莱坞主演多部国际电影，是亚洲最具国际影响力的华人演员之一。',
-    highlights: ['港产英雄片代表', '儒雅大气', '赌神形象深入人心', '国际影星'],
-    films: [
-      { title: '英雄本色', year: 1986, role: '小马哥' },
-      { title: '赌神', year: 1989, role: '高进' },
-      { title: '监狱风云', year: 1987, role: '阿正' },
-    ],
-  },
-  {
-    name: '黄子华',
-    image: 'https://github.com/Mryan2005/Movie-Recommendation-System-public/blob/main/imgs/zihua.jpg?raw=true',
-    bio: '香港栋笃笑（单口喜剧）表演者、演员，以犀利幽默的社会观察著称，主演电影《饭戏攻心》打破香港票房纪录，深受本地观众喜爱。',
-    highlights: ['栋笃笑宗师', '社会观察犀利', '本土文化代表', '实力演员'],
-    films: [
-      { title: '饭戏攻心', year: 2022, role: '大哥' },
-      { title: '毒舌大状', year: 2023, role: '林涼水' },
-    ],
-  },
-  {
-    name: '谢君豪',
-    image: createThumb('谢君豪', '#475569'),
-    bio: '香港著名舞台剧与电影演员，凭借《南海十三郎》荣获香港电影金像奖最佳男主角，是香港舞台剧界最具代表性的演员之一。',
-    highlights: ['舞台剧大师', '金像影帝', '表演张力极强'],
-    films: [
-      { title: '南海十三郎', year: 1997, role: '唐涤生' },
-    ],
-  },
-  {
-    name: '王志文',
-    image: createThumb('王志文', '#334155'),
-    bio: '中国著名演员，以《围城》《年轮》等早期影视作品奠定地位，以其内敛沉稳的表演风格著称，是中国电视剧领域的实力派代表人物。',
-    highlights: ['内敛沉稳', '文艺气质', '实力派', '经典角色塑造'],
-    films: [
-      { title: '围城', year: 1990, role: '方鸿渐' },
-      { title: '年轮', year: 1994, role: '王雁' },
-    ],
-  },
-  {
-    name: '林栋甫',
-    image: createThumb('林栋甫', '#475569'),
-    bio: '香港知名性格演员，活跃于影视与舞台剧之间，以其稳健的表演功力与百变造型著称，是香港影视界不可或缺的配角人才。',
-    highlights: ['性格演员', '舞台影视两栖', '百变造型'],
-    films: [],
-  },
-  {
-    name: '姜文',
-    image: createThumb('姜文', '#475569'),
-    bio: '中国著名演员与导演，以《阳光灿烂的日子》《鬼子来了》《让子弹飞》等奠定其大师地位，表演风格强烈个性化，作品充满独特的历史与人文关怀。',
-    highlights: ['演导兼修', '强烈个人风格', '历史人文关怀', '影坛奇才'],
-    films: [
-      { title: '阳光灿烂的日子', year: 1994, role: '马小军' },
-      { title: '让子弹飞', year: 2010, role: '张牧之' },
-      { title: '鬼子来了', year: 2000, role: '马大三' },
-    ],
-  },
-])
-
-const newActorName = ref('')
-const newActorImage = ref('')
+const newActorId = ref('')
+const newRoleId = ref('')
+const newCosId = ref('')
+const newMovieId = ref('')
 const favoriteLanguages = ref([
   {
     name: '粤语',

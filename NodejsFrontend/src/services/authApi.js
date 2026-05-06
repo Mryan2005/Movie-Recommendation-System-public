@@ -13,6 +13,12 @@ const parseResponse = async (response) => {
   return payload?.data ?? null
 }
 
+const buildAuthHeader = (token, tokenType = 'Bearer') => {
+  if (!token) return {}
+  const normalizedType = tokenType?.trim() || 'Bearer'
+  return { Authorization: `${normalizedType} ${token}` }
+}
+
 const request = async (path, options = {}) => {
   const headers = {
     'Content-Type': 'application/json',
@@ -27,6 +33,15 @@ const request = async (path, options = {}) => {
   return parseResponse(response)
 }
 
+const requestWithAuth = (path, token, options = {}) =>
+  request(path, {
+    ...options,
+    headers: {
+      ...buildAuthHeader(token, options.tokenType),
+      ...options.headers,
+    },
+  })
+
 export const register = (payload) =>
   request('/api/auth/register', {
     method: 'POST',
@@ -39,20 +54,64 @@ export const login = (payload) =>
     body: JSON.stringify(payload),
   })
 
-export const getCurrentUser = (token) =>
-  request('/api/auth/me', {
+export const getCurrentUser = (token, tokenType) =>
+  requestWithAuth('/api/users/me', token, {
     method: 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    tokenType,
   })
 
-export const logout = (token) =>
-  request('/api/auth/logout', {
+export const logout = (token, tokenType) =>
+  requestWithAuth('/api/auth/logout', token, {
     method: 'POST',
-    headers: token
-      ? {
-          Authorization: `Bearer ${token}`,
-        }
-      : {},
+    tokenType,
   })
+
+export const updateUserSettings = (token, payload, tokenType) =>
+  requestWithAuth('/api/users/me/settings', token, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+    tokenType,
+  })
+
+export const changePassword = (token, payload, tokenType) =>
+  requestWithAuth('/api/users/me/password', token, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+    tokenType,
+  })
+
+export const updateFavoriteMovies = (token, ids, tokenType) =>
+  requestWithAuth('/api/users/me/favorites/movies', token, {
+    method: 'PUT',
+    body: JSON.stringify({ ids }),
+    tokenType,
+  })
+
+export const updateFavoriteAnimeCharacters = (token, ids, tokenType) =>
+  requestWithAuth('/api/users/me/favorites/anime-characters', token, {
+    method: 'PUT',
+    body: JSON.stringify({ ids }),
+    tokenType,
+  })
+
+export const updateFavoriteActors = (token, ids, tokenType) =>
+  requestWithAuth('/api/users/me/favorites/actors', token, {
+    method: 'PUT',
+    body: JSON.stringify({ ids }),
+    tokenType,
+  })
+
+export const listMovies = (page = 1, size = 20) =>
+  request(`/api/movies?page=${page}&size=${size}`, { method: 'GET' })
+
+export const getMovie = (id) => request(`/api/movies/${id}`, { method: 'GET' })
+
+export const listAnimeCharacters = (page = 1, size = 20) =>
+  request(`/api/anime-characters?page=${page}&size=${size}`, { method: 'GET' })
+
+export const getAnimeCharacter = (id) => request(`/api/anime-characters/${id}`, { method: 'GET' })
+
+export const listActors = (page = 1, size = 20) =>
+  request(`/api/actors?page=${page}&size=${size}`, { method: 'GET' })
+
+export const getActor = (id) => request(`/api/actors/${id}`, { method: 'GET' })
