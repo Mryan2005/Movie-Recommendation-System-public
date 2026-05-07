@@ -99,9 +99,9 @@ const listModal = ref(null)
 const listSearch = ref('')
 const expandedStats = ref({})
 
-const newActorId = ref('')
-const newRoleId = ref('')
-const newMovieId = ref('')
+const newActorId = ref(null)
+const newRoleId = ref(null)
+const newMovieId = ref(null)
 const newLanguageName = ref('')
 const newLanguageImage = ref('')
 const newCos = ref({ name: '', from: '', image: '' })
@@ -194,14 +194,14 @@ const mapMovie = (movie) => ({
   year: movie.releasePremiere?.slice(0, 4),
 })
 
-const findById = (list, id) => list.find((item) => String(item.id) === String(id))
+const findById = (list, id) => list.find((item) => item.id === id)
 
 const addActor = () => {
   const selected = findById(catalogActors.value, newActorId.value)
   if (!selected) return false
   if (favoriteActors.value.some((item) => item.id === selected.id)) return false
   favoriteActors.value.push(mapActor(selected))
-  newActorId.value = ''
+  newActorId.value = null
   return true
 }
 
@@ -224,7 +224,7 @@ const addRole = () => {
   if (!selected) return false
   if (favoriteRoles.value.some((item) => item.id === selected.id)) return false
   favoriteRoles.value.push(mapCharacter(selected))
-  newRoleId.value = ''
+  newRoleId.value = null
   return true
 }
 
@@ -247,7 +247,7 @@ const addMovie = () => {
   if (!selected) return false
   if (likedMovies.value.some((item) => item.id === selected.id)) return false
   likedMovies.value.push(mapMovie(selected))
-  newMovieId.value = ''
+  newMovieId.value = null
   return true
 }
 
@@ -484,16 +484,16 @@ const detailModalStyle = computed(() => ({
 
 const resetAddForm = (type) => {
   if (type === 'actor') {
-    newActorId.value = ''
+    newActorId.value = null
   } else if (type === 'language') {
     newLanguageName.value = ''
     newLanguageImage.value = ''
   } else if (type === 'role') {
-    newRoleId.value = ''
+    newRoleId.value = null
   } else if (type === 'cos') {
     newCos.value = { name: '', from: '', image: '' }
   } else if (type === 'movie') {
-    newMovieId.value = ''
+    newMovieId.value = null
   }
 }
 
@@ -881,7 +881,7 @@ onBeforeUnmount(() => {
         <template v-if="addModal === 'actor'">
           <div class="field">
             <label>演员</label>
-            <select v-model="newActorId" :disabled="catalogLoading || !catalogActors.length">
+            <select v-model.number="newActorId" :disabled="catalogLoading || !catalogActors.length">
               <option value="">选择演员</option>
               <option v-for="actor in catalogActors" :key="actor.id" :value="actor.id">{{ actor.name }}</option>
             </select>
@@ -901,7 +901,7 @@ onBeforeUnmount(() => {
         <template v-else-if="addModal === 'role'">
           <div class="field">
             <label>角色</label>
-            <select v-model="newRoleId" :disabled="catalogLoading || !catalogCharacters.length">
+            <select v-model.number="newRoleId" :disabled="catalogLoading || !catalogCharacters.length">
               <option value="">选择角色</option>
               <option v-for="role in catalogCharacters" :key="role.id" :value="role.id">{{ role.name }}</option>
             </select>
@@ -925,7 +925,7 @@ onBeforeUnmount(() => {
         <template v-else-if="addModal === 'movie'">
           <div class="field">
             <label>影视</label>
-            <select v-model="newMovieId" :disabled="catalogLoading || !catalogMovies.length">
+            <select v-model.number="newMovieId" :disabled="catalogLoading || !catalogMovies.length">
               <option value="">选择影视</option>
               <option v-for="movie in catalogMovies" :key="movie.id" :value="movie.id">{{ movie.title }}</option>
             </select>

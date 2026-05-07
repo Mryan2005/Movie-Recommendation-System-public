@@ -77,10 +77,16 @@ const clearSession = () => {
   clearPersistedSession()
 }
 
+const resolveRememberPreference = () => {
+  if (localStorage.getItem(TOKEN_KEY)) return true
+  if (sessionStorage.getItem(TOKEN_KEY)) return false
+  return true
+}
+
 const updateUser = (user) => {
   if (!user) return
   state.user = user
-  const remember = Boolean(localStorage.getItem(TOKEN_KEY))
+  const remember = resolveRememberPreference()
   persistSession(
     {
       token: state.token,
