@@ -1,29 +1,60 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter, RouterLink } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
+import { getAnimeCharacter } from '../services/authApi'
 
 const router = useRouter()
+const route = useRoute()
 
 const createThumb = (label, color = '#1e3a8a') =>
   `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='180'><rect width='100%' height='100%' rx='12' fill='${color}'/><text x='50%' y='52%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='22' font-family='Inter, sans-serif'>${label}</text></svg>`
   )}`
 
-const role = {
-  id: 'paul-atreides',
-  name: '保罗·厄崔迪',
-  enName: 'Paul Atreides',
-  movie: '沙丘2',
-  movieId: 'dune',
-  actor: '蒂莫西·柴勒梅德',
-  actorId: 'paul',
-  source: '科幻小说《沙丘》弗兰克·赫伯特',
-  summary:
-    '阿特雷迪斯家族的贵族子弟，被命运驱使成为沙漠民族弗雷曼人的救世主"奎萨茨哈德拉克"。从一个天赋异禀的少年，背负家族复仇与救世使命，最终以强大的政治与军事力量改写了帝国格局。',
-  traits: ['领袖气质', '宿命感', '家族责任', '超凡预知', '双面人格'],
-  image: createThumb('保罗', '#1e3a8a'),
-  appearance: '金发，蓝色眼睛（接触香料后变为蓝中带蓝），身形修长',
-  abilities: ['近身格斗贝尼·杰赛里特技艺', '香料赐予的未来预知能力', '卓越的战略指挥才能'],
+const role = ref(null)
+const loading = ref(false)
+const error = ref('')
+
+const parseTraits = (raw) => {
+  if (!raw) return []
+  return raw
+    .split(/[，,]/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
+
+const buildRole = (data) => ({
+  id: data.id,
+  name: data.name,
+  enName: '',
+  movie: '',
+  movieId: null,
+  actor: '',
+  actorId: null,
+  source: data.attributes || '',
+  summary: data.content || '暂无简介。',
+  traits: parseTraits(data.attributes),
+  image: data.imageUrl || createThumb(data.name),
+  appearance: '',
+  abilities: [],
+})
+
+const fetchRole = async () => {
+  const id = Number(route.params.id)
+  if (!id) {
+    error.value = '无效的角色编号'
+    return
+  }
+  loading.value = true
+  error.value = ''
+  try {
+    const data = await getAnimeCharacter(id)
+    role.value = buildRole(data)
+  } catch (err) {
+    error.value = err.message || '加载角色详情失败'
+  } finally {
+    loading.value = false
+  }
 }
 
 const comments = ref([
@@ -100,6 +131,7 @@ const modalStyle = computed(() => ({
 
 onMounted(() => {
   modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
+  fetchRole()
 })
 
 onBeforeUnmount(() => {
@@ -109,6 +141,7 @@ onBeforeUnmount(() => {
 const close = () => router.back()
 </script>
 
+
 <template>
   <div class="detail-backdrop">
     <div class="detail-modal role-detail-modal" :style="modalStyle">
@@ -116,32 +149,34 @@ const close = () => router.back()
         <span aria-hidden="true">×</span>
       </button>
 
-      <div class="rd-inner">
+      <div v-if="loading" class="rd-loading">加载中...</div>
+      <p v-else-if="error" class="alert error">{{ error }}</p>
+      <div v-else-if="role" class="rd-inner">
         <!-- Left: image + identity -->
         <div class="rd-left">
           <div class="rd-image" :style="{ backgroundImage: `url(${role.image})` }"></div>
           <h3 class="rd-name">{{ role.name }}</h3>
-          <p class="rd-en-name">{{ role.enName }}</p>
+          <p v-if="role.enName" class="rd-en-name">{{ role.enName }}</p>
           <div class="rd-identity">
-            <div class="rd-id-row">
+            <div v-if="role.movie" class="rd-id-row">
               <span class="rd-id-label">来源</span>
               <span>{{ role.movie }}</span>
             </div>
-            <div class="rd-id-row">
+            <div v-if="role.actor" class="rd-id-row">
               <span class="rd-id-label">扮演者</span>
               <RouterLink :to="`/actor/${role.actorId}`" class="rd-link">{{ role.actor }}</RouterLink>
             </div>
-            <div class="rd-id-row">
-              <span class="rd-id-label">原著</span>
+            <div v-if="role.source" class="rd-id-row">
+              <span class="rd-id-label">来源</span>
               <span>{{ role.source }}</span>
             </div>
           </div>
-          <div class="rd-trait-tags">
+          <div v-if="role.traits?.length" class="rd-trait-tags">
             <span v-for="trait in role.traits" :key="trait" class="rd-tag">{{ trait }}</span>
           </div>
-          <div class="rd-actions">
-            <RouterLink :to="`/movie/${role.movieId}`" class="rd-action-btn">查看电影</RouterLink>
-            <RouterLink :to="`/actor/${role.actorId}`" class="rd-action-btn">查看演员</RouterLink>
+          <div v-if="role.movieId || role.actorId" class="rd-actions">
+            <RouterLink v-if="role.movieId" :to="`/movie/${role.movieId}`" class="rd-action-btn">查看电影</RouterLink>
+            <RouterLink v-if="role.actorId" :to="`/actor/${role.actorId}`" class="rd-action-btn">查看演员</RouterLink>
           </div>
         </div>
 
@@ -152,12 +187,12 @@ const close = () => router.back()
             <p class="rd-summary">{{ role.summary }}</p>
           </div>
 
-          <div class="rd-appearance-section">
+          <div v-if="role.appearance" class="rd-appearance-section">
             <h4 class="rd-section-head">外貌描述</h4>
             <p class="rd-appearance">{{ role.appearance }}</p>
           </div>
 
-          <div class="rd-abilities-section">
+          <div v-if="role.abilities?.length" class="rd-abilities-section">
             <h4 class="rd-section-head">能力 / 技能</h4>
             <ul class="rd-ability-list">
               <li v-for="ability in role.abilities" :key="ability" class="rd-ability-item">
@@ -215,6 +250,12 @@ const close = () => router.back()
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+.rd-loading {
+  padding: 16px;
+  font-weight: 600;
+  color: rgba(15, 23, 42, 0.7);
 }
 
 .rd-inner {

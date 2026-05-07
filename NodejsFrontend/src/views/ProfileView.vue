@@ -12,12 +12,12 @@ import {
   updateFavoriteAnimeCharacters,
 } from '../services/authApi'
 
+const auth = useAuthStore()
+
 const createThumb = (label, color = '#334155') =>
   `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='180'><rect width='100%' height='100%' rx='14' fill='${color}'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='20' font-family='Inter, sans-serif'>${label}</text></svg>`
   )}`
-
-const auth = useAuthStore()
 
 const profile = reactive({
   id: null,
@@ -41,10 +41,11 @@ const catalogCharacters = ref([])
 const catalogLoading = ref(false)
 const catalogError = ref('')
 
-const likedMovies = ref([])
+const favoriteActors = ref([])
 const favoriteRoles = ref([])
 const cosplayRoles = ref([])
-const favoriteActors = ref([])
+const favoriteLanguages = ref([])
+const likedMovies = ref([])
 const favorites = computed(() =>
   likedMovies.value.map((movie) => ({
     title: movie.title,
@@ -56,39 +57,65 @@ const favoritesLoading = ref(false)
 const favoritesError = ref('')
 const favoritesSuccess = ref('')
 
+const stats = computed(() => {
+  const genreMap = new Map()
+  const languageMap = new Map()
+  const typeMap = new Map()
+  likedMovies.value.forEach((movie) => {
+    if (movie.genre) {
+      genreMap.set(movie.genre, (genreMap.get(movie.genre) || 0) + 1)
+    }
+    if (movie.language) {
+      languageMap.set(movie.language, (languageMap.get(movie.language) || 0) + 1)
+    }
+    if (movie.type) {
+      typeMap.set(movie.type, (typeMap.get(movie.type) || 0) + 1)
+    }
+  })
+  return {
+    genres: Array.from(genreMap.entries()).map(([label, count]) => ({ label, count })),
+    languages: Array.from(languageMap.entries()).map(([label, count]) => ({ label, count })),
+    types: Array.from(typeMap.entries()).map(([label, count]) => ({ label, count })),
+  }
+})
+const roleStats = computed(() => {
+  const traitMap = new Map()
+  const sourceMap = new Map()
+  favoriteRoles.value.forEach((role) => {
+    if (role.from) {
+      sourceMap.set(role.from, (sourceMap.get(role.from) || 0) + 1)
+    }
+    ;(role.traits || []).forEach((trait) => {
+      traitMap.set(trait, (traitMap.get(trait) || 0) + 1)
+    })
+  })
+  return {
+    traits: Array.from(traitMap.entries()).map(([label, count]) => ({ label, count })),
+    sources: Array.from(sourceMap.entries()).map(([label, count]) => ({ label, count })),
+  }
+})
+const statsModal = ref(null)
+const listModal = ref(null)
+const listSearch = ref('')
+const expandedStats = ref({})
+
 const newActorId = ref('')
 const newRoleId = ref('')
-const newCosId = ref('')
 const newMovieId = ref('')
-const favoriteLanguages = ref([
-  {
-    name: '粤语',
-    image: createThumb('粤', '#0ea5e9'),
-    description: '广东话，香港与广东地区的母语，在影视作品中有着独特的韵律与文化底蕴。尤其港产片的粤语原声充满感染力，配音中蕴含的市井气与情义之美是其他语言难以复刻的。',
-    examples: ['少林足球', '赌神', '上海滩', '功夫', '无间道', '英雄本色'],
-  },
-  {
-    name: '国语',
-    image: createThumb('中', '#7c3aed'),
-    description: '普通话，中国大陆的通用语言，是华语电影与电视剧的主要语言，涵盖了大量优秀的文艺片与院线大作，是了解中国文化的重要窗口。',
-    examples: ['阳光灿烂的日子', '让子弹飞', '围城', '年轮'],
-  },
-  {
-    name: '英语',
-    image: createThumb('EN', '#0ea5e9'),
-    description: '世界上使用最广泛的语言之一，汇聚了好莱坞与英国影视的精华。英语原声作品往往拥有精彩的台词与表演，是欣赏西方影视文化的最佳方式。',
-    examples: ['神探夏洛克', '憨豆先生', '沙丘', '权力的游戏'],
-  },
-])
 const newLanguageName = ref('')
 const newLanguageImage = ref('')
-const newRole = ref({ name: '', from: '', image: '' })
 const newCos = ref({ name: '', from: '', image: '' })
-const newMovie = ref({ title: '', genre: '', language: '', type: '', image: '' })
+
 const addModal = ref(null)
 const DEFAULT_MODAL_SIZE = { width: 911, height: 568 }
 const modalSize = ref({ ...DEFAULT_MODAL_SIZE })
-const resizeState = ref({ active: false, startX: 0, startY: 0, startW: DEFAULT_MODAL_SIZE.width, startH: DEFAULT_MODAL_SIZE.height })
+const resizeState = ref({
+  active: false,
+  startX: 0,
+  startY: 0,
+  startW: DEFAULT_MODAL_SIZE.width,
+  startH: DEFAULT_MODAL_SIZE.height,
+})
 const MIN_SIZE = { width: 620, height: 360 }
 const MAX_SIZE = { width: 1200, height: 800 }
 const showActorEditor = ref(false)
@@ -102,18 +129,79 @@ const visibleRoles = computed(() => favoriteRoles.value.map((item, idx) => ({ it
 const visibleCos = computed(() => cosplayRoles.value.map((item, idx) => ({ item, idx })).slice(0, 10))
 const visibleMovies = computed(() => likedMovies.value.map((item, idx) => ({ item, idx })).slice(0, 5))
 
+const profileDisplayName = computed(() => profile.nickname || profile.username || '用户')
+const profileAvatar = computed(() => profile.avatar || createThumb(profileDisplayName.value?.[0] || 'U'))
+const genderLabel = computed(() => {
+  if (profile.sex === 1) return '男'
+  if (profile.sex === 2) return '女'
+  return '保密'
+})
+
 const barWidth = (list, count) => {
   const max = Math.max(...(list?.map((i) => i.count) || [1]), 1)
   return `${Math.max((count / max) * 100, 8)}%`
 }
 
+const applyProfile = (data) => {
+  if (!data) return
+  profile.id = data.id ?? null
+  profile.username = data.username ?? ''
+  profile.nickname = data.nickname ?? ''
+  profile.email = data.email ?? ''
+  profile.sex = data.sex ?? 0
+  profile.age = data.age ?? 0
+  profile.avatar = data.avatar ?? ''
+  profile.city = data.city ?? ''
+  profile.personalSignature = data.personalSignature ?? ''
+  profile.selfIntroduction = data.selfIntroduction ?? ''
+}
+
+const parseTraits = (raw) => {
+  if (!raw) return []
+  return raw
+    .split(/[，,]/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
+
+const mapActor = (actor) => ({
+  id: actor.id,
+  name: actor.name,
+  image: actor.imageUrl || createThumb(actor.name),
+  bio: actor.introduction || '',
+  highlights: [],
+  films: [],
+})
+
+const mapCharacter = (character) => ({
+  id: character.id,
+  name: character.name,
+  from: character.attributes || '',
+  image: character.imageUrl || createThumb(character.name),
+  summary: character.content || '',
+  traits: parseTraits(character.attributes),
+})
+
+const mapMovie = (movie) => ({
+  id: movie.id,
+  title: movie.title,
+  genre: movie.genre || movie.mainType || '',
+  language: movie.language || '',
+  type: movie.mainType || '',
+  image: movie.posterImageUrl || createThumb(movie.title),
+  director: movie.director || '',
+  summary: movie.synopsis || '',
+  year: movie.releasePremiere?.slice(0, 4),
+})
+
+const findById = (list, id) => list.find((item) => String(item.id) === String(id))
+
 const addActor = () => {
-  const name = newActorName.value.trim()
-  if (!name) return false
-  const image = newActorImage.value.trim() || createThumb(name)
-  favoriteActors.value.push({ name, image })
-  newActorName.value = ''
-  newActorImage.value = ''
+  const selected = findById(catalogActors.value, newActorId.value)
+  if (!selected) return false
+  if (favoriteActors.value.some((item) => item.id === selected.id)) return false
+  favoriteActors.value.push(mapActor(selected))
+  newActorId.value = ''
   return true
 }
 
@@ -132,12 +220,11 @@ const addLanguage = () => {
 const removeLanguage = (index) => favoriteLanguages.value.splice(index, 1)
 
 const addRole = () => {
-  const name = newRole.value.name.trim()
-  const from = newRole.value.from.trim()
-  if (!name || !from) return false
-  const image = newRole.value.image.trim() || createThumb(name)
-  favoriteRoles.value.push({ name, from, image })
-  newRole.value = { name: '', from: '', image: '' }
+  const selected = findById(catalogCharacters.value, newRoleId.value)
+  if (!selected) return false
+  if (favoriteRoles.value.some((item) => item.id === selected.id)) return false
+  favoriteRoles.value.push(mapCharacter(selected))
+  newRoleId.value = ''
   return true
 }
 
@@ -156,20 +243,132 @@ const addCos = () => {
 const removeCos = (index) => cosplayRoles.value.splice(index, 1)
 
 const addMovie = () => {
-  const { title, genre, language, type } = newMovie.value
-  if (!title.trim() || !genre.trim() || !language.trim() || !type.trim()) return false
-  likedMovies.value.push({
-    title: title.trim(),
-    genre: genre.trim(),
-    language: language.trim(),
-    type: type.trim(),
-    image: newMovie.value.image.trim() || createThumb(title.trim()),
-  })
-  newMovie.value = { title: '', genre: '', language: '', type: '', image: '' }
+  const selected = findById(catalogMovies.value, newMovieId.value)
+  if (!selected) return false
+  if (likedMovies.value.some((item) => item.id === selected.id)) return false
+  likedMovies.value.push(mapMovie(selected))
+  newMovieId.value = ''
   return true
 }
 
 const removeMovie = (index) => likedMovies.value.splice(index, 1)
+
+const loadProfile = async () => {
+  if (!auth.state.token) return
+  profileError.value = ''
+  profileLoading.value = true
+  try {
+    const data = await getCurrentUser(auth.state.token, auth.state.tokenType)
+    applyProfile(data)
+    auth.updateUser(data)
+  } catch (error) {
+    profileError.value = error.message || '加载资料失败'
+  } finally {
+    profileLoading.value = false
+  }
+}
+
+const submitProfile = async () => {
+  if (!auth.state.token) return
+  profileError.value = ''
+  profileSuccess.value = ''
+  profileLoading.value = true
+  try {
+    const payload = {
+      nickname: profile.nickname,
+      sex: profile.sex,
+      age: profile.age,
+      avatar: profile.avatar,
+      city: profile.city,
+      personalSignature: profile.personalSignature,
+      selfIntroduction: profile.selfIntroduction,
+    }
+    const data = await updateUserSettings(auth.state.token, payload, auth.state.tokenType)
+    applyProfile(data)
+    auth.updateUser(data)
+    profileSuccess.value = '资料已更新'
+  } catch (error) {
+    profileError.value = error.message || '更新资料失败'
+  } finally {
+    profileLoading.value = false
+  }
+}
+
+const loadCatalogs = async () => {
+  catalogError.value = ''
+  catalogLoading.value = true
+  try {
+    const [moviesResponse, actorsResponse, charactersResponse] = await Promise.all([
+      listMovies(1, 100),
+      listActors(1, 100),
+      listAnimeCharacters(1, 100),
+    ])
+    catalogMovies.value = moviesResponse?.items || []
+    catalogActors.value = actorsResponse?.items || []
+    catalogCharacters.value = charactersResponse?.items || []
+  } catch (error) {
+    catalogError.value = error.message || '加载清单失败'
+  } finally {
+    catalogLoading.value = false
+  }
+}
+
+const saveFavoriteActors = async () => {
+  if (!auth.state.token) return
+  favoritesError.value = ''
+  favoritesSuccess.value = ''
+  favoritesLoading.value = true
+  try {
+    await updateFavoriteActors(
+      auth.state.token,
+      favoriteActors.value.map((item) => item.id),
+      auth.state.tokenType
+    )
+    favoritesSuccess.value = '已更新喜欢的演员'
+  } catch (error) {
+    favoritesError.value = error.message || '更新演员收藏失败'
+  } finally {
+    favoritesLoading.value = false
+  }
+}
+
+const saveFavoriteCharacters = async () => {
+  if (!auth.state.token) return
+  favoritesError.value = ''
+  favoritesSuccess.value = ''
+  favoritesLoading.value = true
+  try {
+    await updateFavoriteAnimeCharacters(
+      auth.state.token,
+      favoriteRoles.value.map((item) => item.id),
+      auth.state.tokenType
+    )
+    favoritesSuccess.value = '已更新喜欢的角色'
+  } catch (error) {
+    favoritesError.value = error.message || '更新角色收藏失败'
+  } finally {
+    favoritesLoading.value = false
+  }
+}
+
+const saveFavoriteMovies = async () => {
+  if (!auth.state.token) return
+  favoritesError.value = ''
+  favoritesSuccess.value = ''
+  favoritesLoading.value = true
+  try {
+    await updateFavoriteMovies(
+      auth.state.token,
+      likedMovies.value.map((item) => item.id),
+      auth.state.tokenType
+    )
+    favoritesSuccess.value = '已更新喜欢的影视'
+  } catch (error) {
+    favoritesError.value = error.message || '更新影视收藏失败'
+  } finally {
+    favoritesLoading.value = false
+  }
+}
 
 const closePopovers = () => {
   statsModal.value = null
@@ -285,17 +484,16 @@ const detailModalStyle = computed(() => ({
 
 const resetAddForm = (type) => {
   if (type === 'actor') {
-    newActorName.value = ''
-    newActorImage.value = ''
+    newActorId.value = ''
   } else if (type === 'language') {
     newLanguageName.value = ''
     newLanguageImage.value = ''
   } else if (type === 'role') {
-    newRole.value = { name: '', from: '', image: '' }
+    newRoleId.value = ''
   } else if (type === 'cos') {
     newCos.value = { name: '', from: '', image: '' }
   } else if (type === 'movie') {
-    newMovie.value = { title: '', genre: '', language: '', type: '', image: '' }
+    newMovieId.value = ''
   }
 }
 
@@ -376,14 +574,7 @@ const filteredListItems = computed(() => {
       const textLower = [item.name, item.from, ...(item.traits || []), item.summary].filter(Boolean).join(' ').toLowerCase()
       return textLower.includes(keyword)
     }
-    const textLower = [
-      item.title,
-      item.genre,
-      item.language,
-      item.type,
-      item.director,
-      item.summary,
-    ]
+    const textLower = [item.title, item.genre, item.language, item.type, item.director, item.summary]
       .filter(Boolean)
       .join(' ')
       .toLowerCase()
@@ -391,8 +582,15 @@ const filteredListItems = computed(() => {
   })
 })
 
+watch(
+  () => auth.state.user,
+  (val) => {
+    if (val) applyProfile(val)
+  },
+  { immediate: true }
+)
+
 watch(listModal, () => {
-  // Clear search whenever the show-all modal changes or closes
   if (!listModal.value) {
     listSearch.value = ''
     return
@@ -413,12 +611,15 @@ watch(
 
 onMounted(() => {
   resetModalSize()
+  loadProfile()
+  loadCatalogs()
 })
 
 onBeforeUnmount(() => {
   stopResizeListeners()
 })
 </script>
+
 
 <template>
   <div class="two-column">
@@ -427,22 +628,22 @@ onBeforeUnmount(() => {
         <div class="row">
           <div
             class="avatar"
-            :style="profile.avatar ? { backgroundImage: `url(${profile.avatar})`, color: '#fff', backgroundSize: 'cover' } : {}"
+            :style="profileAvatar ? { backgroundImage: `url(${profileAvatar})`, color: '#fff', backgroundSize: 'cover' } : {}"
           >
-            {{ profile.name?.[0] || 'U' }}
+            {{ profileDisplayName?.[0] || 'U' }}
           </div>
           <div>
-            <strong>{{ profile.name }}</strong>
+            <strong>{{ profileDisplayName }}</strong>
             <p class="muted">{{ profile.email }}</p>
-            <p class="muted">性别：{{ profile.gender }}</p>
-            <p class="muted">个性签名：{{ profile.signature }}</p>
+            <p class="muted">性别：{{ genderLabel }}</p>
+            <p class="muted">个性签名：{{ profile.personalSignature || '暂无' }}</p>
           </div>
         </div>        
       </header>
       <div class="form-grid">
         <div class="field">
           <label>昵称</label>
-          <input v-model="profile.name" />
+          <input v-model="profile.nickname" />
         </div>
         <div class="field">
           <label>城市</label>
@@ -450,7 +651,15 @@ onBeforeUnmount(() => {
         </div>
         <div class="field">
           <label>性别</label>
-          <input v-model="profile.gender" />
+          <select v-model.number="profile.sex">
+            <option :value="0">保密</option>
+            <option :value="1">男</option>
+            <option :value="2">女</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>年龄</label>
+          <input v-model.number="profile.age" type="number" min="0" max="150" />
         </div>
         <div class="field">
           <label>头像链接</label>
@@ -458,28 +667,37 @@ onBeforeUnmount(() => {
         </div>
         <div class="field" style="grid-column: 1 / -1">
           <label>个性签名</label>
-          <input v-model="profile.signature" />
+          <input v-model="profile.personalSignature" />
         </div>
         <div class="field" style="grid-column: 1 / -1">
           <label>自我介绍</label>
-          <textarea v-model="profile.bio"></textarea>
+          <textarea v-model="profile.selfIntroduction"></textarea>
         </div>
       </div>
       <div class="form-actions">
-        <button class="primary-btn" type="button">保存资料</button>
+        <button class="primary-btn" type="button" :disabled="profileLoading" @click="submitProfile">
+          {{ profileLoading ? '保存中...' : '保存资料' }}
+        </button>
       </div>
+      <p v-if="profileError" class="alert error">{{ profileError }}</p>
+      <p v-if="profileSuccess" class="alert success">{{ profileSuccess }}</p>
     </div>
 
     <div class="panel">
       <header>
         <div>偏好摘要</div>
       </header>
+      <p v-if="catalogLoading" class="muted">偏好清单加载中...</p>
+      <p v-if="catalogError" class="alert error">{{ catalogError }}</p>
+      <p v-if="favoritesError" class="alert error">{{ favoritesError }}</p>
+      <p v-if="favoritesSuccess" class="alert success">{{ favoritesSuccess }}</p>
       <div class="mini-card">
         <div class="section-head">
           <h4>喜欢的演员</h4>
           <div class="section-actions">
             <button v-if="favoriteActors.length > 10" class="ghost-btn tiny" type="button" @click="openList('actor')">显示全部</button>
             <button v-if="showActorEditor" class="ghost-btn tiny" type="button" @click="openAdd('actor')">添加</button>
+            <button class="ghost-btn tiny" type="button" :disabled="favoritesLoading" @click="saveFavoriteActors">保存</button>
             <button class="ghost-btn tiny" type="button" @click="showActorEditor = !showActorEditor">
               {{ showActorEditor ? '取消编辑' : '编辑' }}
             </button>
@@ -531,6 +749,7 @@ onBeforeUnmount(() => {
               显示全部
             </button>
             <button v-if="showRoleEditor" class="ghost-btn tiny" type="button" @click="openAdd('role')">添加</button>
+            <button class="ghost-btn tiny" type="button" :disabled="favoritesLoading" @click="saveFavoriteCharacters">保存</button>
             <button class="ghost-btn tiny" type="button" @click="showRoleEditor = !showRoleEditor">
               {{ showRoleEditor ? '取消编辑' : '编辑' }}
             </button>
@@ -601,6 +820,7 @@ onBeforeUnmount(() => {
             显示全部
           </button>
           <button v-if="showMovieEditor" class="ghost-btn tiny" type="button" @click="openAdd('movie')">添加</button>
+          <button class="ghost-btn tiny" type="button" :disabled="favoritesLoading" @click="saveFavoriteMovies">保存</button>
           <button class="ghost-btn tiny" type="button" @click="showMovieEditor = !showMovieEditor">
             {{ showMovieEditor ? '取消编辑' : '编辑' }}
           </button>
@@ -660,13 +880,13 @@ onBeforeUnmount(() => {
       <div class="form-grid">
         <template v-if="addModal === 'actor'">
           <div class="field">
-            <label>演员姓名</label>
-            <input v-model="newActorName" placeholder="添加演员姓名" />
+            <label>演员</label>
+            <select v-model="newActorId" :disabled="catalogLoading || !catalogActors.length">
+              <option value="">选择演员</option>
+              <option v-for="actor in catalogActors" :key="actor.id" :value="actor.id">{{ actor.name }}</option>
+            </select>
           </div>
-          <div class="field">
-            <label>图片链接（可选）</label>
-            <input v-model="newActorImage" placeholder="图片链接（可选）" />
-          </div>
+          <p v-if="!catalogLoading && !catalogActors.length" class="muted">暂无演员数据</p>
         </template>
         <template v-else-if="addModal === 'language'">
           <div class="field">
@@ -680,17 +900,13 @@ onBeforeUnmount(() => {
         </template>
         <template v-else-if="addModal === 'role'">
           <div class="field">
-            <label>角色名</label>
-            <input v-model="newRole.name" placeholder="角色名" />
+            <label>角色</label>
+            <select v-model="newRoleId" :disabled="catalogLoading || !catalogCharacters.length">
+              <option value="">选择角色</option>
+              <option v-for="role in catalogCharacters" :key="role.id" :value="role.id">{{ role.name }}</option>
+            </select>
           </div>
-          <div class="field">
-            <label>来源/作品</label>
-            <input v-model="newRole.from" placeholder="来源/作品" />
-          </div>
-          <div class="field">
-            <label>图片链接（可选）</label>
-            <input v-model="newRole.image" placeholder="图片链接（可选）" />
-          </div>
+          <p v-if="!catalogLoading && !catalogCharacters.length" class="muted">暂无角色数据</p>
         </template>
         <template v-else-if="addModal === 'cos'">
           <div class="field">
@@ -708,25 +924,13 @@ onBeforeUnmount(() => {
         </template>
         <template v-else-if="addModal === 'movie'">
           <div class="field">
-            <label>影视名称</label>
-            <input v-model="newMovie.title" placeholder="影视名称" />
+            <label>影视</label>
+            <select v-model="newMovieId" :disabled="catalogLoading || !catalogMovies.length">
+              <option value="">选择影视</option>
+              <option v-for="movie in catalogMovies" :key="movie.id" :value="movie.id">{{ movie.title }}</option>
+            </select>
           </div>
-          <div class="field">
-            <label>题材</label>
-            <input v-model="newMovie.genre" placeholder="题材" />
-          </div>
-          <div class="field">
-            <label>语种</label>
-            <input v-model="newMovie.language" placeholder="语种" />
-          </div>
-          <div class="field">
-            <label>类型</label>
-            <input v-model="newMovie.type" placeholder="类型 如 电影/动漫/电视剧" />
-          </div>
-          <div class="field">
-            <label>图片链接（可选）</label>
-            <input v-model="newMovie.image" placeholder="图片链接（可选）" />
-          </div>
+          <p v-if="!catalogLoading && !catalogMovies.length" class="muted">暂无影视数据</p>
         </template>
       </div>
       <div class="form-actions">

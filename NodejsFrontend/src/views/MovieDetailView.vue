@@ -1,38 +1,19 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
+import { getMovie } from '../services/authApi'
 
 const router = useRouter()
+const route = useRoute()
 
 const createThumb = (label, color = '#1e3a8a') =>
   `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='200'><rect width='100%' height='100%' rx='10' fill='${color}'/><text x='50%' y='52%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='16' font-family='Inter, sans-serif'>${label}</text></svg>`
   )}`
 
-const movie = {
-  id: 'dune',
-  title: '沙丘2',
-  originalTitle: 'Dune: Part Two',
-  year: 2024,
-  duration: '166 分钟',
-  genres: ['科幻', '史诗', 'IMAX'],
-  director: '丹尼斯·维伦纽瓦',
-  rating: 8.2,
-  ratingCount: '182,443 人评价',
-  summary:
-    '保罗·厄崔迪联手弗雷曼人民，踏上一条复仇之路，同时阻止唯一能够拯救他家族的恐怖命运。当他面临在挚爱与宇宙命运之间做出抉择时，他预知成为救世主将带来一场残酷的圣战。保罗带领弗雷曼人民对抗帝国与哈克南家族，视觉与叙事兼具的科幻史诗。',
-  cast: [
-    { name: '蒂莫西·柴勒梅德', role: '保罗·厄崔迪', image: createThumb('柴', '#1e3a8a') },
-    { name: '赞达亚', role: '契尼', image: createThumb('赞', '#1e3a5f') },
-    { name: '丽贝卡·弗格森', role: '拉蒂嘉夫人', image: createThumb('丽', '#1e40af') },
-    { name: '奥斯汀·巴特勒', role: '费德-罗萨', image: createThumb('巴', '#1e3a8a') },
-    { name: '弗洛伦丝·皮尤', role: '伊鲁兰公主', image: createThumb('皮', '#1e3a5f') },
-  ],
-  image: createThumb('沙丘2', '#1e3a8a'),
-  country: '美国',
-  language: '英语',
-  releaseDate: '2024-03-01（中国大陆）',
-}
+const movie = ref(null)
+const loading = ref(false)
+const error = ref('')
 
 const comments = ref([
   { user: 'FilmGeek', rating: 5, text: 'IMAX 体验震撼，配乐和场面全程高能。', time: '1 天前' },
@@ -52,9 +33,54 @@ const submitComment = () => {
   newComment.value = { user: '', rating: 5, text: '' }
 }
 
-const starsForRating = (r) => {
-  const filled = Math.round(r / 2)
+const starsForRating = (rating) => {
+  if (!rating) return ''
+  const filled = Math.round(rating / 2)
   return '★'.repeat(filled) + '☆'.repeat(5 - filled)
+}
+
+const parseList = (value) => {
+  if (!value) return []
+  return value
+    .split(/[、/,，]/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+}
+
+const buildMovie = (data) => ({
+  id: data.id,
+  title: data.title,
+  originalTitle: data.aka || '',
+  year: data.releasePremiere?.slice(0, 4) || '',
+  duration: data.runtime ? `${data.runtime} 分钟` : '',
+  genres: [data.genre, data.mainType].filter(Boolean),
+  director: data.director || '',
+  rating: null,
+  ratingCount: '',
+  summary: data.synopsis || '暂无简介。',
+  cast: parseList(data.cast).map((name) => ({ name, role: '', image: createThumb(name, '#1e3a8a') })),
+  image: data.posterImageUrl || createThumb(data.title),
+  country: data.countryRegion || '',
+  language: data.language || '',
+  releaseDate: data.releasePremiere || '',
+})
+
+const fetchMovie = async () => {
+  const id = Number(route.params.id)
+  if (!id) {
+    error.value = '无效的电影编号'
+    return
+  }
+  loading.value = true
+  error.value = ''
+  try {
+    const data = await getMovie(id)
+    movie.value = buildMovie(data)
+  } catch (err) {
+    error.value = err.message || '加载电影详情失败'
+  } finally {
+    loading.value = false
+  }
 }
 
 const DEFAULT_SIZE = { width: 911, height: 568 }
@@ -113,6 +139,7 @@ const modalStyle = computed(() => ({
 
 onMounted(() => {
   modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
+  fetchMovie()
 })
 
 onBeforeUnmount(() => {
@@ -122,6 +149,7 @@ onBeforeUnmount(() => {
 const close = () => router.back()
 </script>
 
+
 <template>
   <div class="detail-backdrop">
     <div class="detail-modal movie-detail-modal" :style="modalStyle">
@@ -129,14 +157,22 @@ const close = () => router.back()
         <span aria-hidden="true">×</span>
       </button>
 
-      <div class="md-inner">
+      <div v-if="loading" class="md-loading">加载中...</div>
+      <p v-else-if="error" class="alert error">{{ error }}</p>
+      <div v-else class="md-inner">
         <!-- Left: poster + score -->
         <div class="md-left">
           <div class="md-poster" :style="{ backgroundImage: `url(${movie.image})` }"></div>
           <div class="md-score-block">
-            <span class="md-score">{{ movie.rating }}</span>
-            <div class="md-stars">{{ starsForRating(movie.rating) }}</div>
-            <span class="md-score-count">{{ movie.ratingCount }}</span>
+            <template v-if="movie.rating">
+              <span class="md-score">{{ movie.rating }}</span>
+              <div class="md-stars">{{ starsForRating(movie.rating) }}</div>
+              <span v-if="movie.ratingCount" class="md-score-count">{{ movie.ratingCount }}</span>
+            </template>
+            <template v-else>
+              <span class="md-score">--</span>
+              <div class="md-stars">暂无评分</div>
+            </template>
           </div>
           <div class="md-genre-tags">
             <span v-for="g in movie.genres" :key="g" class="md-tag">{{ g }}</span>
@@ -162,7 +198,7 @@ const close = () => router.back()
             <p class="md-synopsis">{{ movie.summary }}</p>
           </div>
 
-          <div class="md-cast">
+          <div v-if="movie.cast?.length" class="md-cast">
             <h4 class="md-section-head">主演</h4>
             <div class="md-cast-list">
               <div v-for="actor in movie.cast" :key="actor.name" class="md-cast-item">
@@ -222,6 +258,12 @@ const close = () => router.back()
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+.md-loading {
+  padding: 16px;
+  font-weight: 600;
+  color: rgba(15, 23, 42, 0.7);
 }
 
 .md-inner {

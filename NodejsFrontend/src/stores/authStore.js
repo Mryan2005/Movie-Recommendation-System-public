@@ -77,6 +77,20 @@ const clearSession = () => {
   clearPersistedSession()
 }
 
+const updateUser = (user) => {
+  if (!user) return
+  state.user = user
+  const remember = Boolean(localStorage.getItem(TOKEN_KEY))
+  persistSession(
+    {
+      token: state.token,
+      tokenType: state.tokenType,
+      user,
+    },
+    remember
+  )
+}
+
 const hydrate = async () => {
   if (!state.token || state.hydrated || state.loading) return
 
@@ -96,5 +110,6 @@ export const useAuthStore = () => ({
   isLoggedIn,
   setSession,
   clearSession,
+  updateUser,
   hydrate,
 })

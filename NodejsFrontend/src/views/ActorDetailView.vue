@@ -1,13 +1,14 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
-import { defaultActor } from '../data/actorProfiles'
+import { useRouter, useRoute } from 'vue-router'
+import { getActor } from '../services/authApi'
 
 const router = useRouter()
+const route = useRoute()
 const props = defineProps({
   actor: {
     type: Object,
-    default: () => defaultActor,
+    default: null,
   },
   inline: {
     type: Boolean,
@@ -18,7 +19,47 @@ const emit = defineEmits(['close'])
 const modalRef = ref(null)
 const closeBtnRef = ref(null)
 
-const actor = computed(() => props.actor || defaultActor)
+const createThumb = (label, color = '#1e3a8a') =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='180'><rect width='100%' height='100%' rx='12' fill='${color}'/><text x='50%' y='52%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='18' font-family='Inter, sans-serif'>${label}</text></svg>`
+  )}`
+
+const actor = ref(props.actor)
+const loading = ref(false)
+const error = ref('')
+
+const buildActor = (data) => ({
+  id: data.id,
+  name: data.name,
+  image: data.imageUrl || createThumb(data.name),
+  bio: data.introduction || '暂无简介。',
+  enName: '',
+  nationality: '',
+  birthdate: '',
+  birthplace: '',
+  occupation: '',
+  highlights: [],
+  films: [],
+})
+
+const fetchActor = async () => {
+  if (props.inline) return
+  const id = Number(route.params.id)
+  if (!id) {
+    error.value = '无效的演员编号'
+    return
+  }
+  loading.value = true
+  error.value = ''
+  try {
+    const data = await getActor(id)
+    actor.value = buildActor(data)
+  } catch (err) {
+    error.value = err.message || '加载演员详情失败'
+  } finally {
+    loading.value = false
+  }
+}
 
 const comments = ref([
   { user: 'Echo', rating: 5, text: '在沙丘中的成长线非常打动我。', time: '2 小时前' },
@@ -94,6 +135,7 @@ const modalStyle = computed(() => ({
 
 onMounted(() => {
   modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
+  fetchActor()
   focusModal()
 })
 
@@ -136,12 +178,14 @@ const focusModal = () => {
 }
 
 watch(
-  () => (props.inline ? props.actor : null),
+  () => props.actor,
   (val) => {
-    if (val) focusModal()
+    if (val) actor.value = val
+    if (props.inline) focusModal()
   }
 )
 </script>
+
 
 <template>
   <div class="detail-backdrop">
@@ -150,31 +194,33 @@ watch(
         <span aria-hidden="true">×</span>
       </button>
 
-      <div class="ad-inner">
+      <div v-if="loading" class="ad-loading">加载中...</div>
+      <p v-else-if="error" class="alert error">{{ error }}</p>
+      <div v-else-if="actor" class="ad-inner">
         <!-- Left: photo + basic info -->
         <div class="ad-left">
           <div class="ad-photo" :style="{ backgroundImage: `url(${actor.image})` }"></div>
           <h3 class="ad-name">{{ actor.name }}</h3>
-          <p class="ad-en-name">{{ actor.enName }}</p>
+          <p v-if="actor.enName" class="ad-en-name">{{ actor.enName }}</p>
           <div class="ad-info-list">
-            <div class="ad-info-row">
+            <div v-if="actor.nationality" class="ad-info-row">
               <span class="ad-info-label">国籍</span>
               <span>{{ actor.nationality }}</span>
             </div>
-            <div class="ad-info-row">
+            <div v-if="actor.birthdate" class="ad-info-row">
               <span class="ad-info-label">生日</span>
               <span>{{ actor.birthdate }}</span>
             </div>
-            <div class="ad-info-row">
+            <div v-if="actor.birthplace" class="ad-info-row">
               <span class="ad-info-label">出生地</span>
               <span>{{ actor.birthplace }}</span>
             </div>
-            <div class="ad-info-row">
+            <div v-if="actor.occupation" class="ad-info-row">
               <span class="ad-info-label">职业</span>
               <span>{{ actor.occupation }}</span>
             </div>
           </div>
-          <div class="ad-tags">
+          <div v-if="actor.highlights?.length" class="ad-tags">
             <span v-for="tag in actor.highlights" :key="tag" class="ad-tag">{{ tag }}</span>
           </div>
         </div>
@@ -183,18 +229,19 @@ watch(
         <div class="ad-right">
           <div class="ad-bio-section">
             <h4 class="ad-section-head">简介</h4>
-            <p class="ad-bio">{{ actor.bio }}</p>
+            <p class="ad-bio">{{ actor.bio || '暂无简介。' }}</p>
           </div>
 
           <div class="ad-films-section">
             <h4 class="ad-section-head">主要作品</h4>
-            <ul class="ad-film-list">
+            <ul v-if="actor.films?.length" class="ad-film-list">
               <li v-for="film in actor.films" :key="film.title" class="ad-film-item">
                 <span class="ad-film-year">{{ film.year }}</span>
                 <span class="ad-film-title">{{ film.title }}</span>
                 <span class="ad-film-role">饰 {{ film.role }}</span>
               </li>
             </ul>
+            <p v-else class="muted">暂无作品信息</p>
           </div>
 
           <div class="ad-comments">
@@ -246,6 +293,12 @@ watch(
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+.ad-loading {
+  padding: 16px;
+  font-weight: 600;
+  color: rgba(15, 23, 42, 0.7);
 }
 
 .ad-inner {
