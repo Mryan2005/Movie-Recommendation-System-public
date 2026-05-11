@@ -1,4 +1,12 @@
-const API_BASE_URL = import.meta.env.VITE_PORTAL_API_BASE_URL || 'http://localhost:8081'
+const normalizeBaseUrl = (baseUrl) => baseUrl.replace(/\/+$/, '')
+
+const resolveApiBaseUrl = () => {
+  const envUrl = import.meta.env.VITE_PORTAL_API_BASE_URL?.trim()
+  if (envUrl) return normalizeBaseUrl(envUrl)
+  return import.meta.env.DEV ? 'http://localhost:8081' : ''
+}
+
+const API_BASE_URL = resolveApiBaseUrl()
 
 const parseResponse = async (response) => {
   const payload = await response.json().catch(() => null)
