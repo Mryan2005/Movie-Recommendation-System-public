@@ -1,0 +1,32 @@
+package top.movie.recommendation.portalmodule.mapper;
+
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import top.movie.recommendation.portalmodule.model.Actor;
+
+import java.util.List;
+
+@Mapper
+public interface ActorMapper {
+
+    @Select("SELECT * FROM `Actor` WHERE id = #{id}")
+    Actor findById(@Param("id") Integer id);
+
+    @Select("SELECT * FROM `Actor` ORDER BY id DESC LIMIT #{limit} OFFSET #{offset}")
+    List<Actor> findPage(@Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT COUNT(*) FROM `Actor`")
+    long countAll();
+
+    @Select("""
+            <script>
+            SELECT id FROM `Actor`
+            WHERE id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+            </script>
+            """)
+    List<Integer> findExistingIds(@Param("ids") List<Integer> ids);
+}

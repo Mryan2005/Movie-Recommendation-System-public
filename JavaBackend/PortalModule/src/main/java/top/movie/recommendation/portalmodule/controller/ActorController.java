@@ -1,0 +1,32 @@
+package top.movie.recommendation.portalmodule.controller;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import top.movie.recommendation.portalmodule.dto.ApiResponse;
+import top.movie.recommendation.portalmodule.dto.PageResponse;
+import top.movie.recommendation.portalmodule.model.Actor;
+import top.movie.recommendation.portalmodule.service.CatalogService;
+
+@RestController
+@RequestMapping("/api/actors")
+@RequiredArgsConstructor
+public class ActorController {
+
+    private final CatalogService catalogService;
+
+    @GetMapping
+    public ApiResponse<PageResponse<Actor>> listActors(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.ok(catalogService.listActors(page, size));
+    }
+
+    @GetMapping("/{id}")
+    public ApiResponse<Actor> actorDetail(@PathVariable Integer id) {
+        return ApiResponse.ok(catalogService.actorDetail(id));
+    }
+}

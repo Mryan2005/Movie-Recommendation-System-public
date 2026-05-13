@@ -38,7 +38,8 @@ class AuthServiceTest {
         JwtProperties jwtProperties = new JwtProperties();
         jwtProperties.setSecret("test-secret-must-be-at-least-32-bytes-long");
         JwtTokenService jwtTokenService = new JwtTokenService(new ObjectMapper(), jwtProperties);
-        authService = new AuthService(userMapper, passwordEncoder, jwtTokenService);
+        UserSessionService userSessionService = new UserSessionService(userMapper, jwtTokenService);
+        authService = new AuthService(userMapper, passwordEncoder, jwtTokenService, userSessionService);
     }
 
     @Test
@@ -87,7 +88,7 @@ class AuthServiceTest {
         user.setUsername("tester");
         user.setEmail("tester@example.com");
         user.setPassword(passwordEncoder.encode("password123"));
-        when(userMapper.findActiveByUsernameOrEmail("tester@example.com")).thenReturn(user);
+        when(userMapper.findActiveByAccount("tester@example.com")).thenReturn(user);
 
         assertThatThrownBy(() -> authService.login(new LoginRequest("Tester@Example.com", "bad-password", false)))
                 .isInstanceOf(BusinessException.class)
@@ -108,7 +109,7 @@ class AuthServiceTest {
         user.setCity("");
         user.setPersonalSignature("");
         user.setSelfIntroduction("");
-        when(userMapper.findActiveByUsernameOrEmail("tester")).thenReturn(user);
+        when(userMapper.findActiveByAccount("tester")).thenReturn(user);
 
         var response = authService.login(new LoginRequest("tester", "password123", true));
 

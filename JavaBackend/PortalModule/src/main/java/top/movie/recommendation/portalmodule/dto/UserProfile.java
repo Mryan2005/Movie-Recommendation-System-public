@@ -2,7 +2,7 @@ package top.movie.recommendation.portalmodule.dto;
 
 import top.movie.recommendation.portalmodule.model.User;
 
-public record AuthUser(
+public record UserProfile(
         Integer id,
         String username,
         String nickname,
@@ -15,8 +15,8 @@ public record AuthUser(
         String selfIntroduction
 ) {
 
-    public static AuthUser from(User user) {
-        return new AuthUser(
+    public static UserProfile from(User user) {
+        return new UserProfile(
                 user.getId(),
                 user.getUsername(),
                 user.getNickname(),

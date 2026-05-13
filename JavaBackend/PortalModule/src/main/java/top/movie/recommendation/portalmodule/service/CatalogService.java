@@ -1,0 +1,87 @@
+package top.movie.recommendation.portalmodule.service;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import top.movie.recommendation.portalmodule.dto.PageResponse;
+import top.movie.recommendation.portalmodule.exception.PortalExceptions;
+import top.movie.recommendation.portalmodule.mapper.ActorMapper;
+import top.movie.recommendation.portalmodule.mapper.AnimeCharacterMapper;
+import top.movie.recommendation.portalmodule.mapper.MovieMapper;
+import top.movie.recommendation.portalmodule.model.Actor;
+import top.movie.recommendation.portalmodule.model.AnimeCharacter;
+import top.movie.recommendation.portalmodule.model.Movie;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class CatalogService {
+
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private final MovieMapper movieMapper;
+    private final AnimeCharacterMapper animeCharacterMapper;
+    private final ActorMapper actorMapper;
+
+    public PageResponse<Movie> listMovies(int page, int size) {
+        int limitedSize = normalizeSize(size);
+        int offset = normalizeOffset(page, limitedSize);
+        List<Movie> items = movieMapper.findPage(offset, limitedSize);
+        long total = movieMapper.countAll();
+        return new PageResponse<>(items, total, page, limitedSize);
+    }
+
+    public Movie movieDetail(Integer id) {
+        Movie movie = movieMapper.findById(id);
+        if (movie == null) {
+            throw PortalExceptions.badRequest("电影不存在");
+        }
+        return movie;
+    }
+
+    public PageResponse<AnimeCharacter> listAnimeCharacters(int page, int size) {
+        int limitedSize = normalizeSize(size);
+        int offset = normalizeOffset(page, limitedSize);
+        List<AnimeCharacter> items = animeCharacterMapper.findPage(offset, limitedSize);
+        long total = animeCharacterMapper.countAll();
+        return new PageResponse<>(items, total, page, limitedSize);
+    }
+
+    public AnimeCharacter animeCharacterDetail(Integer id) {
+        AnimeCharacter character = animeCharacterMapper.findById(id);
+        if (character == null) {
+            throw PortalExceptions.badRequest("角色不存在");
+        }
+        return character;
+    }
+
+    public PageResponse<Actor> listActors(int page, int size) {
+        int limitedSize = normalizeSize(size);
+        int offset = normalizeOffset(page, limitedSize);
+        List<Actor> items = actorMapper.findPage(offset, limitedSize);
+        long total = actorMapper.countAll();
+        return new PageResponse<>(items, total, page, limitedSize);
+    }
+
+    public Actor actorDetail(Integer id) {
+        Actor actor = actorMapper.findById(id);
+        if (actor == null) {
+            throw PortalExceptions.badRequest("演员不存在");
+        }
+        return actor;
+    }
+
+    private int normalizeSize(int size) {
+        if (size <= 0) {
+            throw PortalExceptions.badRequest("分页大小必须大于 0");
+        }
+        return Math.min(size, MAX_PAGE_SIZE);
+    }
+
+    private int normalizeOffset(int page, int size) {
+        if (page <= 0) {
+            throw PortalExceptions.badRequest("页码必须大于 0");
+        }
+        return (page - 1) * size;
+    }
+}
