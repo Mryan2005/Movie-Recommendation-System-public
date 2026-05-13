@@ -630,7 +630,6 @@ onBeforeUnmount(() => {
             class="avatar"
             :style="profileAvatar ? { backgroundImage: `url(${profileAvatar})`, color: '#fff', backgroundSize: 'cover' } : {}"
           >
-            {{ profileDisplayName?.[0] || 'U' }}
           </div>
           <div>
             <strong>{{ profileDisplayName }}</strong>

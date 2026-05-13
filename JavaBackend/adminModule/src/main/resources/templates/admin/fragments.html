@@ -7,36 +7,6 @@
       <li class="layui-nav-item" th:classappend="${activeNav == 'overview'} ? 'layui-this' : ''">
         <a th:href="@{/admin/overview}">总览</a>
       </li>
-      <li class="layui-nav-item"
-          th:if="${#lists.contains(adminRoles, '超级管理员') or #lists.contains(adminRoles, '系统管理员') or #lists.contains(adminRoles, '内容管理员')}"
-          th:classappend="${activeNav == 'movies'} ? 'layui-this' : ''">
-        <a th:href="@{/admin/movies}">影视管理</a>
-      </li>
-      <li class="layui-nav-item"
-          th:if="${#lists.contains(adminRoles, '超级管理员') or #lists.contains(adminRoles, '系统管理员') or #lists.contains(adminRoles, '用户管理员')}"
-          th:classappend="${activeNav == 'users'} ? 'layui-this' : ''">
-        <a th:href="@{/admin/users}">用户管理</a>
-      </li>
-      <li class="layui-nav-item"
-          th:if="${#lists.contains(adminRoles, '超级管理员') or #lists.contains(adminRoles, '系统管理员') or #lists.contains(adminRoles, '内容管理员')}"
-          th:classappend="${activeNav == 'actors'} ? 'layui-this' : ''">
-        <a th:href="@{/admin/actors}">演员管理</a>
-      </li>
-      <li class="layui-nav-item"
-          th:if="${#lists.contains(adminRoles, '超级管理员') or #lists.contains(adminRoles, '系统管理员') or #lists.contains(adminRoles, '内容管理员')}"
-          th:classappend="${activeNav == 'characters'} ? 'layui-this' : ''">
-        <a th:href="@{/admin/characters}">漫画角色</a>
-      </li>
-      <li class="layui-nav-item"
-          th:if="${#lists.contains(adminRoles, '超级管理员') or #lists.contains(adminRoles, '系统管理员')}"
-          th:classappend="${activeNav == 'admins'} ? 'layui-this' : ''">
-        <a th:href="@{/admin/admins}">后台用户</a>
-      </li>
-      <li class="layui-nav-item"
-          th:if="${#lists.contains(adminRoles, '超级管理员') or #lists.contains(adminRoles, '系统管理员') or #lists.contains(adminRoles, '社区管理员')}"
-          th:classappend="${activeNav == 'ratings'} ? 'layui-this' : ''">
-        <a th:href="@{/admin/ratings}">评论评分</a>
-      </li>
     </ul>
     <ul class="layui-nav layui-layout-right">
       <li class="layui-nav-item">
