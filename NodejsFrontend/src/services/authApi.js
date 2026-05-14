@@ -88,6 +88,47 @@ export const changePassword = (token, payload, tokenType) =>
     tokenType,
   })
 
+export const getUserPreferences = (token, tokenType) =>
+  requestWithAuth('/api/users/me/preferences', token, {
+    method: 'GET',
+    tokenType,
+  })
+
+export const updateUserPreferences = (token, payload, tokenType) =>
+  requestWithAuth('/api/users/me/preferences', token, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+    tokenType,
+  })
+
+export const getUserPublicProfile = (userId) => request(`/api/users/${userId}/profile`, { method: 'GET' })
+
+export const listMovieListItems = (token, tokenType) =>
+  requestWithAuth('/api/users/me/movie-list', token, {
+    method: 'GET',
+    tokenType,
+  })
+
+export const addMovieListItem = (token, payload, tokenType) =>
+  requestWithAuth('/api/users/me/movie-list', token, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    tokenType,
+  })
+
+export const updateMovieListItem = (token, itemId, payload, tokenType) =>
+  requestWithAuth(`/api/users/me/movie-list/${itemId}`, token, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+    tokenType,
+  })
+
+export const deleteMovieListItem = (token, itemId, tokenType) =>
+  requestWithAuth(`/api/users/me/movie-list/${itemId}`, token, {
+    method: 'DELETE',
+    tokenType,
+  })
+
 export const updateFavoriteMovies = (token, ids, tokenType) =>
   requestWithAuth('/api/users/me/favorites/movies', token, {
     method: 'PUT',

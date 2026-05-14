@@ -10,6 +10,8 @@ const SettingsView = () => import('../views/SettingsView.vue')
 const ActorDetailView = () => import('../views/ActorDetailView.vue')
 const MovieDetailView = () => import('../views/MovieDetailView.vue')
 const RoleDetailView = () => import('../views/RoleDetailView.vue')
+const MovieListView = () => import('../views/MovieListView.vue')
+const UserHomeView = () => import('../views/UserHomeView.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -22,7 +24,9 @@ const router = createRouter({
     { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
     { path: '/forgot-password', name: 'forgot', component: ForgotPasswordView },
     { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
+    { path: '/movie-list', name: 'movie-list', component: MovieListView, meta: { requiresAuth: true } },
     { path: '/settings', name: 'settings', component: SettingsView, meta: { requiresAuth: true } },
+    { path: '/users/:id', name: 'user-home', component: UserHomeView },
     { path: '/actor/:id', name: 'actor', component: ActorDetailView },
     { path: '/movie/:id', name: 'movie', component: MovieDetailView },
     { path: '/role/:id', name: 'role', component: RoleDetailView },

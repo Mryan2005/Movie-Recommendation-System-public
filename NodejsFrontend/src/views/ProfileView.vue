@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, reactive } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useAuthStore } from '../stores/authStore'
 import {
   getCurrentUser,
@@ -7,17 +8,12 @@ import {
   listMovies,
   listActors,
   listAnimeCharacters,
-  updateFavoriteMovies,
-  updateFavoriteActors,
-  updateFavoriteAnimeCharacters,
+  getUserPreferences,
+  updateUserPreferences,
 } from '../services/authApi'
+import { createThumb, mapActor, mapCharacter, mapCustomMovie, mapCustomRole, mapMovie, parseTraits } from '../utils/profileMapping'
 
 const auth = useAuthStore()
-
-const createThumb = (label, color = '#334155') =>
-  `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='180'><rect width='100%' height='100%' rx='14' fill='${color}'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='20' font-family='Inter, sans-serif'>${label}</text></svg>`
-  )}`
 
 const profile = reactive({
   id: null,
@@ -105,6 +101,17 @@ const newMovieId = ref(null)
 const newLanguageName = ref('')
 const newLanguageImage = ref('')
 const newCos = ref({ name: '', from: '', image: '' })
+const newCustomRole = ref({ name: '', from: '', traits: '', summary: '', image: '' })
+const newCustomMovie = ref({
+  title: '',
+  genre: '',
+  language: '',
+  type: '',
+  director: '',
+  year: '',
+  summary: '',
+  image: '',
+})
 
 const addModal = ref(null)
 const DEFAULT_MODAL_SIZE = { width: 911, height: 568 }
@@ -156,44 +163,6 @@ const applyProfile = (data) => {
   profile.selfIntroduction = data.selfIntroduction ?? ''
 }
 
-const parseTraits = (raw) => {
-  if (!raw) return []
-  return raw
-    .split(/[，,]/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-}
-
-const mapActor = (actor) => ({
-  id: actor.id,
-  name: actor.name,
-  image: actor.imageUrl || createThumb(actor.name),
-  bio: actor.introduction || '',
-  highlights: [],
-  films: [],
-})
-
-const mapCharacter = (character) => ({
-  id: character.id,
-  name: character.name,
-  from: character.attributes || '',
-  image: character.imageUrl || createThumb(character.name),
-  summary: character.content || '',
-  traits: parseTraits(character.attributes),
-})
-
-const mapMovie = (movie) => ({
-  id: movie.id,
-  title: movie.title,
-  genre: movie.genre || movie.mainType || '',
-  language: movie.language || '',
-  type: movie.mainType || '',
-  image: movie.posterImageUrl || createThumb(movie.title),
-  director: movie.director || '',
-  summary: movie.synopsis || '',
-  year: movie.releasePremiere?.slice(0, 4),
-})
-
 const findById = (list, id) => list.find((item) => item.id === id)
 
 const addActor = () => {
@@ -223,12 +192,33 @@ const addRole = () => {
   const selected = findById(catalogCharacters.value, newRoleId.value)
   if (!selected) return false
   if (favoriteRoles.value.some((item) => item.id === selected.id)) return false
-  favoriteRoles.value.push(mapCharacter(selected))
+  favoriteRoles.value.push({ ...mapCharacter(selected), sourceType: 'catalog' })
   newRoleId.value = null
   return true
 }
 
 const removeRole = (index) => favoriteRoles.value.splice(index, 1)
+
+const addCustomRole = () => {
+  const name = newCustomRole.value.name.trim()
+  const from = newCustomRole.value.from.trim()
+  if (!name || !from) return false
+  const traits = parseTraits(newCustomRole.value.traits)
+  const image = newCustomRole.value.image.trim() || createThumb(name)
+  favoriteRoles.value.push({
+    ...mapCustomRole({
+      id: null,
+      name,
+      source: from,
+      traits,
+      summary: newCustomRole.value.summary.trim(),
+      imageUrl: image,
+    }),
+    sourceType: 'custom',
+  })
+  newCustomRole.value = { name: '', from: '', traits: '', summary: '', image: '' }
+  return true
+}
 
 const addCos = () => {
   const name = newCos.value.name.trim()
@@ -246,12 +236,43 @@ const addMovie = () => {
   const selected = findById(catalogMovies.value, newMovieId.value)
   if (!selected) return false
   if (likedMovies.value.some((item) => item.id === selected.id)) return false
-  likedMovies.value.push(mapMovie(selected))
+  likedMovies.value.push({ ...mapMovie(selected), sourceType: 'catalog' })
   newMovieId.value = null
   return true
 }
 
 const removeMovie = (index) => likedMovies.value.splice(index, 1)
+
+const addCustomMovie = () => {
+  const title = newCustomMovie.value.title.trim()
+  if (!title) return false
+  const image = newCustomMovie.value.image.trim() || createThumb(title)
+  likedMovies.value.push({
+    ...mapCustomMovie({
+      id: null,
+      title,
+      genre: newCustomMovie.value.genre.trim(),
+      language: newCustomMovie.value.language.trim(),
+      type: newCustomMovie.value.type.trim(),
+      director: newCustomMovie.value.director.trim(),
+      year: newCustomMovie.value.year.trim(),
+      summary: newCustomMovie.value.summary.trim(),
+      imageUrl: image,
+    }),
+    sourceType: 'custom',
+  })
+  newCustomMovie.value = {
+    title: '',
+    genre: '',
+    language: '',
+    type: '',
+    director: '',
+    year: '',
+    summary: '',
+    image: '',
+  }
+  return true
+}
 
 const loadProfile = async () => {
   if (!auth.state.token) return
@@ -313,62 +334,88 @@ const loadCatalogs = async () => {
   }
 }
 
-const saveFavoriteActors = async () => {
+const loadPreferences = async () => {
   if (!auth.state.token) return
   favoritesError.value = ''
-  favoritesSuccess.value = ''
   favoritesLoading.value = true
   try {
-    await updateFavoriteActors(
-      auth.state.token,
-      favoriteActors.value.map((item) => item.id),
-      auth.state.tokenType
-    )
-    favoritesSuccess.value = '已更新喜欢的演员'
+    const data = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    favoriteActors.value = (data?.favoriteActors || []).map(mapActor)
+    favoriteRoles.value = [
+      ...(data?.favoriteRoles || []).map((item) => ({ ...mapCharacter(item), sourceType: 'catalog' })),
+      ...(data?.customRoles || []).map((item) => ({ ...mapCustomRole(item), sourceType: 'custom' })),
+    ]
+    likedMovies.value = [
+      ...(data?.favoriteMovies || []).map((item) => ({ ...mapMovie(item), sourceType: 'catalog' })),
+      ...(data?.customMovies || []).map((item) => ({ ...mapCustomMovie(item), sourceType: 'custom' })),
+    ]
+    favoriteLanguages.value = (data?.favoriteLanguages || []).map((lang) => ({
+      id: lang.id,
+      name: lang.name,
+      image: lang.imageUrl || createThumb(lang.name),
+    }))
+    cosplayRoles.value = (data?.cosplayRoles || []).map((role) => ({
+      id: role.id,
+      name: role.name,
+      from: role.source || '',
+      image: role.imageUrl || createThumb(role.name),
+    }))
   } catch (error) {
-    favoritesError.value = error.message || '更新演员收藏失败'
+    favoritesError.value = error.message || '加载偏好摘要失败'
   } finally {
     favoritesLoading.value = false
   }
 }
 
-const saveFavoriteCharacters = async () => {
+const buildPreferencePayload = () => ({
+  favoriteActorIds: favoriteActors.value.map((item) => item.id),
+  favoriteRoleIds: favoriteRoles.value.filter((item) => item.sourceType !== 'custom').map((item) => item.id),
+  favoriteMovieIds: likedMovies.value.filter((item) => item.sourceType !== 'custom').map((item) => item.id),
+  favoriteLanguages: favoriteLanguages.value.map((item) => ({ name: item.name, imageUrl: item.image })),
+  cosplayRoles: cosplayRoles.value.map((item) => ({ name: item.name, source: item.from, imageUrl: item.image })),
+  customRoles: favoriteRoles.value
+    .filter((item) => item.sourceType === 'custom')
+    .map((item) => ({
+      name: item.name,
+      source: item.from,
+      summary: item.summary,
+      traits: item.traits || [],
+      imageUrl: item.image,
+    })),
+  customMovies: likedMovies.value
+    .filter((item) => item.sourceType === 'custom')
+    .map((item) => ({
+      title: item.title,
+      genre: item.genre,
+      language: item.language,
+      type: item.type,
+      director: item.director,
+      summary: item.summary,
+      year: item.year,
+      imageUrl: item.image,
+    })),
+})
+
+const savePreferences = async (successMessage, fallbackMessage) => {
   if (!auth.state.token) return
   favoritesError.value = ''
   favoritesSuccess.value = ''
   favoritesLoading.value = true
   try {
-    await updateFavoriteAnimeCharacters(
-      auth.state.token,
-      favoriteRoles.value.map((item) => item.id),
-      auth.state.tokenType
-    )
-    favoritesSuccess.value = '已更新喜欢的角色'
+    await updateUserPreferences(auth.state.token, buildPreferencePayload(), auth.state.tokenType)
+    favoritesSuccess.value = successMessage
   } catch (error) {
-    favoritesError.value = error.message || '更新角色收藏失败'
+    favoritesError.value = error.message || fallbackMessage
   } finally {
     favoritesLoading.value = false
   }
 }
 
-const saveFavoriteMovies = async () => {
-  if (!auth.state.token) return
-  favoritesError.value = ''
-  favoritesSuccess.value = ''
-  favoritesLoading.value = true
-  try {
-    await updateFavoriteMovies(
-      auth.state.token,
-      likedMovies.value.map((item) => item.id),
-      auth.state.tokenType
-    )
-    favoritesSuccess.value = '已更新喜欢的影视'
-  } catch (error) {
-    favoritesError.value = error.message || '更新影视收藏失败'
-  } finally {
-    favoritesLoading.value = false
-  }
-}
+const saveFavoriteActors = () => savePreferences('已更新喜欢的演员', '更新演员收藏失败')
+const saveFavoriteCharacters = () => savePreferences('已更新喜欢的角色', '更新角色收藏失败')
+const saveFavoriteMovies = () => savePreferences('已更新喜欢的影视', '更新影视收藏失败')
+const saveFavoriteLanguages = () => savePreferences('已更新喜欢的语种', '更新语种收藏失败')
+const saveCosplayRoles = () => savePreferences('已更新想 cos 的角色', '更新 cos 偏好失败')
 
 const closePopovers = () => {
   statsModal.value = null
@@ -490,10 +537,23 @@ const resetAddForm = (type) => {
     newLanguageImage.value = ''
   } else if (type === 'role') {
     newRoleId.value = null
+  } else if (type === 'customRole') {
+    newCustomRole.value = { name: '', from: '', traits: '', summary: '', image: '' }
   } else if (type === 'cos') {
     newCos.value = { name: '', from: '', image: '' }
   } else if (type === 'movie') {
     newMovieId.value = null
+  } else if (type === 'customMovie') {
+    newCustomMovie.value = {
+      title: '',
+      genre: '',
+      language: '',
+      type: '',
+      director: '',
+      year: '',
+      summary: '',
+      image: '',
+    }
   }
 }
 
@@ -514,8 +574,10 @@ const addModalTitle = computed(() => {
     actor: '添加演员',
     language: '添加语种',
     role: '添加角色',
+    customRole: '添加自定义角色',
     cos: '添加想 cos 的角色',
     movie: '添加影视',
+    customMovie: '添加自定义影视',
   }
   return map[addModal.value] || ''
 })
@@ -527,8 +589,10 @@ const handleAddConfirm = () => {
     actor: addActor,
     language: addLanguage,
     role: addRole,
+    customRole: addCustomRole,
     cos: addCos,
     movie: addMovie,
+    customMovie: addCustomMovie,
   }
   const fn = map[type]
   const success = fn?.()
@@ -613,6 +677,7 @@ onMounted(() => {
   resetModalSize()
   loadProfile()
   loadCatalogs()
+  loadPreferences()
 })
 
 onBeforeUnmount(() => {
@@ -636,6 +701,7 @@ onBeforeUnmount(() => {
             <p class="muted">{{ profile.email }}</p>
             <p class="muted">性别：{{ genderLabel }}</p>
             <p class="muted">个性签名：{{ profile.personalSignature || '暂无' }}</p>
+            <RouterLink v-if="profile.id" class="link" :to="`/users/${profile.id}`">查看公开主页</RouterLink>
           </div>
         </div>        
       </header>
@@ -723,6 +789,7 @@ onBeforeUnmount(() => {
           <h4>喜欢的语种</h4>
           <div class="section-actions">
             <button v-if="showLanguageEditor" class="ghost-btn tiny" type="button" @click="openAdd('language')">添加</button>
+            <button class="ghost-btn tiny" type="button" :disabled="favoritesLoading" @click="saveFavoriteLanguages">保存</button>
             <button class="ghost-btn tiny" type="button" @click="showLanguageEditor = !showLanguageEditor">
               {{ showLanguageEditor ? '取消编辑' : '编辑' }}
             </button>
@@ -748,6 +815,7 @@ onBeforeUnmount(() => {
               显示全部
             </button>
             <button v-if="showRoleEditor" class="ghost-btn tiny" type="button" @click="openAdd('role')">添加</button>
+            <button v-if="showRoleEditor" class="ghost-btn tiny" type="button" @click="openAdd('customRole')">自定义</button>
             <button class="ghost-btn tiny" type="button" :disabled="favoritesLoading" @click="saveFavoriteCharacters">保存</button>
             <button class="ghost-btn tiny" type="button" @click="showRoleEditor = !showRoleEditor">
               {{ showRoleEditor ? '取消编辑' : '编辑' }}
@@ -784,6 +852,7 @@ onBeforeUnmount(() => {
               显示全部
             </button>
             <button v-if="showCosEditor" class="ghost-btn tiny" type="button" @click="openAdd('cos')">添加</button>
+            <button class="ghost-btn tiny" type="button" :disabled="favoritesLoading" @click="saveCosplayRoles">保存</button>
             <button class="ghost-btn tiny" type="button" @click="showCosEditor = !showCosEditor">
               {{ showCosEditor ? '取消编辑' : '编辑' }}
             </button>
@@ -819,6 +888,7 @@ onBeforeUnmount(() => {
             显示全部
           </button>
           <button v-if="showMovieEditor" class="ghost-btn tiny" type="button" @click="openAdd('movie')">添加</button>
+          <button v-if="showMovieEditor" class="ghost-btn tiny" type="button" @click="openAdd('customMovie')">自定义</button>
           <button class="ghost-btn tiny" type="button" :disabled="favoritesLoading" @click="saveFavoriteMovies">保存</button>
           <button class="ghost-btn tiny" type="button" @click="showMovieEditor = !showMovieEditor">
             {{ showMovieEditor ? '取消编辑' : '编辑' }}
@@ -907,6 +977,28 @@ onBeforeUnmount(() => {
           </div>
           <p v-if="!catalogLoading && !catalogCharacters.length" class="muted">暂无角色数据</p>
         </template>
+        <template v-else-if="addModal === 'customRole'">
+          <div class="field">
+            <label>角色名</label>
+            <input v-model="newCustomRole.name" placeholder="角色名" />
+          </div>
+          <div class="field">
+            <label>来源/作品</label>
+            <input v-model="newCustomRole.from" placeholder="来源/作品" />
+          </div>
+          <div class="field">
+            <label>性格特点</label>
+            <input v-model="newCustomRole.traits" placeholder="逗号分隔的性格标签" />
+          </div>
+          <div class="field">
+            <label>简介</label>
+            <textarea v-model="newCustomRole.summary" placeholder="角色简介"></textarea>
+          </div>
+          <div class="field">
+            <label>图片链接（可选）</label>
+            <input v-model="newCustomRole.image" placeholder="图片链接（可选）" />
+          </div>
+        </template>
         <template v-else-if="addModal === 'cos'">
           <div class="field">
             <label>角色名</label>
@@ -930,6 +1022,40 @@ onBeforeUnmount(() => {
             </select>
           </div>
           <p v-if="!catalogLoading && !catalogMovies.length" class="muted">暂无影视数据</p>
+        </template>
+        <template v-else-if="addModal === 'customMovie'">
+          <div class="field">
+            <label>片名</label>
+            <input v-model="newCustomMovie.title" placeholder="影视名称" />
+          </div>
+          <div class="field">
+            <label>题材</label>
+            <input v-model="newCustomMovie.genre" placeholder="题材/类型" />
+          </div>
+          <div class="field">
+            <label>语种</label>
+            <input v-model="newCustomMovie.language" placeholder="语种" />
+          </div>
+          <div class="field">
+            <label>类别</label>
+            <input v-model="newCustomMovie.type" placeholder="电影/电视剧/动漫等" />
+          </div>
+          <div class="field">
+            <label>导演</label>
+            <input v-model="newCustomMovie.director" placeholder="导演" />
+          </div>
+          <div class="field">
+            <label>年份</label>
+            <input v-model="newCustomMovie.year" placeholder="年份" />
+          </div>
+          <div class="field" style="grid-column: 1 / -1">
+            <label>简介</label>
+            <textarea v-model="newCustomMovie.summary" placeholder="剧情简介"></textarea>
+          </div>
+          <div class="field" style="grid-column: 1 / -1">
+            <label>图片链接（可选）</label>
+            <input v-model="newCustomMovie.image" placeholder="图片链接（可选）" />
+          </div>
         </template>
       </div>
       <div class="form-actions">

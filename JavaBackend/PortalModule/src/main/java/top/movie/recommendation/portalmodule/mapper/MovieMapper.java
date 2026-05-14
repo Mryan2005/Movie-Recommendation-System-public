@@ -29,4 +29,12 @@ public interface MovieMapper {
             </script>
             """)
     List<Integer> findExistingIds(@Param("ids") List<Integer> ids);
+
+    @Select("""
+            SELECT m.* FROM `UserFavoriteMovie` ufm
+            JOIN `Movie` m ON m.id = ufm.movie_id
+            WHERE ufm.user_id = #{userId}
+            ORDER BY ufm.movie_id DESC
+            """)
+    List<Movie> findFavoritesByUserId(@Param("userId") Integer userId);
 }

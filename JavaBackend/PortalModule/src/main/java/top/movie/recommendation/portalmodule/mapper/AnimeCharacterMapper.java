@@ -29,4 +29,12 @@ public interface AnimeCharacterMapper {
             </script>
             """)
     List<Integer> findExistingIds(@Param("ids") List<Integer> ids);
+
+    @Select("""
+            SELECT c.* FROM `UserFavoriteAnimeCharacter` ufac
+            JOIN `AnimeCharacter` c ON c.id = ufac.anime_character_id
+            WHERE ufac.user_id = #{userId}
+            ORDER BY ufac.anime_character_id DESC
+            """)
+    List<AnimeCharacter> findFavoritesByUserId(@Param("userId") Integer userId);
 }

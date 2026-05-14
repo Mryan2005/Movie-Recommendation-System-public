@@ -29,4 +29,12 @@ public interface ActorMapper {
             </script>
             """)
     List<Integer> findExistingIds(@Param("ids") List<Integer> ids);
+
+    @Select("""
+            SELECT a.* FROM `UserFavoriteActor` ufa
+            JOIN `Actor` a ON a.id = ufa.actor_id
+            WHERE ufa.user_id = #{userId}
+            ORDER BY ufa.actor_id DESC
+            """)
+    List<Actor> findFavoritesByUserId(@Param("userId") Integer userId);
 }

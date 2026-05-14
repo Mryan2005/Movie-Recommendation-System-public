@@ -244,6 +244,213 @@ JWT 为无状态认证，服务端不保存会话；前端收到成功响应后�
 }
 ```
 
+### 获取偏好摘要
+
+`GET /api/users/me/preferences`
+
+请求头：`Authorization: Bearer <token>`
+
+成功响应：
+
+```json
+{
+  "success": true,
+  "code": 0,
+  "message": "success",
+  "data": {
+    "favoriteActors": [],
+    "favoriteRoles": [],
+    "favoriteMovies": [],
+    "favoriteLanguages": [{ "id": 1, "name": "日语", "imageUrl": "" }],
+    "cosplayRoles": [{ "id": 1, "name": "夜神月", "source": "死亡笔记", "imageUrl": "" }],
+    "customRoles": [
+      {
+        "id": 3,
+        "name": "自定义角色",
+        "source": "原创",
+        "summary": "角色简介",
+        "traits": ["冷静", "聪慧"],
+        "imageUrl": ""
+      }
+    ],
+    "customMovies": [
+      {
+        "id": 5,
+        "title": "自定义电影",
+        "genre": "剧情",
+        "language": "中文",
+        "type": "电影",
+        "director": "某导演",
+        "summary": "剧情简介",
+        "year": "2024",
+        "imageUrl": ""
+      }
+    ]
+  }
+}
+```
+
+### 更新偏好摘要
+
+`PUT /api/users/me/preferences`
+
+请求头：`Authorization: Bearer <token>`
+
+请求体：
+
+```json
+{
+  "favoriteActorIds": [1, 2],
+  "favoriteRoleIds": [10, 11],
+  "favoriteMovieIds": [3, 4],
+  "favoriteLanguages": [{ "name": "国语", "imageUrl": "" }],
+  "cosplayRoles": [{ "name": "小樱", "source": "魔卡少女樱", "imageUrl": "" }],
+  "customRoles": [
+    { "name": "原创角色", "source": "原创", "summary": "角色简介", "traits": ["可爱"], "imageUrl": "" }
+  ],
+  "customMovies": [
+    {
+      "title": "原创电影",
+      "genre": "奇幻",
+      "language": "中文",
+      "type": "电影",
+      "director": "某导演",
+      "summary": "剧情简介",
+      "year": "2025",
+      "imageUrl": ""
+    }
+  ]
+}
+```
+
+成功响应：
+
+```json
+{
+  "success": true,
+  "code": 0,
+  "message": "已更新偏好摘要",
+  "data": null
+}
+```
+
+### 用户公开主页
+
+`GET /api/users/{id}/profile`
+
+成功响应：
+
+```json
+{
+  "success": true,
+  "code": 0,
+  "message": "success",
+  "data": {
+    "profile": {
+      "id": 1,
+      "username": "tester",
+      "nickname": "tester",
+      "sex": 0,
+      "age": 0,
+      "avatar": "",
+      "city": "",
+      "personalSignature": "",
+      "selfIntroduction": ""
+    },
+    "preferences": {
+      "favoriteActors": [],
+      "favoriteRoles": [],
+      "favoriteMovies": [],
+      "favoriteLanguages": [],
+      "cosplayRoles": [],
+      "customRoles": [],
+      "customMovies": []
+    }
+  }
+}
+```
+
+### 我的片单列表
+
+`GET /api/users/me/movie-list`
+
+请求头：`Authorization: Bearer <token>`
+
+成功响应：
+
+```json
+{
+  "success": true,
+  "code": 0,
+  "message": "success",
+  "data": [
+    {
+      "id": 12,
+      "note": "收藏理由",
+      "movie": {
+        "id": 3,
+        "title": "示例电影"
+      }
+    }
+  ]
+}
+```
+
+### 加入片单
+
+`POST /api/users/me/movie-list`
+
+请求头：`Authorization: Bearer <token>`
+
+请求体：
+
+```json
+{
+  "movieId": 3,
+  "note": "收藏理由"
+}
+```
+
+成功响应：返回新增记录详情。
+
+### 更新片单记录
+
+`PATCH /api/users/me/movie-list/{itemId}`
+
+请求体：
+
+```json
+{
+  "note": "更新后的备注"
+}
+```
+
+成功响应：
+
+```json
+{
+  "success": true,
+  "code": 0,
+  "message": "片单已更新",
+  "data": null
+}
+```
+
+### 移除片单记录
+
+`DELETE /api/users/me/movie-list/{itemId}`
+
+成功响应：
+
+```json
+{
+  "success": true,
+  "code": 0,
+  "message": "已移除片单",
+  "data": null
+}
+```
+
 ### 电影列表
 
 `GET /api/movies?page=1&size=20`

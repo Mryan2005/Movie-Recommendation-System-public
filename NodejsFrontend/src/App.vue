@@ -1,10 +1,11 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { logout as requestLogout } from './services/authApi'
 import { useAuthStore } from './stores/authStore'
 
 const open = ref(false)
+const dropdownRef = ref(null)
 const router = useRouter()
 const auth = useAuthStore()
 const isLoggedIn = auth.isLoggedIn
@@ -13,6 +14,7 @@ const menuItems = computed(() =>
   isLoggedIn.value
     ? [
         { label: '个人主页', to: '/profile' },
+        { label: '我的片单', to: '/movie-list' },
         { label: '设置', to: '/settings' },
       ]
     : [
@@ -29,6 +31,13 @@ const close = () => {
   open.value = false
 }
 
+const handleClickOutside = (event) => {
+  if (!dropdownRef.value) return
+  if (!dropdownRef.value.contains(event.target)) {
+    close()
+  }
+}
+
 const logout = async () => {
   const token = auth.state.token
   auth.clearSession()
@@ -41,6 +50,15 @@ const logout = async () => {
 
 onMounted(() => {
   auth.hydrate()
+  if (typeof document !== 'undefined') {
+    document.addEventListener('click', handleClickOutside)
+  }
+})
+
+onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('click', handleClickOutside)
+  }
 })
 </script>
 
@@ -53,11 +71,11 @@ onMounted(() => {
       <nav class="main-nav">
         <RouterLink to="/">首页</RouterLink>
       </nav>
-      <div class="actions">
-        <div class="dropdown" @mouseleave="close">
-          <button class="dropdown-button" type="button" @click="toggle">
-            {{ isLoggedIn ? auth.state.user?.nickname || auth.state.user?.username : '账号' }}
-            <span class="caret">▾</span>
+        <div class="actions">
+          <div ref="dropdownRef" class="dropdown">
+            <button class="dropdown-button" type="button" @click="toggle">
+              {{ isLoggedIn ? auth.state.user?.nickname || auth.state.user?.username : '账号' }}
+              <span class="caret">▾</span>
           </button>
           <div v-if="open" class="dropdown-menu">
             <RouterLink v-for="item in menuItems" :key="item.to" :to="item.to" class="dropdown-item" @click="close">
@@ -83,6 +101,7 @@ onMounted(() => {
       <div class="footer-links">
         <RouterLink to="/">主页</RouterLink>
         <RouterLink to="/profile">个人中心</RouterLink>
+        <RouterLink to="/movie-list">我的片单</RouterLink>
         <RouterLink to="/settings">设置</RouterLink>
       </div>
     </footer>

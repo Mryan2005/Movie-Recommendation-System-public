@@ -3,8 +3,11 @@ package top.movie.recommendation.portalmodule.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -13,9 +16,17 @@ import org.springframework.web.bind.annotation.RestController;
 import top.movie.recommendation.portalmodule.dto.ApiResponse;
 import top.movie.recommendation.portalmodule.dto.ChangePasswordRequest;
 import top.movie.recommendation.portalmodule.dto.FavoriteIdsRequest;
+import top.movie.recommendation.portalmodule.dto.UserHomepageResponse;
+import top.movie.recommendation.portalmodule.dto.UserMovieListItemRequest;
+import top.movie.recommendation.portalmodule.dto.UserMovieListItemResponse;
+import top.movie.recommendation.portalmodule.dto.UserMovieListItemUpdateRequest;
+import top.movie.recommendation.portalmodule.dto.UserPreferenceRequest;
+import top.movie.recommendation.portalmodule.dto.UserPreferenceResponse;
 import top.movie.recommendation.portalmodule.dto.UserProfile;
 import top.movie.recommendation.portalmodule.dto.UserSettingsRequest;
 import top.movie.recommendation.portalmodule.service.UserService;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/users")
@@ -43,6 +54,55 @@ public class UserController {
             @Valid @RequestBody ChangePasswordRequest request) {
         userService.changePassword(authorization, request);
         return ApiResponse.ok("密码已更新", null);
+    }
+
+    @GetMapping("/me/preferences")
+    public ApiResponse<UserPreferenceResponse> preferences(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return ApiResponse.ok(userService.preferences(authorization));
+    }
+
+    @PutMapping("/me/preferences")
+    public ApiResponse<Void> updatePreferences(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody UserPreferenceRequest request) {
+        userService.updatePreferences(authorization, request);
+        return ApiResponse.ok("已更新偏好摘要", null);
+    }
+
+    @GetMapping("/{userId}/profile")
+    public ApiResponse<UserHomepageResponse> publicProfile(@PathVariable Integer userId) {
+        return ApiResponse.ok(userService.publicProfile(userId));
+    }
+
+    @GetMapping("/me/movie-list")
+    public ApiResponse<List<UserMovieListItemResponse>> listMovieList(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return ApiResponse.ok(userService.listMovieList(authorization));
+    }
+
+    @PostMapping("/me/movie-list")
+    public ApiResponse<UserMovieListItemResponse> addMovieListItem(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody UserMovieListItemRequest request) {
+        return ApiResponse.ok("已加入片单", userService.addMovieListItem(authorization, request));
+    }
+
+    @PatchMapping("/me/movie-list/{itemId}")
+    public ApiResponse<Void> updateMovieListItem(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable Integer itemId,
+            @RequestBody UserMovieListItemUpdateRequest request) {
+        userService.updateMovieListItem(authorization, itemId, request);
+        return ApiResponse.ok("片单已更新", null);
+    }
+
+    @DeleteMapping("/me/movie-list/{itemId}")
+    public ApiResponse<Void> deleteMovieListItem(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable Integer itemId) {
+        userService.deleteMovieListItem(authorization, itemId);
+        return ApiResponse.ok("已移除片单", null);
     }
 
     @PutMapping("/me/favorites/movies")

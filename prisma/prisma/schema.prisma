@@ -164,6 +164,16 @@ model User {
 
   userFavoriteActors UserFavoriteActor[]
 
+  userFavoriteLanguages UserFavoriteLanguage[]
+
+  userCosplayRoles UserCosplayRole[]
+
+  userCustomAnimeCharacters UserCustomAnimeCharacter[]
+
+  userCustomMovies UserCustomMovie[]
+
+  userMovieListItems UserMovieListItem[]
+
   userSearchHistories UserSearchHistory[]
 }
 
@@ -234,6 +244,64 @@ model UserFavoriteActor {
   actor Actor @relation(fields: [actor_id], references: [id])
 
   @@id([user_id, actor_id])
+}
+
+model UserFavoriteLanguage {
+  id Int @id @default(autoincrement())
+  user_id Int
+  name String @db.VarChar(255)
+  image_url String @db.VarChar(2048)
+
+  user User @relation(fields: [user_id], references: [id])
+}
+
+model UserCosplayRole {
+  id Int @id @default(autoincrement())
+  user_id Int
+  name String @db.VarChar(255)
+  source String @db.VarChar(255)
+  image_url String @db.VarChar(2048)
+
+  user User @relation(fields: [user_id], references: [id])
+}
+
+model UserCustomAnimeCharacter {
+  id Int @id @default(autoincrement())
+  user_id Int
+  name String @db.VarChar(255)
+  source String @db.VarChar(255)
+  traits String @db.Text
+  summary String @db.Text
+  image_url String @db.VarChar(2048)
+
+  user User @relation(fields: [user_id], references: [id])
+}
+
+model UserCustomMovie {
+  id Int @id @default(autoincrement())
+  user_id Int
+  title String @db.VarChar(2048)
+  genre String @db.VarChar(255)
+  language String @db.VarChar(255)
+  type String @db.VarChar(255)
+  director String @db.VarChar(255)
+  summary String @db.Text
+  year String @db.VarChar(40)
+  image_url String @db.VarChar(2048)
+
+  user User @relation(fields: [user_id], references: [id])
+}
+
+model UserMovieListItem {
+  id Int @id @default(autoincrement())
+  user_id Int
+  movie_id Int
+  note String @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [user_id], references: [id])
+  movie Movie @relation(fields: [movie_id], references: [id])
 }
 
 model UserSearchHistory {
