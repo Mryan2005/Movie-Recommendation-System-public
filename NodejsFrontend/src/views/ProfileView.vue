@@ -411,11 +411,6 @@ const savePreferences = async (successMessage, fallbackMessage) => {
   }
 }
 
-const saveFavoriteActors = () => savePreferences('已更新喜欢的演员', '更新演员收藏失败')
-const saveFavoriteCharacters = () => savePreferences('已更新喜欢的角色', '更新角色收藏失败')
-const saveFavoriteMovies = () => savePreferences('已更新喜欢的影视', '更新影视收藏失败')
-const saveFavoriteLanguages = () => savePreferences('已更新喜欢的语种', '更新语种收藏失败')
-const saveCosplayRoles = () => savePreferences('已更新想 cos 的角色', '更新 cos 偏好失败')
 
 const closePopovers = () => {
   statsModal.value = null
@@ -762,7 +757,14 @@ onBeforeUnmount(() => {
           <div class="section-actions">
             <button v-if="favoriteActors.length > 10" class="ghost-btn tiny" type="button" @click="openList('actor')">显示全部</button>
             <button v-if="showActorEditor" class="ghost-btn tiny" type="button" @click="openAdd('actor')">添加</button>
-            <button class="ghost-btn tiny" type="button" :disabled="favoritesLoading" @click="saveFavoriteActors">保存</button>
+            <button
+              class="ghost-btn tiny"
+              type="button"
+              :disabled="favoritesLoading"
+              @click="savePreferences('已更新喜欢的演员', '更新演员收藏失败')"
+            >
+              保存
+            </button>
             <button class="ghost-btn tiny" type="button" @click="showActorEditor = !showActorEditor">
               {{ showActorEditor ? '取消编辑' : '编辑' }}
             </button>
@@ -789,7 +791,14 @@ onBeforeUnmount(() => {
           <h4>喜欢的语种</h4>
           <div class="section-actions">
             <button v-if="showLanguageEditor" class="ghost-btn tiny" type="button" @click="openAdd('language')">添加</button>
-            <button class="ghost-btn tiny" type="button" :disabled="favoritesLoading" @click="saveFavoriteLanguages">保存</button>
+            <button
+              class="ghost-btn tiny"
+              type="button"
+              :disabled="favoritesLoading"
+              @click="savePreferences('已更新喜欢的语种', '更新语种收藏失败')"
+            >
+              保存
+            </button>
             <button class="ghost-btn tiny" type="button" @click="showLanguageEditor = !showLanguageEditor">
               {{ showLanguageEditor ? '取消编辑' : '编辑' }}
             </button>
@@ -816,7 +825,14 @@ onBeforeUnmount(() => {
             </button>
             <button v-if="showRoleEditor" class="ghost-btn tiny" type="button" @click="openAdd('role')">添加</button>
             <button v-if="showRoleEditor" class="ghost-btn tiny" type="button" @click="openAdd('customRole')">自定义</button>
-            <button class="ghost-btn tiny" type="button" :disabled="favoritesLoading" @click="saveFavoriteCharacters">保存</button>
+            <button
+              class="ghost-btn tiny"
+              type="button"
+              :disabled="favoritesLoading"
+              @click="savePreferences('已更新喜欢的角色', '更新角色收藏失败')"
+            >
+              保存
+            </button>
             <button class="ghost-btn tiny" type="button" @click="showRoleEditor = !showRoleEditor">
               {{ showRoleEditor ? '取消编辑' : '编辑' }}
             </button>
@@ -852,7 +868,14 @@ onBeforeUnmount(() => {
               显示全部
             </button>
             <button v-if="showCosEditor" class="ghost-btn tiny" type="button" @click="openAdd('cos')">添加</button>
-            <button class="ghost-btn tiny" type="button" :disabled="favoritesLoading" @click="saveCosplayRoles">保存</button>
+            <button
+              class="ghost-btn tiny"
+              type="button"
+              :disabled="favoritesLoading"
+              @click="savePreferences('已更新想 cos 的角色', '更新 cos 偏好失败')"
+            >
+              保存
+            </button>
             <button class="ghost-btn tiny" type="button" @click="showCosEditor = !showCosEditor">
               {{ showCosEditor ? '取消编辑' : '编辑' }}
             </button>
@@ -889,7 +912,14 @@ onBeforeUnmount(() => {
           </button>
           <button v-if="showMovieEditor" class="ghost-btn tiny" type="button" @click="openAdd('movie')">添加</button>
           <button v-if="showMovieEditor" class="ghost-btn tiny" type="button" @click="openAdd('customMovie')">自定义</button>
-          <button class="ghost-btn tiny" type="button" :disabled="favoritesLoading" @click="saveFavoriteMovies">保存</button>
+          <button
+            class="ghost-btn tiny"
+            type="button"
+            :disabled="favoritesLoading"
+            @click="savePreferences('已更新喜欢的影视', '更新影视收藏失败')"
+          >
+            保存
+          </button>
           <button class="ghost-btn tiny" type="button" @click="showMovieEditor = !showMovieEditor">
             {{ showMovieEditor ? '取消编辑' : '编辑' }}
           </button>

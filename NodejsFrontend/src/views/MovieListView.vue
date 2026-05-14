@@ -47,11 +47,13 @@ const loadList = async () => {
   listLoading.value = true
   try {
     const response = await listMovieListItems(auth.state.token, auth.state.tokenType)
-    listItems.value = (response || []).map((item) => ({
-      id: item.id,
-      note: item.note || '',
-      movie: mapMovie(item.movie),
-    }))
+    listItems.value = (response || [])
+      .filter((item) => item?.movie)
+      .map((item) => ({
+        id: item.id,
+        note: item.note || '',
+        movie: mapMovie(item.movie),
+      }))
   } catch (error) {
     listError.value = error.message || '加载片单失败'
   } finally {

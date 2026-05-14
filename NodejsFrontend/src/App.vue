@@ -50,15 +50,11 @@ const logout = async () => {
 
 onMounted(() => {
   auth.hydrate()
-  if (typeof document !== 'undefined') {
-    document.addEventListener('click', handleClickOutside)
-  }
+  document.addEventListener('click', handleClickOutside)
 })
 
 onBeforeUnmount(() => {
-  if (typeof document !== 'undefined') {
-    document.removeEventListener('click', handleClickOutside)
-  }
+  document.removeEventListener('click', handleClickOutside)
 })
 </script>
 

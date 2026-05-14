@@ -46,6 +46,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -197,9 +199,18 @@ public class UserService {
     public List<UserMovieListItemResponse> listMovieList(String authorization) {
         User user = userSessionService.resolveActiveUser(authorization);
         List<UserMovieListItem> items = userMovieListItemMapper.findByUserId(user.getId());
+        List<Integer> movieIds = items.stream()
+                .map(UserMovieListItem::getMovieId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Integer, Movie> movieMap = movieIds.isEmpty()
+                ? Map.of()
+                : movieMapper.findByIds(movieIds).stream()
+                .collect(Collectors.toMap(Movie::getId, Function.identity()));
         List<UserMovieListItemResponse> responses = new ArrayList<>();
         for (UserMovieListItem item : items) {
-            Movie movie = movieMapper.findById(item.getMovieId());
+            Movie movie = movieMap.get(item.getMovieId());
             if (movie == null) {
                 continue;
             }

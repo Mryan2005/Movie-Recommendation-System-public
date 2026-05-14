@@ -31,6 +31,17 @@ public interface MovieMapper {
     List<Integer> findExistingIds(@Param("ids") List<Integer> ids);
 
     @Select("""
+            <script>
+            SELECT * FROM `Movie`
+            WHERE id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+            </script>
+            """)
+    List<Movie> findByIds(@Param("ids") List<Integer> ids);
+
+    @Select("""
             SELECT m.* FROM `UserFavoriteMovie` ufm
             JOIN `Movie` m ON m.id = ufm.movie_id
             WHERE ufm.user_id = #{userId}

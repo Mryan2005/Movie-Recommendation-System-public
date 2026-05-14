@@ -302,6 +302,8 @@ model UserMovieListItem {
 
   user User @relation(fields: [user_id], references: [id])
   movie Movie @relation(fields: [movie_id], references: [id])
+
+  @@unique([user_id, movie_id])
 }
 
 model UserSearchHistory {
