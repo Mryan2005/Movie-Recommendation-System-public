@@ -5,3 +5,4 @@
 *.sql linguist-language=sql
 *.java linguist-language=Java 
 *.py linguist-language=Python 
+*schema.prisma linguist-language=Prisma
