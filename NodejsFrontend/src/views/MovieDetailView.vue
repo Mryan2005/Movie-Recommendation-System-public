@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { getMovie } from '../services/authApi'
+import { proxyImage } from '../utils/profileMapping'
 
 const router = useRouter()
 const route = useRoute()
@@ -59,7 +60,7 @@ const buildMovie = (data) => ({
   ratingCount: '',
   summary: data.synopsis || '暂无简介。',
   cast: parseList(data.cast).map((name) => ({ name, role: '', image: createThumb(name, '#1e3a8a') })),
-  image: data.posterImageUrl || createThumb(data.title),
+  image: data.posterImageUrl ? proxyImage(data.posterImageUrl) : createThumb(data.title),
   country: data.countryRegion || '',
   language: data.language || '',
   releaseDate: data.releasePremiere || '',

@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { getActor } from '../services/authApi'
+import { proxyImage } from '../utils/profileMapping'
 
 const router = useRouter()
 const route = useRoute()
@@ -31,7 +32,7 @@ const error = ref('')
 const buildActor = (data) => ({
   id: data.id,
   name: data.name,
-  image: data.imageUrl || createThumb(data.name),
+  image: data.imageUrl ? proxyImage(data.imageUrl) : createThumb(data.name),
   bio: data.introduction || '暂无简介。',
   enName: '',
   nationality: '',

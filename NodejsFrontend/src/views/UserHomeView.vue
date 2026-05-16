@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getUserPublicProfile } from '../services/authApi'
-import { createThumb, mapActor, mapCharacter, mapCustomMovie, mapCustomRole, mapMovie } from '../utils/profileMapping'
+import { createThumb, mapActor, mapCharacter, mapCustomMovie, mapCustomRole, mapMovie, proxyImage } from '../utils/profileMapping'
 
 const route = useRoute()
 
@@ -17,7 +17,7 @@ const loading = ref(false)
 const error = ref('')
 
 const displayName = computed(() => profile.value?.nickname || profile.value?.username || '用户')
-const avatar = computed(() => profile.value?.avatar || createThumb(displayName.value?.[0] || 'U'))
+const avatar = computed(() => proxyImage(profile.value?.avatar) || createThumb(displayName.value?.[0] || 'U'))
 const genderLabel = computed(() => {
   if (profile.value?.sex === 1) return '男'
   if (profile.value?.sex === 2) return '女'
@@ -149,12 +149,12 @@ const loadProfile = async () => {
     ]
     favoriteLanguages.value = (data?.preferences?.favoriteLanguages || []).map((lang) => ({
       name: lang.name,
-      image: lang.imageUrl || createThumb(lang.name),
+      image: lang.imageUrl ? proxyImage(lang.imageUrl) : createThumb(lang.name),
     }))
     cosplayRoles.value = (data?.preferences?.cosplayRoles || []).map((role) => ({
       name: role.name,
       from: role.source || '',
-      image: role.imageUrl || createThumb(role.name),
+      image: role.imageUrl ? proxyImage(role.imageUrl) : createThumb(role.name),
     }))
   } catch (err) {
     error.value = err.message || '加载用户主页失败'

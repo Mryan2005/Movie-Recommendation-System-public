@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { getAnimeCharacter } from '../services/authApi'
+import { proxyImage } from '../utils/profileMapping'
 
 const router = useRouter()
 const route = useRoute()
@@ -34,7 +35,7 @@ const buildRole = (data) => ({
   source: data.attributes || '',
   summary: data.content || '暂无简介。',
   traits: parseTraits(data.attributes),
-  image: data.imageUrl || createThumb(data.name),
+  image: data.imageUrl ? proxyImage(data.imageUrl) : createThumb(data.name),
   appearance: '',
   abilities: [],
 })

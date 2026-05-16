@@ -11,7 +11,7 @@ import {
   getUserPreferences,
   updateUserPreferences,
 } from '../services/authApi'
-import { createThumb, mapActor, mapCharacter, mapCustomMovie, mapCustomRole, mapMovie, parseTraits } from '../utils/profileMapping'
+import { createThumb, mapActor, mapCharacter, mapCustomMovie, mapCustomRole, mapMovie, parseTraits, proxyImage } from '../utils/profileMapping'
 
 const auth = useAuthStore()
 
@@ -143,7 +143,7 @@ const visibleCos = computed(() => cosplayRoles.value.map((item, idx) => ({ item,
 const visibleMovies = computed(() => likedMovies.value.map((item, idx) => ({ item, idx })).slice(0, 5))
 
 const profileDisplayName = computed(() => profile.nickname || profile.username || '用户')
-const profileAvatar = computed(() => profile.avatar || createThumb(profileDisplayName.value?.[0] || 'U'))
+const profileAvatar = computed(() => proxyImage(profile.avatar) || createThumb(profileDisplayName.value?.[0] || 'U'))
 const genderLabel = computed(() => {
   if (profile.sex === 1) return '男'
   if (profile.sex === 2) return '女'
@@ -419,13 +419,13 @@ const loadPreferences = async () => {
     favoriteLanguages.value = (data?.favoriteLanguages || []).map((lang) => ({
       id: lang.id,
       name: lang.name,
-      image: lang.imageUrl || createThumb(lang.name),
+      image: lang.imageUrl ? proxyImage(lang.imageUrl) : createThumb(lang.name),
     }))
     cosplayRoles.value = (data?.cosplayRoles || []).map((role) => ({
       id: role.id,
       name: role.name,
       from: role.source || '',
-      image: role.imageUrl || createThumb(role.name),
+      image: role.imageUrl ? proxyImage(role.imageUrl) : createThumb(role.name),
     }))
   } catch (error) {
     favoritesError.value = error.message || '加载偏好摘要失败'
