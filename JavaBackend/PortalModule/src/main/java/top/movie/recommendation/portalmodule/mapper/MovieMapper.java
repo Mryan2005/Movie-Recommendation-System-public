@@ -48,4 +48,10 @@ public interface MovieMapper {
             ORDER BY ufm.movie_id DESC
             """)
     List<Movie> findFavoritesByUserId(@Param("userId") Integer userId);
+
+    @Select("SELECT * FROM `Movie` WHERE title LIKE CONCAT('%', #{keyword}, '%') ORDER BY id DESC LIMIT #{limit} OFFSET #{offset}")
+    List<Movie> searchByTitle(@Param("keyword") String keyword, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT COUNT(*) FROM `Movie` WHERE title LIKE CONCAT('%', #{keyword}, '%')")
+    long countByKeyword(@Param("keyword") String keyword);
 }

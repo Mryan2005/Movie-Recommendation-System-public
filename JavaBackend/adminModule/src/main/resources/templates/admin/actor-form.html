@@ -9,8 +9,8 @@
 </head>
 <body class="layui-layout-body">
   <div class="layui-layout layui-layout-admin">
-    <div th:replace="admin/fragments :: header(${activeNav}, ${adminUsername})"></div>
-    <div th:replace="admin/fragments :: sidebar(${activeNav})"></div>
+    <div th:replace="~{admin/fragments :: header(${activeNav}, ${adminUsername})}"></div>
+    <div th:replace="~{admin/fragments :: sidebar(${activeNav})}"></div>
 
     <div class="layui-body">
       <div class="admin-content">
@@ -47,7 +47,7 @@
       </div>
     </div>
 
-    <div th:replace="admin/fragments :: footer"></div>
+    <div th:replace="~{admin/fragments :: footer}"></div>
   </div>
 </body>
 </html>

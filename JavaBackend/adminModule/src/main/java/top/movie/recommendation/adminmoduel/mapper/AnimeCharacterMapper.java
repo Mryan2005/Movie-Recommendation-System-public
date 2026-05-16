@@ -31,4 +31,25 @@ public interface AnimeCharacterMapper {
 
     @Delete("DELETE FROM AnimeCharacter WHERE id = #{id}")
     int deleteById(@Param("id") Integer id);
+
+    @Select("SELECT * FROM AnimeCharacter ORDER BY id DESC LIMIT #{offset}, #{limit}")
+    List<AnimeCharacter> findPage(@Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT COUNT(*) FROM AnimeCharacter")
+    int countAll();
+
+    @Select("SELECT COUNT(*) FROM AnimeCharacter WHERE name LIKE CONCAT('%', #{keyword}, '%')")
+    int countByName(@Param("keyword") String keyword);
+
+    @Select("SELECT * FROM AnimeCharacter WHERE name LIKE CONCAT('%', #{keyword}, '%') ORDER BY id DESC LIMIT #{offset}, #{limit}")
+    List<AnimeCharacter> searchByName(@Param("keyword") String keyword, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Delete("<script>DELETE FROM AnimeCharacter WHERE id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteByIds(@Param("ids") List<Integer> ids);
+
+    @Delete("<script>DELETE FROM UserRateAnimeCharacter WHERE anime_character_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteRatingRefs(@Param("ids") List<Integer> ids);
+
+    @Delete("<script>DELETE FROM MovieAndAnimeCharacter WHERE anime_character_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteMovieRefs(@Param("ids") List<Integer> ids);
 }

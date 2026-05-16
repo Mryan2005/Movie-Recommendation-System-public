@@ -234,6 +234,30 @@ public class AdminService {
         return adminMapper.deleteById(id) > 0;
     }
 
+    public List<Admin> getAdmins(int page, int size) {
+        return adminMapper.findPage((page - 1) * size, size);
+    }
+
+    public int getTotalCount() {
+        return adminMapper.countAll();
+    }
+
+    public List<Admin> searchAdmins(String keyword, int page, int size) {
+        return adminMapper.searchByUsername(keyword, (page - 1) * size, size);
+    }
+
+    public int getSearchCount(String keyword) {
+        return adminMapper.countByUsername(keyword);
+    }
+
+    public int deleteAdmins(List<Integer> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return 0;
+        }
+        adminMapper.deleteRoleRefs(ids);
+        return adminMapper.deleteByIds(ids);
+    }
+
     private void ensureDefaultRoles() {
         int roleCount = adminRoleMapper.countRoles();
         if (roleCount == 0) {

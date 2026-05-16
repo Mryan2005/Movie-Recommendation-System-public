@@ -21,7 +21,11 @@ public class MovieController {
     @GetMapping
     public ApiResponse<PageResponse<Movie>> listMovies(
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String keyword) {
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            return ApiResponse.ok(catalogService.searchMovies(keyword.trim(), page, size));
+        }
         return ApiResponse.ok(catalogService.listMovies(page, size));
     }
 

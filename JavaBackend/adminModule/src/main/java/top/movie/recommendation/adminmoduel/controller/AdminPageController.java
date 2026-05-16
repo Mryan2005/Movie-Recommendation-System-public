@@ -1,5 +1,6 @@
 package top.movie.recommendation.adminmoduel.controller;
 
+import com.opencsv.exceptions.CsvValidationException;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -9,7 +10,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.io.IOException;
 import top.movie.recommendation.adminmoduel.dto.AdminOverviewResponse;
 import top.movie.recommendation.adminmoduel.dto.OverviewChartItem;
 import top.movie.recommendation.adminmoduel.entity.Actor;
@@ -101,13 +105,31 @@ public class AdminPageController {
     }
 
     @GetMapping("/movies")
-    public String movies(Model model, HttpSession session) {
+    public String movies(@RequestParam(value = "page", defaultValue = "1") int page,
+                         @RequestParam(value = "size", defaultValue = "20") int size,
+                         @RequestParam(value = "keyword", required = false) String keyword,
+                         Model model, HttpSession session) {
         String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
         applyAdminContext(model, session, "movies");
-        model.addAttribute("movies", adminMovieService.getMovies());
+        List<Movie> movies;
+        int total;
+        boolean hasSearch = keyword != null && !keyword.isBlank();
+        if (hasSearch) {
+            movies = adminMovieService.searchMovies(keyword.trim(), page, size);
+            total = adminMovieService.getSearchCount(keyword.trim());
+        } else {
+            movies = adminMovieService.getMovies(page, size);
+            total = adminMovieService.getTotalCount();
+        }
+        model.addAttribute("movies", movies);
+        model.addAttribute("currentPage", page);
+        model.addAttribute("pageSize", size);
+        model.addAttribute("totalCount", total);
+        model.addAttribute("totalPages", (int) Math.ceil((double) total / size));
+        model.addAttribute("keyword", hasSearch ? keyword.trim() : "");
         return "admin/movies";
     }
 
@@ -185,15 +207,89 @@ public class AdminPageController {
         return "redirect:/admin/movies";
     }
 
+    @PostMapping("/movies/batch-delete")
+    public String batchDeleteMovies(@RequestParam("ids") List<Integer> ids, HttpSession session, RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        if (ids == null || ids.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "请选择要删除的影视");
+            return "redirect:/admin/movies";
+        }
+        int count = adminMovieService.deleteMovies(ids);
+        redirectAttributes.addFlashAttribute("successMessage", "成功删除 " + count + " 条影视记录");
+        return "redirect:/admin/movies";
+    }
+
+    @PostMapping("/movies/import")
+    public String importMovies(@RequestParam("file") MultipartFile file, HttpSession session, RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        if (file == null || file.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "请选择CSV文件");
+            return "redirect:/admin/movies";
+        }
+        String filename = file.getOriginalFilename();
+        if (filename == null || !filename.toLowerCase().endsWith(".csv")) {
+            redirectAttributes.addFlashAttribute("errorMessage", "仅支持CSV文件");
+            return "redirect:/admin/movies";
+        }
+        try {
+            int count = adminMovieService.importCsv(file);
+            redirectAttributes.addFlashAttribute("successMessage", "成功导入 " + count + " 条影视记录");
+        } catch (IOException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "文件读取失败: " + e.getMessage());
+        } catch (CsvValidationException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "CSV解析失败: " + e.getMessage());
+        }
+        return "redirect:/admin/movies";
+    }
+
     @GetMapping("/users")
-    public String users(Model model, HttpSession session) {
+    public String users(@RequestParam(value = "page", defaultValue = "1") int page,
+                        @RequestParam(value = "size", defaultValue = "20") int size,
+                        @RequestParam(value = "keyword", required = false) String keyword,
+                        Model model, HttpSession session) {
         String redirect = guardAccess(session, AdminService.ROLE_USER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
         applyAdminContext(model, session, "users");
-        model.addAttribute("users", adminUserService.getUsers());
+        List<User> users;
+        int total;
+        boolean hasSearch = keyword != null && !keyword.isBlank();
+        if (hasSearch) {
+            users = adminUserService.searchUsers(keyword.trim(), page, size);
+            total = adminUserService.getSearchCount(keyword.trim());
+        } else {
+            users = adminUserService.getUsers(page, size);
+            total = adminUserService.getTotalCount();
+        }
+        model.addAttribute("users", users);
+        model.addAttribute("currentPage", page);
+        model.addAttribute("pageSize", size);
+        model.addAttribute("totalCount", total);
+        model.addAttribute("totalPages", (int) Math.ceil((double) total / size));
+        model.addAttribute("keyword", hasSearch ? keyword.trim() : "");
         return "admin/users";
+    }
+
+    @PostMapping("/users/batch-delete")
+    public String batchDeleteUsers(@RequestParam("ids") List<Integer> ids, HttpSession session, RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_USER_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        if (ids == null || ids.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "请选择要删除的用户");
+            return "redirect:/admin/users";
+        }
+        int count = adminUserService.deleteUsers(ids);
+        redirectAttributes.addFlashAttribute("successMessage", "成功删除 " + count + " 条用户记录");
+        return "redirect:/admin/users";
     }
 
     @GetMapping("/users/new")
@@ -272,14 +368,47 @@ public class AdminPageController {
     }
 
     @GetMapping("/actors")
-    public String actors(Model model, HttpSession session) {
+    public String actors(@RequestParam(value = "page", defaultValue = "1") int page,
+                         @RequestParam(value = "size", defaultValue = "20") int size,
+                         @RequestParam(value = "keyword", required = false) String keyword,
+                         Model model, HttpSession session) {
         String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
         applyAdminContext(model, session, "actors");
-        model.addAttribute("actors", adminActorService.getActors());
+        List<Actor> actors;
+        int total;
+        boolean hasSearch = keyword != null && !keyword.isBlank();
+        if (hasSearch) {
+            actors = adminActorService.searchActors(keyword.trim(), page, size);
+            total = adminActorService.getSearchCount(keyword.trim());
+        } else {
+            actors = adminActorService.getActors(page, size);
+            total = adminActorService.getTotalCount();
+        }
+        model.addAttribute("actors", actors);
+        model.addAttribute("currentPage", page);
+        model.addAttribute("pageSize", size);
+        model.addAttribute("totalCount", total);
+        model.addAttribute("totalPages", (int) Math.ceil((double) total / size));
+        model.addAttribute("keyword", hasSearch ? keyword.trim() : "");
         return "admin/actors";
+    }
+
+    @PostMapping("/actors/batch-delete")
+    public String batchDeleteActors(@RequestParam("ids") List<Integer> ids, HttpSession session, RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        if (ids == null || ids.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "请选择要删除的演员");
+            return "redirect:/admin/actors";
+        }
+        int count = adminActorService.deleteActors(ids);
+        redirectAttributes.addFlashAttribute("successMessage", "成功删除 " + count + " 条演员记录");
+        return "redirect:/admin/actors";
     }
 
     @GetMapping("/actors/new")
@@ -356,15 +485,74 @@ public class AdminPageController {
         return "redirect:/admin/actors";
     }
 
+    @PostMapping("/actors/import")
+    public String importActors(@RequestParam("file") MultipartFile file, HttpSession session, RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        if (file == null || file.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "请选择CSV文件");
+            return "redirect:/admin/actors";
+        }
+        String filename = file.getOriginalFilename();
+        if (filename == null || !filename.toLowerCase().endsWith(".csv")) {
+            redirectAttributes.addFlashAttribute("errorMessage", "仅支持CSV文件");
+            return "redirect:/admin/actors";
+        }
+        try {
+            int count = adminActorService.importCsv(file);
+            redirectAttributes.addFlashAttribute("successMessage", "成功导入 " + count + " 条演员记录");
+        } catch (IOException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "文件读取失败: " + e.getMessage());
+        } catch (CsvValidationException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "CSV解析失败: " + e.getMessage());
+        }
+        return "redirect:/admin/actors";
+    }
+
     @GetMapping("/characters")
-    public String characters(Model model, HttpSession session) {
+    public String characters(@RequestParam(value = "page", defaultValue = "1") int page,
+                             @RequestParam(value = "size", defaultValue = "20") int size,
+                             @RequestParam(value = "keyword", required = false) String keyword,
+                             Model model, HttpSession session) {
         String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
         if (redirect != null) {
             return redirect;
         }
         applyAdminContext(model, session, "characters");
-        model.addAttribute("characters", adminAnimeCharacterService.getCharacters());
+        List<AnimeCharacter> characters;
+        int total;
+        boolean hasSearch = keyword != null && !keyword.isBlank();
+        if (hasSearch) {
+            characters = adminAnimeCharacterService.searchCharacters(keyword.trim(), page, size);
+            total = adminAnimeCharacterService.getSearchCount(keyword.trim());
+        } else {
+            characters = adminAnimeCharacterService.getCharacters(page, size);
+            total = adminAnimeCharacterService.getTotalCount();
+        }
+        model.addAttribute("characters", characters);
+        model.addAttribute("currentPage", page);
+        model.addAttribute("pageSize", size);
+        model.addAttribute("totalCount", total);
+        model.addAttribute("totalPages", (int) Math.ceil((double) total / size));
+        model.addAttribute("keyword", hasSearch ? keyword.trim() : "");
         return "admin/characters";
+    }
+
+    @PostMapping("/characters/batch-delete")
+    public String batchDeleteCharacters(@RequestParam("ids") List<Integer> ids, HttpSession session, RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        if (ids == null || ids.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "请选择要删除的角色");
+            return "redirect:/admin/characters";
+        }
+        int count = adminAnimeCharacterService.deleteCharacters(ids);
+        redirectAttributes.addFlashAttribute("successMessage", "成功删除 " + count + " 条角色记录");
+        return "redirect:/admin/characters";
     }
 
     @GetMapping("/characters/new")
@@ -441,17 +629,83 @@ public class AdminPageController {
         return "redirect:/admin/characters";
     }
 
+    @PostMapping("/characters/import")
+    public String importCharacters(@RequestParam("file") MultipartFile file, HttpSession session, RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        if (file == null || file.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "请选择CSV文件");
+            return "redirect:/admin/characters";
+        }
+        String filename = file.getOriginalFilename();
+        if (filename == null || !filename.toLowerCase().endsWith(".csv")) {
+            redirectAttributes.addFlashAttribute("errorMessage", "仅支持CSV文件");
+            return "redirect:/admin/characters";
+        }
+        try {
+            int count = adminAnimeCharacterService.importCsv(file);
+            redirectAttributes.addFlashAttribute("successMessage", "成功导入 " + count + " 条角色记录");
+        } catch (IOException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "文件读取失败: " + e.getMessage());
+        } catch (CsvValidationException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "CSV解析失败: " + e.getMessage());
+        }
+        return "redirect:/admin/characters";
+    }
+
     @GetMapping("/ratings")
-    public String ratings(Model model, HttpSession session) {
+    public String ratings(@RequestParam(value = "moviePage", defaultValue = "1") int moviePage,
+                          @RequestParam(value = "actorPage", defaultValue = "1") int actorPage,
+                          @RequestParam(value = "charPage", defaultValue = "1") int charPage,
+                          @RequestParam(value = "size", defaultValue = "20") int size,
+                          Model model, HttpSession session) {
         String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
         if (redirect != null) {
             return redirect;
         }
         applyAdminContext(model, session, "ratings");
-        model.addAttribute("movieRatings", adminCommunityService.getMovieRatings());
-        model.addAttribute("actorRatings", adminCommunityService.getActorRatings());
-        model.addAttribute("characterRatings", adminCommunityService.getAnimeCharacterRatings());
+
+        model.addAttribute("movieRatings", adminCommunityService.getMovieRatings(moviePage, size));
+        int movieTotal = adminCommunityService.getMovieRatingCount();
+        model.addAttribute("movieTotalCount", movieTotal);
+        model.addAttribute("movieTotalPages", (int) Math.ceil((double) movieTotal / size));
+        model.addAttribute("moviePage", moviePage);
+
+        model.addAttribute("actorRatings", adminCommunityService.getActorRatings(actorPage, size));
+        int actorTotal = adminCommunityService.getActorRatingCount();
+        model.addAttribute("actorTotalCount", actorTotal);
+        model.addAttribute("actorTotalPages", (int) Math.ceil((double) actorTotal / size));
+        model.addAttribute("actorPage", actorPage);
+
+        model.addAttribute("characterRatings", adminCommunityService.getAnimeCharacterRatings(charPage, size));
+        int charTotal = adminCommunityService.getAnimeCharacterRatingCount();
+        model.addAttribute("charTotalCount", charTotal);
+        model.addAttribute("charTotalPages", (int) Math.ceil((double) charTotal / size));
+        model.addAttribute("charPage", charPage);
+
+        model.addAttribute("pageSize", size);
         return "admin/ratings";
+    }
+
+    @PostMapping("/ratings/batch-block")
+    public String batchBlockRatings(@RequestParam(value = "moviePairs", required = false) List<String> moviePairs,
+                                     @RequestParam(value = "actorPairs", required = false) List<String> actorPairs,
+                                     @RequestParam(value = "charPairs", required = false) List<String> charPairs,
+                                     @RequestParam("blocked") boolean blocked,
+                                     HttpSession session, RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        int count = 0;
+        if (moviePairs != null) count += adminCommunityService.batchBlockMovieRatings(moviePairs, blocked);
+        if (actorPairs != null) count += adminCommunityService.batchBlockActorRatings(actorPairs, blocked);
+        if (charPairs != null) count += adminCommunityService.batchBlockAnimeCharacterRatings(charPairs, blocked);
+        String action = blocked ? "屏蔽" : "解除屏蔽";
+        redirectAttributes.addFlashAttribute("successMessage", "成功" + action + " " + count + " 条评分");
+        return "redirect:/admin/ratings";
     }
 
     @PostMapping("/ratings/movies/{userId}/{movieId}")
@@ -509,16 +763,48 @@ public class AdminPageController {
     }
 
     @GetMapping("/admins")
-    public String admins(Model model, HttpSession session) {
+    public String admins(@RequestParam(value = "page", defaultValue = "1") int page,
+                         @RequestParam(value = "size", defaultValue = "20") int size,
+                         @RequestParam(value = "keyword", required = false) String keyword,
+                         Model model, HttpSession session) {
         String redirect = guardAccess(session, AdminService.ROLE_SUPER_ADMIN);
         if (redirect != null) {
             return redirect;
         }
         applyAdminContext(model, session, "admins");
-        List<Admin> admins = adminService.getAdmins();
+        List<Admin> admins;
+        int total;
+        boolean hasSearch = keyword != null && !keyword.isBlank();
+        if (hasSearch) {
+            admins = adminService.searchAdmins(keyword.trim(), page, size);
+            total = adminService.getSearchCount(keyword.trim());
+        } else {
+            admins = adminService.getAdmins(page, size);
+            total = adminService.getTotalCount();
+        }
         model.addAttribute("admins", admins);
         model.addAttribute("adminRoleMap", adminService.getAdminRoleNameMap(admins));
+        model.addAttribute("currentPage", page);
+        model.addAttribute("pageSize", size);
+        model.addAttribute("totalCount", total);
+        model.addAttribute("totalPages", (int) Math.ceil((double) total / size));
+        model.addAttribute("keyword", hasSearch ? keyword.trim() : "");
         return "admin/admins";
+    }
+
+    @PostMapping("/admins/batch-delete")
+    public String batchDeleteAdmins(@RequestParam("ids") List<Integer> ids, HttpSession session, RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_SUPER_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        if (ids == null || ids.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "请选择要删除的管理员");
+            return "redirect:/admin/admins";
+        }
+        int count = adminService.deleteAdmins(ids);
+        redirectAttributes.addFlashAttribute("successMessage", "成功删除 " + count + " 条管理员记录");
+        return "redirect:/admin/admins";
     }
 
     @GetMapping("/admins/new")

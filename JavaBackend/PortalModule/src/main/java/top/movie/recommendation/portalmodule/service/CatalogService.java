@@ -31,6 +31,14 @@ public class CatalogService {
         return new PageResponse<>(items, total, page, limitedSize);
     }
 
+    public PageResponse<Movie> searchMovies(String keyword, int page, int size) {
+        int limitedSize = normalizeSize(size);
+        int offset = normalizeOffset(page, limitedSize);
+        List<Movie> items = movieMapper.searchByTitle(keyword, offset, limitedSize);
+        long total = movieMapper.countByKeyword(keyword);
+        return new PageResponse<>(items, total, page, limitedSize);
+    }
+
     public Movie movieDetail(Integer id) {
         Movie movie = movieMapper.findById(id);
         if (movie == null) {

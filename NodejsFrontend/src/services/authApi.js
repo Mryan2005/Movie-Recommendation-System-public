@@ -150,8 +150,8 @@ export const updateFavoriteActors = (token, ids, tokenType) =>
     tokenType,
   })
 
-export const listMovies = (page = 1, size = 20) =>
-  request(`/api/movies?page=${page}&size=${size}`, { method: 'GET' })
+export const listMovies = (page = 1, size = 20, keyword = '') =>
+  request(`/api/movies?page=${page}&size=${size}${keyword ? `&keyword=${encodeURIComponent(keyword)}` : ''}`, { method: 'GET' })
 
 export const getMovie = (id) => request(`/api/movies/${id}`, { method: 'GET' })
 

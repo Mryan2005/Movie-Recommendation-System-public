@@ -17,6 +17,18 @@ public interface MovieMapper {
     @Select("SELECT * FROM Movie ORDER BY id DESC")
     List<Movie> findAll();
 
+    @Select("SELECT * FROM Movie ORDER BY id DESC LIMIT #{offset}, #{limit}")
+    List<Movie> findPage(@Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT COUNT(*) FROM Movie")
+    int countAll();
+
+    @Select("SELECT COUNT(*) FROM Movie WHERE title LIKE CONCAT('%', #{keyword}, '%')")
+    int countByTitle(@Param("keyword") String keyword);
+
+    @Select("SELECT * FROM Movie WHERE title LIKE CONCAT('%', #{keyword}, '%') ORDER BY id DESC LIMIT #{offset}, #{limit}")
+    List<Movie> searchByTitle(@Param("keyword") String keyword, @Param("offset") int offset, @Param("limit") int limit);
+
     @Select("SELECT * FROM Movie WHERE id = #{id}")
     Movie findById(@Param("id") Integer id);
 
@@ -35,4 +47,19 @@ public interface MovieMapper {
 
     @Delete("DELETE FROM Movie WHERE id = #{id}")
     int deleteById(@Param("id") Integer id);
+
+    @Delete("<script>DELETE FROM Movie WHERE id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteByIds(@Param("ids") List<Integer> ids);
+
+    @Delete("<script>DELETE FROM UserFavoriteMovie WHERE movie_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteFavoriteRefs(@Param("ids") List<Integer> ids);
+
+    @Delete("<script>DELETE FROM UserRateMovie WHERE movie_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteRatingRefs(@Param("ids") List<Integer> ids);
+
+    @Delete("<script>DELETE FROM MovieAndActor WHERE movie_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteActorRefs(@Param("ids") List<Integer> ids);
+
+    @Delete("<script>DELETE FROM MovieAndAnimeCharacter WHERE movie_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteCharacterRefs(@Param("ids") List<Integer> ids);
 }

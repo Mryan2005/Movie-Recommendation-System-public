@@ -9,8 +9,8 @@
 </head>
 <body class="layui-layout-body">
   <div class="layui-layout layui-layout-admin">
-    <div th:replace="admin/fragments :: header(${activeNav}, ${adminUsername})"></div>
-    <div th:replace="admin/fragments :: sidebar(${activeNav})"></div>
+    <div th:replace="~{admin/fragments :: header(${activeNav}, ${adminUsername})}"></div>
+    <div th:replace="~{admin/fragments :: sidebar(${activeNav})}"></div>
 
     <div class="layui-body">
       <div class="admin-content">
@@ -18,50 +18,106 @@
           <div class="layui-card-header">漫画角色管理</div>
           <div class="layui-card-body">
             <a class="layui-btn layui-btn-normal" th:href="@{/admin/characters/new}">新增角色</a>
+            <form th:action="@{/admin/characters/import}" method="post" enctype="multipart/form-data" style="display:inline;">
+              <input type="file" name="file" accept=".csv" style="display:none;" id="characterCsvInput" onchange="this.form.submit()" />
+              <button type="button" class="layui-btn layui-btn-warm" onclick="document.getElementById('characterCsvInput').click()">导入CSV</button>
+            </form>
+            <button type="button" class="layui-btn layui-btn-danger" onclick="batchDelete()">批量删除</button>
             <span class="layui-text" th:if="${successMessage}" th:text="${successMessage}"></span>
             <span class="layui-text" style="color: #cf1322" th:if="${errorMessage}" th:text="${errorMessage}"></span>
           </div>
         </div>
 
         <div class="layui-card admin-card">
-          <div class="layui-card-header">角色列表</div>
+          <div class="layui-card-header">
+            角色列表
+            <form class="layui-form" th:action="@{/admin/characters}" method="get" style="float:right;">
+              <div class="layui-input-inline" style="width:200px;">
+                <input type="text" name="keyword" th:value="${keyword}" placeholder="搜索名称..." class="layui-input" />
+              </div>
+              <button type="submit" class="layui-btn layui-btn-sm">搜索</button>
+              <a class="layui-btn layui-btn-primary layui-btn-sm" th:href="@{/admin/characters}">清除</a>
+            </form>
+          </div>
           <div class="layui-card-body">
-            <table class="layui-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>名称</th>
-                  <th>属性</th>
-                  <th>链接</th>
-                  <th>图片</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr th:each="character : ${characters}">
-                  <td th:text="${character.id}">1</td>
-                  <td th:text="${character.name}">name</td>
-                  <td th:text="${character.attributes}">attr</td>
-                  <td th:text="${character.characterUrl}">url</td>
-                  <td th:text="${character.imageUrl}">img</td>
-                  <td>
-                    <a class="layui-btn layui-btn-xs" th:href="@{/admin/characters/{id}/edit(id=${character.id})}">编辑</a>
-                    <form th:action="@{/admin/characters/{id}/delete(id=${character.id})}" method="post" style="display:inline;">
-                      <button class="layui-btn layui-btn-danger layui-btn-xs" type="submit">删除</button>
-                    </form>
-                  </td>
-                </tr>
-                <tr th:if="${#lists.isEmpty(characters)}">
-                  <td colspan="6" style="text-align: center;">暂无角色数据</td>
-                </tr>
-              </tbody>
-            </table>
+            <form id="batchForm" th:action="@{/admin/characters/batch-delete}" method="post">
+              <table class="layui-table">
+                <thead>
+                  <tr>
+                    <th><input type="checkbox" id="selectAll" onclick="toggleAll(this)" /></th>
+                    <th>ID</th>
+                    <th>名称</th>
+                    <th>属性</th>
+                    <th>链接</th>
+                    <th>图片</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr th:each="character : ${characters}">
+                    <td><input type="checkbox" name="ids" th:value="${character.id}" /></td>
+                    <td th:text="${character.id}">1</td>
+                    <td th:text="${character.name}">name</td>
+                    <td th:text="${character.attributes}">attr</td>
+                    <td th:text="${character.characterUrl}">url</td>
+                    <td th:text="${character.imageUrl}">img</td>
+                    <td>
+                      <a class="layui-btn layui-btn-xs" th:href="@{/admin/characters/{id}/edit(id=${character.id})}">编辑</a>
+                      <form th:action="@{/admin/characters/{id}/delete(id=${character.id})}" method="post" style="display:inline;">
+                        <button class="layui-btn layui-btn-danger layui-btn-xs" type="submit">删除</button>
+                      </form>
+                    </td>
+                  </tr>
+                  <tr th:if="${#lists.isEmpty(characters)}">
+                    <td colspan="7" style="text-align: center;">暂无角色数据</td>
+                  </tr>
+                </tbody>
+              </table>
+            </form>
+
+            <div th:if="${totalPages > 1}" style="text-align:center; margin-top:16px;">
+              <div class="layui-box layui-laypage layui-laypage-default">
+                <a th:href="@{/admin/characters(page=1, size=${pageSize}, keyword=${keyword})}"
+                   th:classappend="${currentPage == 1} ? 'layui-laypage-prev layui-disabled' : 'layui-laypage-prev'">首页</a>
+                <a th:href="@{/admin/characters(page=${currentPage - 1}, size=${pageSize}, keyword=${keyword})}"
+                   th:classappend="${currentPage == 1} ? 'layui-disabled' : ''">上一页</a>
+                <span th:each="p : ${#numbers.sequence(1, totalPages)}">
+                  <a th:if="${p >= currentPage - 2 and p <= currentPage + 2}"
+                     th:href="@{/admin/characters(page=${p}, size=${pageSize}, keyword=${keyword})}"
+                     th:text="${p}"
+                     th:classappend="${p == currentPage} ? 'layui-laypage-curr' : ''"></a>
+                </span>
+                <a th:href="@{/admin/characters(page=${currentPage + 1}, size=${pageSize}, keyword=${keyword})}"
+                   th:classappend="${currentPage == totalPages} ? 'layui-disabled' : ''">下一页</a>
+                <a th:href="@{/admin/characters(page=${totalPages}, size=${pageSize}, keyword=${keyword})}"
+                   th:classappend="${currentPage == totalPages} ? 'layui-laypage-prev layui-disabled' : 'layui-laypage-prev'">末页</a>
+                <span class="layui-laypage-count">共 <span th:text="${totalCount}">0</span> 条</span>
+              </div>
+            </div>
+            <div th:if="${totalPages <= 1 and totalCount > 0}" style="text-align:center; margin-top:8px; color:#999;">
+              共 <span th:text="${totalCount}">0</span> 条记录
+            </div>
           </div>
         </div>
       </div>
     </div>
 
-    <div th:replace="admin/fragments :: footer"></div>
+    <div th:replace="~{admin/fragments :: footer}"></div>
   </div>
+
+  <script>
+    function toggleAll(source) {
+      var checkboxes = document.getElementsByName('ids');
+      for (var i = 0; i < checkboxes.length; i++) {
+        checkboxes[i].checked = source.checked;
+      }
+    }
+    function batchDelete() {
+      var checkboxes = document.querySelectorAll('input[name="ids"]:checked');
+      if (checkboxes.length === 0) { alert('请选择要删除的角色'); return; }
+      if (!confirm('确定要删除选中的 ' + checkboxes.length + ' 条角色记录吗？')) { return; }
+      document.getElementById('batchForm').submit();
+    }
+  </script>
 </body>
 </html>

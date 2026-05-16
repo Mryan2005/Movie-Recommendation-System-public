@@ -79,6 +79,33 @@ public class AdminUserService {
         return userMapper.softDeleteById(id, LocalDateTime.now()) > 0;
     }
 
+    public List<User> getUsers(int page, int size) {
+        return userMapper.findPage((page - 1) * size, size);
+    }
+
+    public int getTotalCount() {
+        return userMapper.countAll();
+    }
+
+    public List<User> searchUsers(String keyword, int page, int size) {
+        return userMapper.searchByUsername(keyword, (page - 1) * size, size);
+    }
+
+    public int getSearchCount(String keyword) {
+        return userMapper.countByUsername(keyword);
+    }
+
+    public int deleteUsers(List<Integer> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return 0;
+        }
+        userMapper.deleteFavoriteRefs(ids);
+        userMapper.deleteMovieRatingRefs(ids);
+        userMapper.deleteActorRatingRefs(ids);
+        userMapper.deleteCharRatingRefs(ids);
+        return userMapper.deleteByIds(ids);
+    }
+
     private void normalizeUser(User user) {
         if (!StringUtils.hasText(user.getNickname())) {
             user.setNickname(user.getUsername());

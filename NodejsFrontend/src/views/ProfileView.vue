@@ -98,6 +98,11 @@ const expandedStats = ref({})
 const newActorId = ref(null)
 const newRoleId = ref(null)
 const newMovieId = ref(null)
+const movieSearchKeyword = ref('')
+const movieSearchResults = ref([])
+const movieSearchLoading = ref(false)
+const selectedMovies = ref([])
+let movieSearchTimer = null
 const newLanguageName = ref('')
 const newLanguageImage = ref('')
 const newCos = ref({ name: '', from: '', image: '' })
@@ -130,6 +135,7 @@ const showLanguageEditor = ref(false)
 const showRoleEditor = ref(false)
 const showCosEditor = ref(false)
 const showMovieEditor = ref(false)
+const batchRemoveSet = ref(new Set())
 const detailModal = ref(null)
 const visibleActors = computed(() => favoriteActors.value.map((item, idx) => ({ item, idx })).slice(0, 10))
 const visibleRoles = computed(() => favoriteRoles.value.map((item, idx) => ({ item, idx })).slice(0, 10))
@@ -232,16 +238,77 @@ const addCos = () => {
 
 const removeCos = (index) => cosplayRoles.value.splice(index, 1)
 
+const isMovieSelected = (movie) => selectedMovies.value.some((m) => m.id === movie.id)
+
+const selectedMoviesLabel = computed(() => {
+  const count = selectedMovies.value.length
+  if (!count) return ''
+  if (count === 1) return `已选：${selectedMovies.value[0].title}`
+  return `已选 ${count} 部：${selectedMovies.value.map((m) => m.title).join('、')}`
+})
+
+const onMovieSearchInput = () => {
+  clearTimeout(movieSearchTimer)
+  const keyword = movieSearchKeyword.value.trim()
+  if (!keyword) {
+    movieSearchResults.value = []
+    return
+  }
+  movieSearchLoading.value = true
+  movieSearchTimer = setTimeout(async () => {
+    try {
+      const resp = await listMovies(1, 20, keyword)
+      movieSearchResults.value = resp?.items || []
+    } catch {
+      movieSearchResults.value = []
+    } finally {
+      movieSearchLoading.value = false
+    }
+  }, 300)
+}
+
+const selectMovie = (movie) => {
+  const idx = selectedMovies.value.findIndex((m) => m.id === movie.id)
+  if (idx >= 0) {
+    selectedMovies.value.splice(idx, 1)
+  } else {
+    selectedMovies.value.push(movie)
+  }
+}
+
 const addMovie = () => {
-  const selected = findById(catalogMovies.value, newMovieId.value)
-  if (!selected) return false
-  if (likedMovies.value.some((item) => item.id === selected.id)) return false
-  likedMovies.value.push({ ...mapMovie(selected), sourceType: 'catalog' })
-  newMovieId.value = null
-  return true
+  if (!selectedMovies.value.length) return false
+  let added = 0
+  selectedMovies.value.forEach((movie) => {
+    if (!likedMovies.value.some((item) => item.id === movie.id)) {
+      likedMovies.value.push({ ...mapMovie(movie), sourceType: 'catalog' })
+      added++
+    }
+  })
+  selectedMovies.value = []
+  movieSearchKeyword.value = ''
+  movieSearchResults.value = []
+  return added > 0
 }
 
 const removeMovie = (index) => likedMovies.value.splice(index, 1)
+
+const toggleBatchMovie = (index) => {
+  const s = new Set(batchRemoveSet.value)
+  if (s.has(index)) {
+    s.delete(index)
+  } else {
+    s.add(index)
+  }
+  batchRemoveSet.value = s
+}
+
+const batchRemoveMovies = () => {
+  if (!batchRemoveSet.value.size) return
+  const sorted = [...batchRemoveSet.value].sort((a, b) => b - a)
+  sorted.forEach((idx) => likedMovies.value.splice(idx, 1))
+  batchRemoveSet.value = new Set()
+}
 
 const addCustomMovie = () => {
   const title = newCustomMovie.value.title.trim()
@@ -537,7 +604,11 @@ const resetAddForm = (type) => {
   } else if (type === 'cos') {
     newCos.value = { name: '', from: '', image: '' }
   } else if (type === 'movie') {
-    newMovieId.value = null
+    selectedMovies.value = []
+    movieSearchKeyword.value = ''
+    movieSearchResults.value = []
+    movieSearchLoading.value = false
+    clearTimeout(movieSearchTimer)
   } else if (type === 'customMovie') {
     newCustomMovie.value = {
       title: '',
@@ -652,9 +723,11 @@ watch(
 watch(listModal, () => {
   if (!listModal.value) {
     listSearch.value = ''
+    batchRemoveSet.value = new Set()
     return
   }
   listSearch.value = ''
+  batchRemoveSet.value = new Set()
 })
 
 watch(
@@ -677,6 +750,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopResizeListeners()
+  clearTimeout(movieSearchTimer)
 })
 </script>
 
@@ -1046,12 +1120,35 @@ onBeforeUnmount(() => {
         <template v-else-if="addModal === 'movie'">
           <div class="field">
             <label>影视</label>
-            <select v-model.number="newMovieId" :disabled="catalogLoading || !catalogMovies.length">
-              <option value="">选择影视</option>
-              <option v-for="movie in catalogMovies" :key="movie.id" :value="movie.id">{{ movie.title }}</option>
-            </select>
+            <div class="search-wrapper">
+              <input
+                v-model="movieSearchKeyword"
+                type="search"
+                placeholder="输入关键词搜索影视..."
+                autocomplete="off"
+                @input="onMovieSearchInput"
+              />
+              <div v-if="movieSearchLoading" class="search-hint">搜索中...</div>
+              <ul v-else-if="movieSearchResults.length" class="search-results">
+                <li
+                  v-for="movie in movieSearchResults"
+                  :key="movie.id"
+                  :class="{ selected: isMovieSelected(movie) }"
+                  @click="selectMovie(movie)"
+                >
+                  <span class="search-check">{{ isMovieSelected(movie) ? '✓' : '' }}</span>
+                  <div class="search-result-info">
+                    <span class="search-result-title">{{ movie.title }}</span>
+                    <span class="search-result-meta">{{ [movie.genre, movie.language, movie.type, movie.year].filter(Boolean).join(' · ') }}</span>
+                  </div>
+                </li>
+              </ul>
+              <p v-else-if="movieSearchKeyword && !movieSearchLoading" class="search-hint">未找到匹配的影视</p>
+            </div>
           </div>
-          <p v-if="!catalogLoading && !catalogMovies.length" class="muted">暂无影视数据</p>
+          <div v-if="selectedMovies.length" class="field">
+            <span class="search-selected">{{ selectedMoviesLabel }}</span>
+          </div>
         </template>
         <template v-else-if="addModal === 'customMovie'">
           <div class="field">
@@ -1273,6 +1370,16 @@ onBeforeUnmount(() => {
           <p v-if="!filteredListItems.length" class="muted">没有匹配的项目</p>
         </template>
         <template v-else>
+          <div v-if="showMovieEditor" class="batch-actions">
+            <button
+              class="ghost-btn"
+              type="button"
+              :disabled="!batchRemoveSet.size"
+              @click="batchRemoveMovies"
+            >
+              批量移除{{ batchRemoveSet.size ? ` (${batchRemoveSet.size})` : '' }}
+            </button>
+          </div>
           <ul class="list">
             <li
               v-for="entry in filteredListItems"
@@ -1281,9 +1388,12 @@ onBeforeUnmount(() => {
               :title="`${entry.item.title} · ${entry.item.genre} · ${entry.item.language} · ${entry.item.type}`"
               role="button"
               tabindex="0"
-              @click="openDetail('movie', entry.item)"
+              @click="showMovieEditor ? toggleBatchMovie(entry.idx) : openDetail('movie', entry.item)"
             >
               <div class="row">
+                <span v-if="showMovieEditor" class="batch-check" :class="{ checked: batchRemoveSet.has(entry.idx) }">
+                  {{ batchRemoveSet.has(entry.idx) ? '✓' : '' }}
+                </span>
                 <div class="thumb large" :style="{ backgroundImage: `url(${entry.item.image})` }"></div>
                 <div>
                   <strong>{{ entry.item.title }}</strong>
@@ -1292,6 +1402,9 @@ onBeforeUnmount(() => {
               </div>
               <div class="inline-actions">
                 <span class="status-dot success"></span>
+                <button v-if="!showMovieEditor" class="ghost-btn tiny" type="button" @click.stop="openDetail('movie', entry.item)">
+                  详情
+                </button>
                 <button v-if="showMovieEditor" class="ghost-btn tiny" type="button" @click.stop="removeMovie(entry.idx)">
                   移除
                 </button>
@@ -1561,5 +1674,139 @@ onBeforeUnmount(() => {
 
 .stats-anchor {
   position: relative;
+}
+
+/* ── Batch remove in list modal ── */
+.batch-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.batch-check {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  border: 2px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: transparent;
+  transition: all 0.15s;
+  margin-right: 4px;
+}
+
+.batch-check.checked {
+  background: #0f172a;
+  border-color: #0f172a;
+}
+
+/* ── Search input & results dropdown ── */
+.search-wrapper {
+  position: relative;
+}
+
+.search-results {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--panel-2, #fff);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.search-results li {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.search-results li:first-child {
+  border-radius: 11px 11px 0 0;
+}
+
+.search-results li:last-child {
+  border-radius: 0 0 11px 11px;
+}
+
+.search-results li:hover,
+.search-results li.selected {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.search-check {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  border-radius: 4px;
+  border: 2px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: transparent;
+  transition: all 0.15s;
+}
+
+.search-results li.selected .search-check {
+  background: #0f172a;
+  border-color: #0f172a;
+}
+
+.search-result-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.search-result-title {
+  font-weight: 600;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.search-result-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.search-hint {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.search-selected {
+  display: block;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.05);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  word-break: break-all;
 }
 </style>

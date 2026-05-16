@@ -29,4 +29,25 @@ public interface ActorMapper {
 
     @Delete("DELETE FROM Actor WHERE id = #{id}")
     int deleteById(@Param("id") Integer id);
+
+    @Select("SELECT * FROM Actor ORDER BY id DESC LIMIT #{offset}, #{limit}")
+    List<Actor> findPage(@Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT COUNT(*) FROM Actor")
+    int countAll();
+
+    @Select("SELECT COUNT(*) FROM Actor WHERE name LIKE CONCAT('%', #{keyword}, '%')")
+    int countByName(@Param("keyword") String keyword);
+
+    @Select("SELECT * FROM Actor WHERE name LIKE CONCAT('%', #{keyword}, '%') ORDER BY id DESC LIMIT #{offset}, #{limit}")
+    List<Actor> searchByName(@Param("keyword") String keyword, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Delete("<script>DELETE FROM Actor WHERE id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteByIds(@Param("ids") List<Integer> ids);
+
+    @Delete("<script>DELETE FROM UserRateActor WHERE actor_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteRatingRefs(@Param("ids") List<Integer> ids);
+
+    @Delete("<script>DELETE FROM MovieAndActor WHERE actor_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteMovieRefs(@Param("ids") List<Integer> ids);
 }

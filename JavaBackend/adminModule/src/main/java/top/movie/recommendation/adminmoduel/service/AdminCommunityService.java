@@ -56,4 +56,75 @@ public class AdminCommunityService {
         }
         return userRateAnimeCharacterMapper.updateBlocked(userId, animeCharacterId, blocked) > 0;
     }
+
+    // Pagination methods
+    public List<AdminMovieRatingRecord> getMovieRatings(int page, int size) {
+        return userRateMovieMapper.findPage((page - 1) * size, size);
+    }
+
+    public int getMovieRatingCount() {
+        return userRateMovieMapper.countAll();
+    }
+
+    public List<AdminActorRatingRecord> getActorRatings(int page, int size) {
+        return userRateActorMapper.findPage((page - 1) * size, size);
+    }
+
+    public int getActorRatingCount() {
+        return userRateActorMapper.countAll();
+    }
+
+    public List<AdminAnimeCharacterRatingRecord> getAnimeCharacterRatings(int page, int size) {
+        return userRateAnimeCharacterMapper.findPage((page - 1) * size, size);
+    }
+
+    public int getAnimeCharacterRatingCount() {
+        return userRateAnimeCharacterMapper.countAll();
+    }
+
+    // Batch operations
+    public int batchBlockMovieRatings(List<String> pairs, boolean blocked) {
+        int count = 0;
+        for (String pair : pairs) {
+            String[] parts = pair.split("_");
+            if (parts.length == 2) {
+                try {
+                    int userId = Integer.parseInt(parts[0]);
+                    int movieId = Integer.parseInt(parts[1]);
+                    if (userRateMovieMapper.updateBlocked(userId, movieId, blocked) > 0) count++;
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+        return count;
+    }
+
+    public int batchBlockActorRatings(List<String> pairs, boolean blocked) {
+        int count = 0;
+        for (String pair : pairs) {
+            String[] parts = pair.split("_");
+            if (parts.length == 2) {
+                try {
+                    int userId = Integer.parseInt(parts[0]);
+                    int actorId = Integer.parseInt(parts[1]);
+                    if (userRateActorMapper.updateBlocked(userId, actorId, blocked) > 0) count++;
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+        return count;
+    }
+
+    public int batchBlockAnimeCharacterRatings(List<String> pairs, boolean blocked) {
+        int count = 0;
+        for (String pair : pairs) {
+            String[] parts = pair.split("_");
+            if (parts.length == 2) {
+                try {
+                    int userId = Integer.parseInt(parts[0]);
+                    int characterId = Integer.parseInt(parts[1]);
+                    if (userRateAnimeCharacterMapper.updateBlocked(userId, characterId, blocked) > 0) count++;
+                } catch (NumberFormatException ignored) {}
+            }
+        }
+        return count;
+    }
 }

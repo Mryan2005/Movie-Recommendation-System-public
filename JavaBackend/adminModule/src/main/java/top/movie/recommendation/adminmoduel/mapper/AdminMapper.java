@@ -38,4 +38,22 @@ public interface AdminMapper {
 
     @Delete("DELETE FROM Admin WHERE id = #{id}")
     int deleteById(@Param("id") Integer id);
+
+    @Select("SELECT * FROM Admin ORDER BY id DESC LIMIT #{offset}, #{limit}")
+    List<Admin> findPage(@Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT COUNT(*) FROM Admin")
+    int countAll();
+
+    @Select("SELECT COUNT(*) FROM Admin WHERE username LIKE CONCAT('%', #{keyword}, '%')")
+    int countByUsername(@Param("keyword") String keyword);
+
+    @Select("SELECT * FROM Admin WHERE username LIKE CONCAT('%', #{keyword}, '%') ORDER BY id DESC LIMIT #{offset}, #{limit}")
+    List<Admin> searchByUsername(@Param("keyword") String keyword, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Delete("<script>DELETE FROM Admin WHERE id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteByIds(@Param("ids") List<Integer> ids);
+
+    @Delete("<script>DELETE FROM AdminRoleRelation WHERE admin_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    int deleteRoleRefs(@Param("ids") List<Integer> ids);
 }
