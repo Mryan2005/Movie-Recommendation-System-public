@@ -117,33 +117,23 @@ public interface MovieMapper {
 
     @Select("""
             SELECT *
-            FROM `Movie`
-            WHERE main_type LIKE '%电影%'
-              AND release_premiere IS NOT NULL
-              AND release_premiere != ''
-              AND COALESCE(
-                    STR_TO_DATE(release_premiere, '%Y-%m-%d'),
-                    STR_TO_DATE(release_premiere, '%Y/%m/%d'),
-                    STR_TO_DATE(release_premiere, '%Y.%m.%d')
-                  ) IS NOT NULL
-              AND YEAR(
-                    COALESCE(
-                      STR_TO_DATE(release_premiere, '%Y-%m-%d'),
-                      STR_TO_DATE(release_premiere, '%Y/%m/%d'),
-                      STR_TO_DATE(release_premiere, '%Y.%m.%d')
-                    )
-                  ) = YEAR(CURDATE())
-              AND COALESCE(
-                    STR_TO_DATE(release_premiere, '%Y-%m-%d'),
-                    STR_TO_DATE(release_premiere, '%Y/%m/%d'),
-                    STR_TO_DATE(release_premiere, '%Y.%m.%d')
-                  ) <= CURDATE()
-            ORDER BY COALESCE(
-                      STR_TO_DATE(release_premiere, '%Y-%m-%d'),
-                      STR_TO_DATE(release_premiere, '%Y/%m/%d'),
-                      STR_TO_DATE(release_premiere, '%Y.%m.%d')
-                    ) DESC,
-                     id DESC
+            FROM (
+              SELECT
+                m.*,
+                COALESCE(
+                  STR_TO_DATE(m.release_premiere, '%Y-%m-%d'),
+                  STR_TO_DATE(m.release_premiere, '%Y/%m/%d'),
+                  STR_TO_DATE(m.release_premiere, '%Y.%m.%d')
+                ) AS release_date
+              FROM `Movie` m
+              WHERE m.main_type LIKE '%电影%'
+                AND m.release_premiere IS NOT NULL
+                AND m.release_premiere != ''
+            ) t
+            WHERE t.release_date IS NOT NULL
+              AND YEAR(t.release_date) = YEAR(CURDATE())
+              AND t.release_date <= CURDATE()
+            ORDER BY t.release_date DESC, t.id DESC
             LIMIT #{limit}
             """)
     List<Movie> findLatestReleased(@Param("limit") int limit);

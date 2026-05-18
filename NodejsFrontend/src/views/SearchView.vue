@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { listActors, listAnimeCharacters, listMovies, listUsers } from '../services/authApi'
 import { mapActor, mapCharacter, mapMovie } from '../utils/profileMapping'
@@ -92,19 +92,19 @@ const doSearch = async () => {
 
 watch(
   () => route.query.q,
-  (q) => {
+  async (q) => {
     if (typeof q === 'string') {
       keyword.value = q
+      if (q.trim()) {
+        await doSearch()
+      } else {
+        searched.value = false
+        clearResults()
+      }
     }
   },
   { immediate: true }
 )
-
-onMounted(() => {
-  if (keyword.value.trim()) {
-    doSearch()
-  }
-})
 </script>
 
 <template>

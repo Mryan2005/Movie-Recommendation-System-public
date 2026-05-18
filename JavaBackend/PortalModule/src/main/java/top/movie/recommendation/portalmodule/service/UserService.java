@@ -72,6 +72,8 @@ public class UserService {
     private final UserMovieListItemMapper userMovieListItemMapper;
     private final PasswordEncoder passwordEncoder;
     private final UserSessionService userSessionService;
+    private final Object movieListSchemaLock = new Object();
+    private volatile boolean movieListSchemaReady = false;
 
     public UserProfile currentUser(String authorization) {
         return UserProfile.from(userSessionService.resolveActiveUser(authorization));
@@ -590,18 +592,27 @@ public class UserService {
     }
 
     private void ensureMovieListSchemaReady() {
-        if (userMovieListMapper.hasMovieListTable() == 0) {
-            userMovieListMapper.createMovieListTableIfMissing();
+        if (movieListSchemaReady) {
+            return;
         }
-        if (userMovieListItemMapper.hasListIdColumn() == 0) {
-            userMovieListItemMapper.addListIdColumn();
-        }
-        if (userMovieListItemMapper.hasLegacyUserIdColumn() > 0) {
-            userMovieListItemMapper.seedDefaultListsFromLegacyItems();
-            userMovieListItemMapper.backfillListIdFromLegacyUserId();
-        }
-        if (userMovieListItemMapper.hasListMovieUniqueIndex() == 0) {
-            userMovieListItemMapper.createListMovieUniqueIndex();
+        synchronized (movieListSchemaLock) {
+            if (movieListSchemaReady) {
+                return;
+            }
+            if (userMovieListMapper.hasMovieListTable() == 0) {
+                userMovieListMapper.createMovieListTableIfMissing();
+            }
+            if (userMovieListItemMapper.hasListIdColumn() == 0) {
+                userMovieListItemMapper.addListIdColumn();
+            }
+            if (userMovieListItemMapper.hasLegacyUserIdColumn() > 0) {
+                userMovieListItemMapper.seedDefaultListsFromLegacyItems();
+                userMovieListItemMapper.backfillListIdFromLegacyUserId();
+            }
+            if (userMovieListItemMapper.hasListMovieUniqueIndex() == 0) {
+                userMovieListItemMapper.createListMovieUniqueIndex();
+            }
+            movieListSchemaReady = true;
         }
     }
 }

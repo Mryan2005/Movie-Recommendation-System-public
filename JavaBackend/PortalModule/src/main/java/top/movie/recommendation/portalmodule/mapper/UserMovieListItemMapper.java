@@ -36,10 +36,12 @@ public interface UserMovieListItemMapper {
 
     @Update("""
             UPDATE `UserMovieListItem` i
-            JOIN `UserMovieList` l
-              ON l.user_id = i.user_id
-             AND l.name = '默认片单'
-            SET i.list_id = l.id
+            JOIN (
+              SELECT user_id, MIN(id) AS list_id
+              FROM `UserMovieList`
+              GROUP BY user_id
+            ) l ON l.user_id = i.user_id
+            SET i.list_id = l.list_id
             WHERE i.list_id IS NULL
             """)
     int backfillListIdFromLegacyUserId();
