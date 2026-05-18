@@ -13,7 +13,7 @@ const createThumb = (label, color = '#1e3a8a') =>
   )}`
 
 const movie = ref(null)
-const loading = ref(false)
+const loading = ref(true)
 const error = ref('')
 
 const comments = ref([
@@ -68,8 +68,10 @@ const buildMovie = (data) => ({
 
 const fetchMovie = async () => {
   const id = Number(route.params.id)
+  movie.value = null
   if (!id) {
     error.value = '无效的电影编号'
+    loading.value = false
     return
   }
   loading.value = true
@@ -147,7 +149,13 @@ onBeforeUnmount(() => {
   stopResizeListeners()
 })
 
-const close = () => router.back()
+const close = () => {
+  if (window.history.length > 1) {
+    router.back()
+    return
+  }
+  router.push('/')
+}
 </script>
 
 
@@ -160,7 +168,7 @@ const close = () => router.back()
 
       <div v-if="loading" class="md-loading">加载中...</div>
       <p v-else-if="error" class="alert error">{{ error }}</p>
-      <div v-else class="md-inner">
+      <div v-else-if="movie" class="md-inner">
         <!-- Left: poster + score -->
         <div class="md-left">
           <div class="md-poster" :style="{ backgroundImage: `url(${movie.image})` }"></div>
@@ -244,6 +252,7 @@ const close = () => router.back()
           </div>
         </div>
       </div>
+      <p v-else class="muted">暂无电影详情</p>
 
       <div class="resize-handle" @mousedown="startResize"></div>
     </div>

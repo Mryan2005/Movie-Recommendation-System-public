@@ -385,18 +385,56 @@ JWT 为无状态认证，服务端不保存会话；前端收到成功响应后�
   "message": "success",
   "data": [
     {
-      "id": 12,
-      "note": "收藏理由",
-      "movie": {
-        "id": 3,
-        "title": "示例电影"
-      }
+      "id": 1,
+      "name": "周末观影",
+      "items": [
+        {
+          "id": 12,
+          "listId": 1,
+          "note": "收藏理由",
+          "movie": {
+            "id": 3,
+            "title": "示例电影"
+          }
+        }
+      ]
     }
   ]
 }
 ```
 
-### 加入片单
+### 创建片单
+
+`POST /api/users/me/movie-lists`
+
+请求头：`Authorization: Bearer <token>`
+
+请求体：
+
+```json
+{
+  "name": "周末观影"
+}
+```
+
+成功响应：返回新片单（默认空 items）。
+
+### 删除片单
+
+`DELETE /api/users/me/movie-lists/{listId}`
+
+成功响应：
+
+```json
+{
+  "success": true,
+  "code": 0,
+  "message": "片单已删除",
+  "data": null
+}
+```
+
+### 加入片单（向指定片单添加电影）
 
 `POST /api/users/me/movie-list`
 
@@ -406,12 +444,13 @@ JWT 为无状态认证，服务端不保存会话；前端收到成功响应后�
 
 ```json
 {
+  "listId": 1,
   "movieId": 3,
   "note": "收藏理由"
 }
 ```
 
-成功响应：返回新增记录详情。
+同一片单内不允许重复电影。
 
 ### 更新片单记录
 
@@ -483,11 +522,11 @@ JWT 为无状态认证，服务端不保存会话；前端收到成功响应后�
 
 `GET /api/movies/{id}`
 
-### 最新上映影视 Top N
+### 最新上映影视 Top 3
 
-`GET /api/movies/latest?size=10`
+`GET /api/movies/latest`
 
-按 `release_premiere` 倒序返回最新上映影视，默认返回 10 条。
+按 `release_premiere` 倒序返回最新上映影视，固定返回 3 条。
 
 ### 角色列表 / 搜索
 

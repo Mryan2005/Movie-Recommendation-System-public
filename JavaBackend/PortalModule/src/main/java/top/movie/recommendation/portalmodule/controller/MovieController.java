@@ -40,8 +40,8 @@ public class MovieController {
     }
 
     @GetMapping("/latest")
-    public ApiResponse<List<Movie>> latestMovies(@RequestParam(defaultValue = "10") int size) {
-        return ApiResponse.ok(catalogService.latestReleasedMovies(size));
+    public ApiResponse<List<Movie>> latestMovies() {
+        return ApiResponse.ok(catalogService.latestReleasedMovies(3));
     }
 
     @GetMapping("/{id}")

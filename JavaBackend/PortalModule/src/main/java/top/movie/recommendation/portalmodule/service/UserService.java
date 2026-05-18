@@ -8,8 +8,10 @@ import top.movie.recommendation.portalmodule.dto.ChangePasswordRequest;
 import top.movie.recommendation.portalmodule.dto.FavoriteIdsRequest;
 import top.movie.recommendation.portalmodule.dto.PublicUserProfile;
 import top.movie.recommendation.portalmodule.dto.UserHomepageResponse;
+import top.movie.recommendation.portalmodule.dto.UserMovieListRequest;
 import top.movie.recommendation.portalmodule.dto.UserMovieListItemRequest;
 import top.movie.recommendation.portalmodule.dto.UserMovieListItemResponse;
+import top.movie.recommendation.portalmodule.dto.UserMovieListResponse;
 import top.movie.recommendation.portalmodule.dto.UserMovieListItemUpdateRequest;
 import top.movie.recommendation.portalmodule.dto.UserPreferenceRequest;
 import top.movie.recommendation.portalmodule.dto.UserPreferenceResponse;
@@ -27,6 +29,7 @@ import top.movie.recommendation.portalmodule.mapper.UserFavoriteAnimeCharacterMa
 import top.movie.recommendation.portalmodule.mapper.UserFavoriteLanguageMapper;
 import top.movie.recommendation.portalmodule.mapper.UserFavoriteMovieMapper;
 import top.movie.recommendation.portalmodule.mapper.UserMapper;
+import top.movie.recommendation.portalmodule.mapper.UserMovieListMapper;
 import top.movie.recommendation.portalmodule.mapper.UserMovieListItemMapper;
 import top.movie.recommendation.portalmodule.model.Actor;
 import top.movie.recommendation.portalmodule.model.AnimeCharacter;
@@ -36,6 +39,7 @@ import top.movie.recommendation.portalmodule.model.UserCustomAnimeCharacter;
 import top.movie.recommendation.portalmodule.model.UserCustomMovie;
 import top.movie.recommendation.portalmodule.model.User;
 import top.movie.recommendation.portalmodule.model.UserFavoriteLanguage;
+import top.movie.recommendation.portalmodule.model.UserMovieList;
 import top.movie.recommendation.portalmodule.model.UserMovieListItem;
 
 import java.util.ArrayList;
@@ -64,6 +68,7 @@ public class UserService {
     private final UserCosplayRoleMapper userCosplayRoleMapper;
     private final UserCustomAnimeCharacterMapper userCustomAnimeCharacterMapper;
     private final UserCustomMovieMapper userCustomMovieMapper;
+    private final UserMovieListMapper userMovieListMapper;
     private final UserMovieListItemMapper userMovieListItemMapper;
     private final PasswordEncoder passwordEncoder;
     private final UserSessionService userSessionService;
@@ -196,8 +201,9 @@ public class UserService {
         return new UserHomepageResponse(PublicUserProfile.from(user), buildPreferences(user.getId()));
     }
 
-    public List<UserMovieListItemResponse> listMovieList(String authorization) {
+    public List<UserMovieListResponse> listMovieList(String authorization) {
         User user = userSessionService.resolveActiveUser(authorization);
+        List<UserMovieList> lists = userMovieListMapper.findByUserId(user.getId());
         List<UserMovieListItem> items = userMovieListItemMapper.findByUserId(user.getId());
         List<Integer> movieIds = items.stream()
                 .map(UserMovieListItem::getMovieId)
@@ -214,30 +220,70 @@ public class UserService {
             if (movie == null) {
                 continue;
             }
-            responses.add(new UserMovieListItemResponse(item.getId(), movie, item.getNote()));
+            responses.add(new UserMovieListItemResponse(item.getId(), item.getListId(), movie, item.getNote()));
         }
-        return responses;
+        Map<Integer, List<UserMovieListItemResponse>> grouped = responses.stream()
+                .collect(Collectors.groupingBy(UserMovieListItemResponse::listId, LinkedHashMap::new, Collectors.toList()));
+        return lists.stream()
+                .map(list -> new UserMovieListResponse(
+                        list.getId(),
+                        list.getName(),
+                        grouped.getOrDefault(list.getId(), List.of())
+                ))
+                .toList();
+    }
+
+    @Transactional
+    public UserMovieListResponse createMovieList(String authorization, UserMovieListRequest request) {
+        User user = userSessionService.resolveActiveUser(authorization);
+        String name = normalizeListName(request == null ? null : request.name());
+        if (userMovieListMapper.countByUserAndName(user.getId(), name) > 0) {
+            throw PortalExceptions.conflict("片单名称已存在");
+        }
+        UserMovieList list = new UserMovieList();
+        list.setUserId(user.getId());
+        list.setName(name);
+        userMovieListMapper.insert(list);
+        return new UserMovieListResponse(list.getId(), list.getName(), List.of());
+    }
+
+    @Transactional
+    public void deleteMovieList(String authorization, Integer listId) {
+        User user = userSessionService.resolveActiveUser(authorization);
+        if (listId == null) {
+            throw PortalExceptions.badRequest("片单不存在");
+        }
+        UserMovieList list = userMovieListMapper.findByIdAndUserId(listId, user.getId());
+        if (list == null) {
+            throw PortalExceptions.badRequest("片单不存在");
+        }
+        userMovieListItemMapper.deleteByListId(listId);
+        userMovieListMapper.deleteById(listId, user.getId());
     }
 
     @Transactional
     public UserMovieListItemResponse addMovieListItem(String authorization, UserMovieListItemRequest request) {
         User user = userSessionService.resolveActiveUser(authorization);
-        if (request == null || request.movieId() == null) {
+        if (request == null || request.listId() == null || request.movieId() == null) {
             throw PortalExceptions.badRequest("请选择要加入片单的影视");
+        }
+        UserMovieList list = userMovieListMapper.findByIdAndUserId(request.listId(), user.getId());
+        if (list == null) {
+            throw PortalExceptions.badRequest("片单不存在");
         }
         Movie movie = movieMapper.findById(request.movieId());
         if (movie == null) {
             throw PortalExceptions.badRequest("影视不存在");
         }
-        if (userMovieListItemMapper.countByUserAndMovie(user.getId(), request.movieId()) > 0) {
-            throw PortalExceptions.conflict("片单已包含该影视");
+        if (userMovieListItemMapper.countByListAndMovie(request.listId(), request.movieId()) > 0) {
+            throw PortalExceptions.conflict("片单内已包含该影视");
         }
         UserMovieListItem item = new UserMovieListItem();
-        item.setUserId(user.getId());
+        item.setListId(request.listId());
         item.setMovieId(request.movieId());
         item.setNote(normalizeNote(request.note()));
         userMovieListItemMapper.insert(item);
-        return new UserMovieListItemResponse(item.getId(), movie, item.getNote());
+        return new UserMovieListItemResponse(item.getId(), item.getListId(), movie, item.getNote());
     }
 
     @Transactional
@@ -484,6 +530,17 @@ public class UserService {
 
     private String normalizeNote(String note) {
         return normalizeText(note);
+    }
+
+    private String normalizeListName(String name) {
+        String normalized = normalizeText(name);
+        if (normalized.isBlank()) {
+            throw PortalExceptions.badRequest("片单名称不能为空");
+        }
+        if (normalized.length() > 100) {
+            throw PortalExceptions.badRequest("片单名称长度不能超过 100");
+        }
+        return normalized;
     }
 
     private String normalizeText(String value) {

@@ -3,6 +3,8 @@ import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '../stores/authStore'
 import {
   addMovieListItem,
+  createMovieList,
+  deleteMovieList,
   deleteMovieListItem,
   listMovieListItems,
   listMovies,
@@ -12,10 +14,12 @@ import { mapMovie } from '../utils/profileMapping'
 
 const auth = useAuthStore()
 
-const listItems = ref([])
+const movieLists = ref([])
 const listLoading = ref(false)
 const listError = ref('')
 const listSuccess = ref('')
+const newListName = ref('')
+const selectedListId = ref(null)
 
 const catalogMovies = ref([])
 const catalogLoading = ref(false)
@@ -47,13 +51,21 @@ const loadList = async () => {
   listLoading.value = true
   try {
     const response = await listMovieListItems(auth.state.token, auth.state.tokenType)
-    listItems.value = (response || [])
-      .filter((item) => item?.movie)
-      .map((item) => ({
-        id: item.id,
-        note: item.note || '',
-        movie: mapMovie(item.movie),
-      }))
+    movieLists.value = (response || []).map((list) => ({
+      id: list.id,
+      name: list.name || '',
+      items: (list.items || [])
+        .filter((item) => item?.movie)
+        .map((item) => ({
+          id: item.id,
+          listId: item.listId,
+          note: item.note || '',
+          movie: mapMovie(item.movie),
+        })),
+    }))
+    if (!selectedListId.value || !movieLists.value.some((list) => list.id === selectedListId.value)) {
+      selectedListId.value = movieLists.value[0]?.id || null
+    }
   } catch (error) {
     listError.value = error.message || '加载片单失败'
   } finally {
@@ -66,15 +78,39 @@ const resetForm = () => {
   newNote.value = ''
 }
 
+const createList = async () => {
+  if (!auth.state.token || !newListName.value.trim()) return
+  listError.value = ''
+  listSuccess.value = ''
+  listLoading.value = true
+  try {
+    const created = await createMovieList(
+      auth.state.token,
+      { name: newListName.value.trim() },
+      auth.state.tokenType
+    )
+    newListName.value = ''
+    listSuccess.value = '片单已创建'
+    await loadList()
+    if (created?.id) {
+      selectedListId.value = created.id
+    }
+  } catch (error) {
+    listError.value = error.message || '创建片单失败'
+  } finally {
+    listLoading.value = false
+  }
+}
+
 const addItem = async () => {
-  if (!auth.state.token || !newMovieId.value) return
+  if (!auth.state.token || !selectedListId.value || !newMovieId.value) return
   listError.value = ''
   listSuccess.value = ''
   listLoading.value = true
   try {
     await addMovieListItem(
       auth.state.token,
-      { movieId: newMovieId.value, note: newNote.value.trim() },
+      { listId: selectedListId.value, movieId: newMovieId.value, note: newNote.value.trim() },
       auth.state.tokenType
     )
     listSuccess.value = '已加入片单'
@@ -135,6 +171,22 @@ const removeItem = async (itemId) => {
   }
 }
 
+const removeList = async (listId) => {
+  if (!auth.state.token) return
+  listError.value = ''
+  listSuccess.value = ''
+  listLoading.value = true
+  try {
+    await deleteMovieList(auth.state.token, listId, auth.state.tokenType)
+    listSuccess.value = '片单已删除'
+    await loadList()
+  } catch (error) {
+    listError.value = error.message || '删除片单失败'
+  } finally {
+    listLoading.value = false
+  }
+}
+
 onMounted(() => {
   loadCatalog()
   loadList()
@@ -145,11 +197,38 @@ onMounted(() => {
   <div class="page-stack">
     <div class="panel">
       <header>
-        <div>我的片单</div>
+        <div>创建片单</div>
+        <span class="pill">支持多个片单</span>
+      </header>
+      <p class="muted">一个用户可创建多个片单，每个片单内电影不可重复。</p>
+      <div class="form-grid" style="margin-top: 16px">
+        <div class="field">
+          <label>片单名称</label>
+          <input v-model.trim="newListName" placeholder="例如：周末观影、科幻合集" />
+        </div>
+      </div>
+      <div class="form-actions">
+        <button class="primary-btn" type="button" :disabled="listLoading || !newListName" @click="createList">
+          {{ listLoading ? '处理中...' : '创建片单' }}
+        </button>
+      </div>
+      <p v-if="listError" class="alert error">{{ listError }}</p>
+      <p v-if="listSuccess" class="alert success">{{ listSuccess }}</p>
+    </div>
+
+    <div class="panel">
+      <header>
+        <div>添加电影到片单</div>
         <span class="pill">可编辑</span>
       </header>
-      <p class="muted">管理你想收藏的影视清单，支持备注与编辑。</p>
       <div class="form-grid" style="margin-top: 16px">
+        <div class="field">
+          <label>选择片单</label>
+          <select v-model.number="selectedListId" :disabled="listLoading || !movieLists.length">
+            <option value="">选择片单</option>
+            <option v-for="list in movieLists" :key="list.id" :value="list.id">{{ list.name }}</option>
+          </select>
+        </div>
         <div class="field">
           <label>选择影视</label>
           <select v-model.number="newMovieId" :disabled="catalogLoading || !movieOptions.length">
@@ -164,43 +243,60 @@ onMounted(() => {
         </div>
       </div>
       <div class="form-actions">
-        <button class="primary-btn" type="button" :disabled="listLoading || !newMovieId" @click="addItem">
+        <button
+          class="primary-btn"
+          type="button"
+          :disabled="listLoading || !selectedListId || !newMovieId"
+          @click="addItem"
+        >
           {{ listLoading ? '处理中...' : '加入片单' }}
         </button>
         <button class="ghost-btn" type="button" :disabled="listLoading" @click="resetForm">清空</button>
       </div>
-      <p v-if="listError" class="alert error">{{ listError }}</p>
-      <p v-if="listSuccess" class="alert success">{{ listSuccess }}</p>
     </div>
 
     <div class="panel">
       <header>
         <div>片单列表</div>
-        <span class="pill-blue">{{ listItems.length }} 项</span>
+        <span class="pill-blue">{{ movieLists.length }} 个片单</span>
       </header>
       <p v-if="listLoading" class="muted">片单加载中...</p>
-      <ul class="list">
-        <li v-for="item in listItems" :key="item.id" class="list-item">
-          <div class="row">
-            <div class="thumb large" :style="{ backgroundImage: `url(${item.movie.image})` }"></div>
-            <div>
-              <strong>{{ item.movie.title }}</strong>
-              <p class="muted">{{ item.movie.genre }} · {{ item.movie.language }} · {{ item.movie.type }}</p>
-              <p v-if="item.note" class="muted">备注：{{ item.note }}</p>
-              <div v-if="editItemId === item.id" class="inline-form">
-                <input v-model="editNote" placeholder="更新备注" />
-                <button class="ghost-btn tiny" type="button" :disabled="listLoading" @click="saveEdit(item)">保存</button>
-                <button class="ghost-btn tiny" type="button" :disabled="listLoading" @click="cancelEdit">取消</button>
-              </div>
+      <div class="page-stack">
+        <div v-for="list in movieLists" :key="list.id" class="mini-card">
+          <div class="section-head">
+            <h4>{{ list.name }}</h4>
+            <div class="section-actions">
+              <span class="pill-blue">{{ list.items.length }} 项</span>
+              <button class="ghost-btn tiny" type="button" :disabled="listLoading" @click="removeList(list.id)">
+                删除片单
+              </button>
             </div>
           </div>
-          <div class="inline-actions">
-            <button v-if="editItemId !== item.id" class="ghost-btn tiny" type="button" @click="startEdit(item)">编辑</button>
-            <button class="ghost-btn tiny" type="button" :disabled="listLoading" @click="removeItem(item.id)">移除</button>
-          </div>
-        </li>
-      </ul>
-      <p v-if="!listItems.length && !listLoading" class="muted">还没有添加任何影视</p>
+          <ul class="list">
+            <li v-for="item in list.items" :key="item.id" class="list-item">
+              <div class="row">
+                <div class="thumb large" :style="{ backgroundImage: `url(${item.movie.image})` }"></div>
+                <div>
+                  <strong>{{ item.movie.title }}</strong>
+                  <p class="muted">{{ item.movie.genre }} · {{ item.movie.language }} · {{ item.movie.type }}</p>
+                  <p v-if="item.note" class="muted">备注：{{ item.note }}</p>
+                  <div v-if="editItemId === item.id" class="inline-form">
+                    <input v-model="editNote" placeholder="更新备注" />
+                    <button class="ghost-btn tiny" type="button" :disabled="listLoading" @click="saveEdit(item)">保存</button>
+                    <button class="ghost-btn tiny" type="button" :disabled="listLoading" @click="cancelEdit">取消</button>
+                  </div>
+                </div>
+              </div>
+              <div class="inline-actions">
+                <button v-if="editItemId !== item.id" class="ghost-btn tiny" type="button" @click="startEdit(item)">编辑</button>
+                <button class="ghost-btn tiny" type="button" :disabled="listLoading" @click="removeItem(item.id)">移除</button>
+              </div>
+            </li>
+          </ul>
+          <p v-if="!list.items.length" class="muted">该片单暂无影视</p>
+        </div>
+      </div>
+      <p v-if="!movieLists.length && !listLoading" class="muted">还没有创建任何片单</p>
     </div>
   </div>
 </template>

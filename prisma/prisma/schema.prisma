@@ -172,7 +172,7 @@ model User {
 
   userCustomMovies UserCustomMovie[]
 
-  userMovieListItems UserMovieListItem[]
+  userMovieLists UserMovieList[]
 
   userSearchHistories UserSearchHistory[]
 }
@@ -292,17 +292,31 @@ model UserCustomMovie {
   user User @relation(fields: [user_id], references: [id])
 }
 
-model UserMovieListItem {
+model UserMovieList {
   id Int @id @default(autoincrement())
   user_id Int
-  movie_id Int
-  note String @db.Text
+  name String @db.VarChar(255)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [user_id], references: [id])
 
-  @@unique([user_id, movie_id])
+  items UserMovieListItem[]
+
+  @@unique([user_id, name])
+}
+
+model UserMovieListItem {
+  id Int @id @default(autoincrement())
+  list_id Int
+  movie_id Int
+  note String @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  list UserMovieList @relation(fields: [list_id], references: [id])
+
+  @@unique([list_id, movie_id])
 }
 
 model UserSearchHistory {

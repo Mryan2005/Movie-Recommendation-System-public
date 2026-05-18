@@ -54,7 +54,7 @@ const loadLatestMovies = async () => {
   latestError.value = ''
   latestLoading.value = true
   try {
-    const data = await listLatestMovies(10)
+    const data = await listLatestMovies()
     latestMovies.value = (data || []).map(mapMovie)
   } catch (error) {
     latestError.value = error.message || '加载最新上映影视失败'
@@ -90,7 +90,7 @@ onMounted(() => {
       </div>
       <div class="panel">
         <header>
-          <div>最新上映 Top 10</div>
+          <div>最新上映 Top 3</div>
           <span class="pill">按上映日期排序</span>
         </header>
         <p v-if="latestLoading" class="muted">加载中...</p>

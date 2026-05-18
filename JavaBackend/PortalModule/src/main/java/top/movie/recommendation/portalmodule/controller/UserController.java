@@ -20,8 +20,10 @@ import top.movie.recommendation.portalmodule.dto.FavoriteIdsRequest;
 import top.movie.recommendation.portalmodule.dto.PageResponse;
 import top.movie.recommendation.portalmodule.dto.PublicUserProfile;
 import top.movie.recommendation.portalmodule.dto.UserHomepageResponse;
+import top.movie.recommendation.portalmodule.dto.UserMovieListRequest;
 import top.movie.recommendation.portalmodule.dto.UserMovieListItemRequest;
 import top.movie.recommendation.portalmodule.dto.UserMovieListItemResponse;
+import top.movie.recommendation.portalmodule.dto.UserMovieListResponse;
 import top.movie.recommendation.portalmodule.dto.UserMovieListItemUpdateRequest;
 import top.movie.recommendation.portalmodule.dto.UserPreferenceRequest;
 import top.movie.recommendation.portalmodule.dto.UserPreferenceResponse;
@@ -90,9 +92,24 @@ public class UserController {
     }
 
     @GetMapping("/me/movie-list")
-    public ApiResponse<List<UserMovieListItemResponse>> listMovieList(
+    public ApiResponse<List<UserMovieListResponse>> listMovieList(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         return ApiResponse.ok(userService.listMovieList(authorization));
+    }
+
+    @PostMapping("/me/movie-lists")
+    public ApiResponse<UserMovieListResponse> createMovieList(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody UserMovieListRequest request) {
+        return ApiResponse.ok("片单已创建", userService.createMovieList(authorization, request));
+    }
+
+    @DeleteMapping("/me/movie-lists/{listId}")
+    public ApiResponse<Void> deleteMovieList(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @PathVariable Integer listId) {
+        userService.deleteMovieList(authorization, listId);
+        return ApiResponse.ok("片单已删除", null);
     }
 
     @PostMapping("/me/movie-list")

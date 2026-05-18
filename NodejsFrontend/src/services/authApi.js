@@ -109,6 +109,19 @@ export const listMovieListItems = (token, tokenType) =>
     tokenType,
   })
 
+export const createMovieList = (token, payload, tokenType) =>
+  requestWithAuth('/api/users/me/movie-lists', token, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    tokenType,
+  })
+
+export const deleteMovieList = (token, listId, tokenType) =>
+  requestWithAuth(`/api/users/me/movie-lists/${listId}`, token, {
+    method: 'DELETE',
+    tokenType,
+  })
+
 export const addMovieListItem = (token, payload, tokenType) =>
   requestWithAuth('/api/users/me/movie-list', token, {
     method: 'POST',
@@ -170,8 +183,7 @@ export const listMovies = (page = 1, size = 20, keywordOrFilters = '') => {
   return request(`/api/movies?${query}`, { method: 'GET' })
 }
 
-export const listLatestMovies = (size = 10) =>
-  request(`/api/movies/latest?${buildQuery({ size })}`, { method: 'GET' })
+export const listLatestMovies = () => request('/api/movies/latest', { method: 'GET' })
 
 export const getMovie = (id) => request(`/api/movies/${id}`, { method: 'GET' })
 
