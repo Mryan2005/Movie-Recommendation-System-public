@@ -8,6 +8,8 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 import top.movie.recommendation.portalmodule.model.User;
 
+import java.util.List;
+
 @Mapper
 public interface UserMapper {
 
@@ -25,7 +27,7 @@ public interface UserMapper {
                 updatedAt,
                 city,
                 personal_signature AS personalSignature,
-                isDeleted AS isDeleted,
+                isDeleted,
                 self_introduction AS selfIntroduction
             FROM `User`
             WHERE isDeleted = false
@@ -154,10 +156,10 @@ public interface UserMapper {
             LIMIT #{limit} OFFSET #{offset}
             </script>
             """)
-    java.util.List<User> searchPublicUsers(@Param("keyword") String keyword,
-                                           @Param("city") String city,
-                                           @Param("offset") int offset,
-                                           @Param("limit") int limit);
+    List<User> searchPublicUsers(@Param("keyword") String keyword,
+                                 @Param("city") String city,
+                                 @Param("offset") int offset,
+                                 @Param("limit") int limit);
 
     @Select("""
             <script>
