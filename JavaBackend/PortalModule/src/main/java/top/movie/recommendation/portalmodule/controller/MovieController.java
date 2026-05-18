@@ -11,6 +11,8 @@ import top.movie.recommendation.portalmodule.dto.PageResponse;
 import top.movie.recommendation.portalmodule.model.Movie;
 import top.movie.recommendation.portalmodule.service.CatalogService;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/movies")
 @RequiredArgsConstructor
@@ -22,11 +24,24 @@ public class MovieController {
     public ApiResponse<PageResponse<Movie>> listMovies(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size,
-            @RequestParam(required = false) String keyword) {
-        if (keyword != null && !keyword.trim().isEmpty()) {
-            return ApiResponse.ok(catalogService.searchMovies(keyword.trim(), page, size));
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String genre,
+            @RequestParam(required = false) String language,
+            @RequestParam(required = false) String mainType,
+            @RequestParam(required = false) String releaseYear) {
+        if ((keyword != null && !keyword.trim().isEmpty())
+                || (genre != null && !genre.trim().isEmpty())
+                || (language != null && !language.trim().isEmpty())
+                || (mainType != null && !mainType.trim().isEmpty())
+                || (releaseYear != null && !releaseYear.trim().isEmpty())) {
+            return ApiResponse.ok(catalogService.searchMovies(keyword, genre, language, mainType, releaseYear, page, size));
         }
         return ApiResponse.ok(catalogService.listMovies(page, size));
+    }
+
+    @GetMapping("/latest")
+    public ApiResponse<List<Movie>> latestMovies(@RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.ok(catalogService.latestReleasedMovies(size));
     }
 
     @GetMapping("/{id}")

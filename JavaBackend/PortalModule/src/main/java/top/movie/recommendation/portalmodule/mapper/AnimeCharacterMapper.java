@@ -19,6 +19,12 @@ public interface AnimeCharacterMapper {
     @Select("SELECT COUNT(*) FROM `AnimeCharacter`")
     long countAll();
 
+    @Select("SELECT * FROM `AnimeCharacter` WHERE name LIKE CONCAT('%', #{keyword}, '%') ORDER BY id DESC LIMIT #{limit} OFFSET #{offset}")
+    List<AnimeCharacter> searchByName(@Param("keyword") String keyword, @Param("offset") int offset, @Param("limit") int limit);
+
+    @Select("SELECT COUNT(*) FROM `AnimeCharacter` WHERE name LIKE CONCAT('%', #{keyword}, '%')")
+    long countByKeyword(@Param("keyword") String keyword);
+
     @Select("""
             <script>
             SELECT id FROM `AnimeCharacter`

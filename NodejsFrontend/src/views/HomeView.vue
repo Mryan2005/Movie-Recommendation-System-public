@@ -1,164 +1,170 @@
 <script setup>
-import { nextTick, ref } from 'vue'
-import { RouterLink } from 'vue-router'
-import ActorDetailView from './ActorDetailView.vue'
-import { defaultActor, getActorDetail } from '../data/actorProfiles'
+import { computed, onMounted, ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import { listActors, listAnimeCharacters, listLatestMovies, listMovies, listUsers } from '../services/authApi'
+import { mapActor, mapCharacter, mapMovie } from '../utils/profileMapping'
 
-const featured = [
-  { title: '沙丘2', score: 9.1, tags: ['科幻', '史诗', 'IMAX'] },
-  { title: '奥本海默', score: 8.9, tags: ['传记', '剧情', '诺兰'] },
-  { title: '瞬息全宇宙', score: 8.7, tags: ['奇幻', '动作', '家庭'] },
-]
+const router = useRouter()
+const homeQuery = ref('')
+const searching = ref(false)
+const searchError = ref('')
+const hasSearched = ref(false)
 
-const picks = [
-  { name: '心理惊悚', count: 24, desc: '紧张刺激的反转故事' },
-  { name: '治愈喜剧', count: 18, desc: '轻松放松的周末时光' },
-  { name: '奥斯卡获奖', count: 12, desc: '高口碑电影合集' },
-  { name: '国片精选', count: 8, desc: '近年国产佳作盘点' },
-]
+const movieResults = ref([])
+const characterResults = ref([])
+const actorResults = ref([])
+const userResults = ref([])
 
-const actors = [
-  { name: '蒂莫西·柴勒梅德', role: '保罗·厄崔迪', film: '沙丘2' },
-  { name: '小罗伯特·唐尼', role: '路易斯·施特劳斯', film: '奥本海默' },
-  { name: '杨紫琼', role: '秀莲', film: '瞬息全宇宙' },
-]
+const latestMovies = ref([])
+const latestLoading = ref(false)
+const latestError = ref('')
 
-const showActorDetail = ref(false)
-const selectedActor = ref(null)
-const actorError = ref('')
-const lastActorButton = ref(null)
+const canSearch = computed(() => Boolean(homeQuery.value.trim()))
 
-const openActorDetail = (actorName, event) => {
-  const detail = getActorDetail(actorName)
-  if (!detail) {
-    actorError.value = '未找到该演员的资料'
-    return
+const doSearch = async () => {
+  const keyword = homeQuery.value.trim()
+  if (!keyword) return
+  hasSearched.value = true
+  searchError.value = ''
+  searching.value = true
+  try {
+    const [moviesPage, charactersPage, actorsPage, usersPage] = await Promise.all([
+      listMovies(1, 5, { keyword }),
+      listAnimeCharacters(1, 5, keyword),
+      listActors(1, 5, keyword),
+      listUsers(1, 5, { keyword }),
+    ])
+    movieResults.value = (moviesPage?.items || []).map(mapMovie)
+    characterResults.value = (charactersPage?.items || []).map(mapCharacter)
+    actorResults.value = (actorsPage?.items || []).map(mapActor)
+    userResults.value = usersPage?.items || []
+  } catch (error) {
+    searchError.value = error.message || '搜索失败，请稍后重试'
+  } finally {
+    searching.value = false
   }
-  actorError.value = ''
-  lastActorButton.value = event?.currentTarget || null
-  selectedActor.value = detail
-  showActorDetail.value = true
 }
 
-const closeActorDetail = () => {
-  showActorDetail.value = false
-  selectedActor.value = null
-  nextTick(() => {
-    lastActorButton.value?.focus?.()
-  })
+const gotoSearchPage = () => {
+  const q = homeQuery.value.trim()
+  router.push({ name: 'search', query: q ? { q } : {} })
 }
+
+const loadLatestMovies = async () => {
+  latestError.value = ''
+  latestLoading.value = true
+  try {
+    const data = await listLatestMovies(10)
+    latestMovies.value = (data || []).map(mapMovie)
+  } catch (error) {
+    latestError.value = error.message || '加载最新上映影视失败'
+  } finally {
+    latestLoading.value = false
+  }
+}
+
+onMounted(() => {
+  loadLatestMovies()
+})
 </script>
 
 <template>
   <div class="page-stack">
     <div class="hero-card">
       <div>
-        <p class="chip">AI 推荐 · 影院热映</p>
-        <h1 class="hero-title">探索你的下一部高分电影</h1>
-        <p class="hero-sub">
-          基于你喜欢的题材、演员和观影记录，给出个性化的电影推荐。开启沉浸式的观影旅程。
-        </p>
+        <p class="chip">AI 推荐 · 首页搜索</p>
+        <h1 class="hero-title">搜索电影、角色、演员和其他用户</h1>
+        <p class="hero-sub">可先在首页快速搜索，也可进入搜索页使用高级筛选。</p>
         <div class="search-bar">
           <span class="chip">🔍</span>
-          <input placeholder="搜索电影、演员或标签..." />
-          <a class="primary-btn" href="#hot">发现热榜</a>
-        </div>
-        <div class="tag-row">
-          <span class="chip">🔥 科幻</span>
-          <span class="chip">🎭 剧情</span>
-          <span class="chip">🕵️‍♀️ 悬疑</span>
+          <input
+            v-model.trim="homeQuery"
+            placeholder="输入关键词：电影名 / 角色名 / 演员名 / 用户名"
+            @keyup.enter="doSearch"
+          />
+          <button class="primary-btn" type="button" :disabled="searching || !canSearch" @click="doSearch">
+            {{ searching ? '搜索中...' : '搜索' }}
+          </button>
+          <button class="ghost-btn" type="button" @click="gotoSearchPage">高级搜索</button>
         </div>
       </div>
       <div class="panel">
         <header>
-          <div>今日精选</div>
-          <span class="pill">高分必看</span>
+          <div>最新上映 Top 10</div>
+          <span class="pill">按上映日期排序</span>
         </header>
-        <ul class="list">
-          <li v-for="item in featured" :key="item.title" class="list-item">
-            <div>
-              <div class="row">
-                <strong>{{ item.title }}</strong>
-                <span class="pill-blue">评分 {{ item.score }}</span>
+        <p v-if="latestLoading" class="muted">加载中...</p>
+        <p v-else-if="latestError" class="alert error">{{ latestError }}</p>
+        <ul v-else class="list">
+          <li v-for="movie in latestMovies" :key="movie.id" class="list-item">
+            <RouterLink :to="`/movie/${movie.id}`" class="row latest-row">
+              <div class="thumb small" :style="{ backgroundImage: `url(${movie.image})` }"></div>
+              <div>
+                <strong>{{ movie.title }}</strong>
+                <p class="muted">{{ movie.year || '未知年份' }} · {{ movie.type || '未知类型' }}</p>
               </div>
-              <div class="tag-row">
-                <span v-for="tag in item.tags" :key="tag" class="tag">{{ tag }}</span>
-              </div>
-            </div>
-            <span class="status-dot success"></span>
+            </RouterLink>
           </li>
         </ul>
       </div>
     </div>
 
-    <div id="hot" class="section-title">
-      <div>
-        <h2>热门推荐</h2>
-        <p>根据口碑、热度与个性偏好实时刷新</p>
-      </div>
-      <RouterLink class="ghost-btn" to="/login">登录后同步我的偏好</RouterLink>
-    </div>
-
-    <div class="card-grid">
-      <div v-for="pick in picks" :key="pick.name" class="panel">
-        <header>
-          <span>{{ pick.name }}</span>
-          <span class="pill">{{ pick.count }} 部</span>
-        </header>
-        <p>{{ pick.desc }}</p>
-        <div class="tag-row">
-          <span class="tag">智能排序</span>
-          <span class="tag">相似口味</span>
-        </div>
-      </div>
-    </div>
-
     <div class="section-title">
       <div>
-        <h2>演员关注</h2>
-        <p>你关注的角色与演员动态</p>
+        <h2>首页搜索结果</h2>
+        <p v-if="hasSearched">关键词：{{ homeQuery }}</p>
+        <p v-else>输入关键词后点击搜索</p>
       </div>
-      <RouterLink class="link" to="/profile">管理我的清单</RouterLink>
+      <RouterLink class="ghost-btn" :to="{ name: 'search', query: homeQuery ? { q: homeQuery } : {} }">
+        打开搜索页
+      </RouterLink>
     </div>
 
-    <div class="card-grid">
-      <div v-for="actor in actors" :key="actor.name" class="panel">
-        <header>
-          <span>{{ actor.name }}</span>
-          <span class="pill">{{ actor.film }}</span>
-        </header>
-        <p>代表角色：{{ actor.role }}</p>
-        <div class="tag-row">
-          <span class="tag">关注</span>
-          <span class="tag">订阅新片</span>
-          <button
-            class="tag link"
-            type="button"
-            :aria-label="`查看${actor.name}的演员资料`"
-            aria-haspopup="dialog"
-            @click="openActorDetail(actor.name, $event)"
-          >
-            演员资料
-          </button>
-        </div>
+    <p v-if="searchError" class="alert error">{{ searchError }}</p>
+
+    <div v-if="hasSearched" class="card-grid">
+      <div class="panel">
+        <header><span>影视</span><span class="pill-blue">{{ movieResults.length }}</span></header>
+        <ul class="list">
+          <li v-for="item in movieResults" :key="item.id" class="list-item">
+            <RouterLink :to="`/movie/${item.id}`">{{ item.title }}</RouterLink>
+          </li>
+        </ul>
+        <p v-if="!movieResults.length" class="muted">无匹配影视</p>
+      </div>
+      <div class="panel">
+        <header><span>角色</span><span class="pill-blue">{{ characterResults.length }}</span></header>
+        <ul class="list">
+          <li v-for="item in characterResults" :key="item.id" class="list-item">
+            <RouterLink :to="`/role/${item.id}`">{{ item.name }}</RouterLink>
+          </li>
+        </ul>
+        <p v-if="!characterResults.length" class="muted">无匹配角色</p>
+      </div>
+      <div class="panel">
+        <header><span>演员</span><span class="pill-blue">{{ actorResults.length }}</span></header>
+        <ul class="list">
+          <li v-for="item in actorResults" :key="item.id" class="list-item">
+            <RouterLink :to="`/actor/${item.id}`">{{ item.name }}</RouterLink>
+          </li>
+        </ul>
+        <p v-if="!actorResults.length" class="muted">无匹配演员</p>
+      </div>
+      <div class="panel">
+        <header><span>用户</span><span class="pill-blue">{{ userResults.length }}</span></header>
+        <ul class="list">
+          <li v-for="item in userResults" :key="item.id" class="list-item">
+            <RouterLink :to="`/users/${item.id}`">{{ item.nickname || item.username }}</RouterLink>
+          </li>
+        </ul>
+        <p v-if="!userResults.length" class="muted">无匹配用户</p>
       </div>
     </div>
-
-    <p v-if="actorError" class="actor-error" role="alert">{{ actorError }}</p>
-
-    <ActorDetailView
-      v-if="showActorDetail && selectedActor"
-      :actor="selectedActor"
-      inline
-      @close="closeActorDetail"
-    />
   </div>
 </template>
 
 <style scoped>
-.actor-error {
-  margin: 12px 0;
-  color: var(--danger);
-  font-weight: 600;
+.latest-row {
+  flex: 1;
 }
 </style>

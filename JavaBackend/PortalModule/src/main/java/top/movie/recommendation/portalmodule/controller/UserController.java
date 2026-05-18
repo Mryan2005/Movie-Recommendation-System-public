@@ -12,10 +12,13 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import top.movie.recommendation.portalmodule.dto.ApiResponse;
 import top.movie.recommendation.portalmodule.dto.ChangePasswordRequest;
 import top.movie.recommendation.portalmodule.dto.FavoriteIdsRequest;
+import top.movie.recommendation.portalmodule.dto.PageResponse;
+import top.movie.recommendation.portalmodule.dto.PublicUserProfile;
 import top.movie.recommendation.portalmodule.dto.UserHomepageResponse;
 import top.movie.recommendation.portalmodule.dto.UserMovieListItemRequest;
 import top.movie.recommendation.portalmodule.dto.UserMovieListItemResponse;
@@ -24,6 +27,7 @@ import top.movie.recommendation.portalmodule.dto.UserPreferenceRequest;
 import top.movie.recommendation.portalmodule.dto.UserPreferenceResponse;
 import top.movie.recommendation.portalmodule.dto.UserProfile;
 import top.movie.recommendation.portalmodule.dto.UserSettingsRequest;
+import top.movie.recommendation.portalmodule.service.CatalogService;
 import top.movie.recommendation.portalmodule.service.UserService;
 
 import java.util.List;
@@ -34,11 +38,21 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
+    private final CatalogService catalogService;
 
     @GetMapping("/me")
     public ApiResponse<UserProfile> currentUser(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         return ApiResponse.ok(userService.currentUser(authorization));
+    }
+
+    @GetMapping("/search")
+    public ApiResponse<PageResponse<PublicUserProfile>> searchUsers(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String city) {
+        return ApiResponse.ok(catalogService.searchUsers(keyword, city, page, size));
     }
 
     @PatchMapping("/me/settings")

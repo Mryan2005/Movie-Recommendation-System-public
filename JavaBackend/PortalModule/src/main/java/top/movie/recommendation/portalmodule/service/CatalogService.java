@@ -3,13 +3,16 @@ package top.movie.recommendation.portalmodule.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import top.movie.recommendation.portalmodule.dto.PageResponse;
+import top.movie.recommendation.portalmodule.dto.PublicUserProfile;
 import top.movie.recommendation.portalmodule.exception.PortalExceptions;
 import top.movie.recommendation.portalmodule.mapper.ActorMapper;
 import top.movie.recommendation.portalmodule.mapper.AnimeCharacterMapper;
 import top.movie.recommendation.portalmodule.mapper.MovieMapper;
+import top.movie.recommendation.portalmodule.mapper.UserMapper;
 import top.movie.recommendation.portalmodule.model.Actor;
 import top.movie.recommendation.portalmodule.model.AnimeCharacter;
 import top.movie.recommendation.portalmodule.model.Movie;
+import top.movie.recommendation.portalmodule.model.User;
 
 import java.util.List;
 
@@ -22,6 +25,7 @@ public class CatalogService {
     private final MovieMapper movieMapper;
     private final AnimeCharacterMapper animeCharacterMapper;
     private final ActorMapper actorMapper;
+    private final UserMapper userMapper;
 
     public PageResponse<Movie> listMovies(int page, int size) {
         int limitedSize = normalizeSize(size);
@@ -37,6 +41,39 @@ public class CatalogService {
         List<Movie> items = movieMapper.searchByTitle(keyword, offset, limitedSize);
         long total = movieMapper.countByKeyword(keyword);
         return new PageResponse<>(items, total, page, limitedSize);
+    }
+
+    public PageResponse<Movie> searchMovies(String keyword,
+                                            String genre,
+                                            String language,
+                                            String mainType,
+                                            String releaseYear,
+                                            int page,
+                                            int size) {
+        int limitedSize = normalizeSize(size);
+        int offset = normalizeOffset(page, limitedSize);
+        List<Movie> items = movieMapper.searchWithFilters(
+                normalizeQuery(keyword),
+                normalizeQuery(genre),
+                normalizeQuery(language),
+                normalizeQuery(mainType),
+                normalizeQuery(releaseYear),
+                offset,
+                limitedSize
+        );
+        long total = movieMapper.countWithFilters(
+                normalizeQuery(keyword),
+                normalizeQuery(genre),
+                normalizeQuery(language),
+                normalizeQuery(mainType),
+                normalizeQuery(releaseYear)
+        );
+        return new PageResponse<>(items, total, page, limitedSize);
+    }
+
+    public List<Movie> latestReleasedMovies(int size) {
+        int limitedSize = normalizeSize(size);
+        return movieMapper.findLatestReleased(limitedSize);
     }
 
     public Movie movieDetail(Integer id) {
@@ -55,6 +92,14 @@ public class CatalogService {
         return new PageResponse<>(items, total, page, limitedSize);
     }
 
+    public PageResponse<AnimeCharacter> searchAnimeCharacters(String keyword, int page, int size) {
+        int limitedSize = normalizeSize(size);
+        int offset = normalizeOffset(page, limitedSize);
+        List<AnimeCharacter> items = animeCharacterMapper.searchByName(normalizeQuery(keyword), offset, limitedSize);
+        long total = animeCharacterMapper.countByKeyword(normalizeQuery(keyword));
+        return new PageResponse<>(items, total, page, limitedSize);
+    }
+
     public AnimeCharacter animeCharacterDetail(Integer id) {
         AnimeCharacter character = animeCharacterMapper.findById(id);
         if (character == null) {
@@ -68,6 +113,23 @@ public class CatalogService {
         int offset = normalizeOffset(page, limitedSize);
         List<Actor> items = actorMapper.findPage(offset, limitedSize);
         long total = actorMapper.countAll();
+        return new PageResponse<>(items, total, page, limitedSize);
+    }
+
+    public PageResponse<Actor> searchActors(String keyword, int page, int size) {
+        int limitedSize = normalizeSize(size);
+        int offset = normalizeOffset(page, limitedSize);
+        List<Actor> items = actorMapper.searchByName(normalizeQuery(keyword), offset, limitedSize);
+        long total = actorMapper.countByKeyword(normalizeQuery(keyword));
+        return new PageResponse<>(items, total, page, limitedSize);
+    }
+
+    public PageResponse<PublicUserProfile> searchUsers(String keyword, String city, int page, int size) {
+        int limitedSize = normalizeSize(size);
+        int offset = normalizeOffset(page, limitedSize);
+        List<User> users = userMapper.searchPublicUsers(normalizeQuery(keyword), normalizeQuery(city), offset, limitedSize);
+        long total = userMapper.countPublicUsers(normalizeQuery(keyword), normalizeQuery(city));
+        List<PublicUserProfile> items = users.stream().map(PublicUserProfile::from).toList();
         return new PageResponse<>(items, total, page, limitedSize);
     }
 
@@ -91,5 +153,13 @@ public class CatalogService {
             throw PortalExceptions.badRequest("页码必须大于 0");
         }
         return (page - 1) * size;
+    }
+
+    private String normalizeQuery(String query) {
+        if (query == null) {
+            return null;
+        }
+        String trimmed = query.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

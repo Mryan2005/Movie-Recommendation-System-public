@@ -66,6 +66,7 @@ onBeforeUnmount(() => {
       </RouterLink>
       <nav class="main-nav">
         <RouterLink to="/">首页</RouterLink>
+        <RouterLink to="/search">搜索</RouterLink>
       </nav>
         <div class="actions">
           <div ref="dropdownRef" class="dropdown">
@@ -96,6 +97,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="footer-links">
         <RouterLink to="/">主页</RouterLink>
+        <RouterLink to="/search">搜索</RouterLink>
         <RouterLink to="/profile">个人中心</RouterLink>
         <RouterLink to="/movie-list">我的片单</RouterLink>
         <RouterLink to="/settings">设置</RouterLink>

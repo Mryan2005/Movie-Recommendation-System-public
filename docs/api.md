@@ -451,9 +451,17 @@ JWT 为无状态认证，服务端不保存会话；前端收到成功响应后�
 }
 ```
 
-### 电影列表
+### 电影列表 / 搜索 / 高级搜索
 
-`GET /api/movies?page=1&size=20`
+`GET /api/movies?page=1&size=20&keyword=&genre=&language=&mainType=&releaseYear=`
+
+查询参数（均为可选）：
+
+- `keyword`：按电影标题模糊搜索
+- `genre`：按题材模糊筛选
+- `language`：按语种模糊筛选
+- `mainType`：按主类型（电影/电视剧/动漫）模糊筛选
+- `releaseYear`：按上映年份前缀筛选（如 `2025`）
 
 成功响应：
 
@@ -475,21 +483,68 @@ JWT 为无状态认证，服务端不保存会话；前端收到成功响应后�
 
 `GET /api/movies/{id}`
 
-### 角色列表
+### 最新上映影视 Top N
 
-`GET /api/anime-characters?page=1&size=20`
+`GET /api/movies/latest?size=10`
+
+按 `release_premiere` 倒序返回最新上映影视，默认返回 10 条。
+
+### 角色列表 / 搜索
+
+`GET /api/anime-characters?page=1&size=20&keyword=`
+
+`keyword` 为可选，按角色名称模糊搜索。
 
 ### 角色详情
 
 `GET /api/anime-characters/{id}`
 
-### 演员列表
+### 演员列表 / 搜索
 
-`GET /api/actors?page=1&size=20`
+`GET /api/actors?page=1&size=20&keyword=`
+
+`keyword` 为可选，按演员名称模糊搜索。
 
 ### 演员详情
 
 `GET /api/actors/{id}`
+
+### 用户搜索
+
+`GET /api/users/search?page=1&size=20&keyword=&city=`
+
+查询参数（可选）：
+
+- `keyword`：按用户名、昵称、邮箱模糊搜索
+- `city`：按城市模糊筛选
+
+成功响应：
+
+```json
+{
+  "success": true,
+  "code": 0,
+  "message": "success",
+  "data": {
+    "items": [
+      {
+        "id": 1,
+        "username": "tester",
+        "nickname": "tester",
+        "sex": 0,
+        "age": 20,
+        "avatar": "",
+        "city": "Shanghai",
+        "personalSignature": "hello",
+        "selfIntroduction": "about me"
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "size": 20
+  }
+}
+```
 
 # 管理后台 API
 

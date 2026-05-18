@@ -12,6 +12,7 @@ const MovieDetailView = () => import('../views/MovieDetailView.vue')
 const RoleDetailView = () => import('../views/RoleDetailView.vue')
 const MovieListView = () => import('../views/MovieListView.vue')
 const UserHomeView = () => import('../views/UserHomeView.vue')
+const SearchView = () => import('../views/SearchView.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -20,6 +21,7 @@ const router = createRouter({
   },
   routes: [
     { path: '/', name: 'home', component: HomeView },
+    { path: '/search', name: 'search', component: SearchView },
     { path: '/login', name: 'login', component: LoginView, meta: { guestOnly: true } },
     { path: '/register', name: 'register', component: RegisterView, meta: { guestOnly: true } },
     { path: '/forgot-password', name: 'forgot', component: ForgotPasswordView },

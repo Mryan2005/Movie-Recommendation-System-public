@@ -120,4 +120,61 @@ public interface UserMapper {
               AND isDeleted = false
             """)
     int updatePassword(@Param("id") Integer id, @Param("password") String password);
+
+    @Select("""
+            <script>
+            SELECT
+                id,
+                username,
+                nickname,
+                password,
+                email,
+                sex,
+                age,
+                avatar,
+                createdAt,
+                updatedAt,
+                city,
+                personal_signature AS personalSignature,
+                isDeleted AS isDeleted,
+                self_introduction AS selfIntroduction
+            FROM `User`
+            <where>
+                isDeleted = false
+                <if test="keyword != null and keyword != ''">
+                    AND (username LIKE CONCAT('%', #{keyword}, '%')
+                        OR nickname LIKE CONCAT('%', #{keyword}, '%')
+                        OR email LIKE CONCAT('%', #{keyword}, '%'))
+                </if>
+                <if test="city != null and city != ''">
+                    AND city LIKE CONCAT('%', #{city}, '%')
+                </if>
+            </where>
+            ORDER BY id DESC
+            LIMIT #{limit} OFFSET #{offset}
+            </script>
+            """)
+    java.util.List<User> searchPublicUsers(@Param("keyword") String keyword,
+                                           @Param("city") String city,
+                                           @Param("offset") int offset,
+                                           @Param("limit") int limit);
+
+    @Select("""
+            <script>
+            SELECT COUNT(*)
+            FROM `User`
+            <where>
+                isDeleted = false
+                <if test="keyword != null and keyword != ''">
+                    AND (username LIKE CONCAT('%', #{keyword}, '%')
+                        OR nickname LIKE CONCAT('%', #{keyword}, '%')
+                        OR email LIKE CONCAT('%', #{keyword}, '%'))
+                </if>
+                <if test="city != null and city != ''">
+                    AND city LIKE CONCAT('%', #{city}, '%')
+                </if>
+            </where>
+            </script>
+            """)
+    long countPublicUsers(@Param("keyword") String keyword, @Param("city") String city);
 }

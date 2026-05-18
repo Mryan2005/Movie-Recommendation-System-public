@@ -150,17 +150,40 @@ export const updateFavoriteActors = (token, ids, tokenType) =>
     tokenType,
   })
 
-export const listMovies = (page = 1, size = 20, keyword = '') =>
-  request(`/api/movies?page=${page}&size=${size}${keyword ? `&keyword=${encodeURIComponent(keyword)}` : ''}`, { method: 'GET' })
+const buildQuery = (params) => {
+  const query = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === undefined || value === null) return
+    const text = String(value).trim()
+    if (!text) return
+    query.set(key, text)
+  })
+  return query.toString()
+}
+
+export const listMovies = (page = 1, size = 20, keywordOrFilters = '') => {
+  const filters =
+    typeof keywordOrFilters === 'string'
+      ? { keyword: keywordOrFilters }
+      : (keywordOrFilters ?? {})
+  const query = buildQuery({ page, size, ...filters })
+  return request(`/api/movies?${query}`, { method: 'GET' })
+}
+
+export const listLatestMovies = (size = 10) =>
+  request(`/api/movies/latest?${buildQuery({ size })}`, { method: 'GET' })
 
 export const getMovie = (id) => request(`/api/movies/${id}`, { method: 'GET' })
 
-export const listAnimeCharacters = (page = 1, size = 20) =>
-  request(`/api/anime-characters?page=${page}&size=${size}`, { method: 'GET' })
+export const listAnimeCharacters = (page = 1, size = 20, keyword = '') =>
+  request(`/api/anime-characters?${buildQuery({ page, size, keyword })}`, { method: 'GET' })
 
 export const getAnimeCharacter = (id) => request(`/api/anime-characters/${id}`, { method: 'GET' })
 
-export const listActors = (page = 1, size = 20) =>
-  request(`/api/actors?page=${page}&size=${size}`, { method: 'GET' })
+export const listActors = (page = 1, size = 20, keyword = '') =>
+  request(`/api/actors?${buildQuery({ page, size, keyword })}`, { method: 'GET' })
 
 export const getActor = (id) => request(`/api/actors/${id}`, { method: 'GET' })
+
+export const listUsers = (page = 1, size = 20, options = {}) =>
+  request(`/api/users/search?${buildQuery({ page, size, ...options })}`, { method: 'GET' })

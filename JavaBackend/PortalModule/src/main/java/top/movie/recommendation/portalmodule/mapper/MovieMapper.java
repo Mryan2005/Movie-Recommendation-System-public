@@ -54,4 +54,67 @@ public interface MovieMapper {
 
     @Select("SELECT COUNT(*) FROM `Movie` WHERE title LIKE CONCAT('%', #{keyword}, '%')")
     long countByKeyword(@Param("keyword") String keyword);
+
+    @Select("""
+            <script>
+            SELECT * FROM `Movie`
+            <where>
+                <if test="keyword != null and keyword != ''">
+                    AND title LIKE CONCAT('%', #{keyword}, '%')
+                </if>
+                <if test="genre != null and genre != ''">
+                    AND genre LIKE CONCAT('%', #{genre}, '%')
+                </if>
+                <if test="language != null and language != ''">
+                    AND language LIKE CONCAT('%', #{language}, '%')
+                </if>
+                <if test="mainType != null and mainType != ''">
+                    AND mainType LIKE CONCAT('%', #{mainType}, '%')
+                </if>
+                <if test="releaseYear != null and releaseYear != ''">
+                    AND releasePremiere LIKE CONCAT(#{releaseYear}, '%')
+                </if>
+            </where>
+            ORDER BY releasePremiere DESC, id DESC
+            LIMIT #{limit} OFFSET #{offset}
+            </script>
+            """)
+    List<Movie> searchWithFilters(@Param("keyword") String keyword,
+                                  @Param("genre") String genre,
+                                  @Param("language") String language,
+                                  @Param("mainType") String mainType,
+                                  @Param("releaseYear") String releaseYear,
+                                  @Param("offset") int offset,
+                                  @Param("limit") int limit);
+
+    @Select("""
+            <script>
+            SELECT COUNT(*) FROM `Movie`
+            <where>
+                <if test="keyword != null and keyword != ''">
+                    AND title LIKE CONCAT('%', #{keyword}, '%')
+                </if>
+                <if test="genre != null and genre != ''">
+                    AND genre LIKE CONCAT('%', #{genre}, '%')
+                </if>
+                <if test="language != null and language != ''">
+                    AND language LIKE CONCAT('%', #{language}, '%')
+                </if>
+                <if test="mainType != null and mainType != ''">
+                    AND mainType LIKE CONCAT('%', #{mainType}, '%')
+                </if>
+                <if test="releaseYear != null and releaseYear != ''">
+                    AND releasePremiere LIKE CONCAT(#{releaseYear}, '%')
+                </if>
+            </where>
+            </script>
+            """)
+    long countWithFilters(@Param("keyword") String keyword,
+                          @Param("genre") String genre,
+                          @Param("language") String language,
+                          @Param("mainType") String mainType,
+                          @Param("releaseYear") String releaseYear);
+
+    @Select("SELECT * FROM `Movie` ORDER BY releasePremiere DESC, id DESC LIMIT #{limit}")
+    List<Movie> findLatestReleased(@Param("limit") int limit);
 }

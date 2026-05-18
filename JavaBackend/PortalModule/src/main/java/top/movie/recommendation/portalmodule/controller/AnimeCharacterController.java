@@ -21,7 +21,11 @@ public class AnimeCharacterController {
     @GetMapping
     public ApiResponse<PageResponse<AnimeCharacter>> listCharacters(
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String keyword) {
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            return ApiResponse.ok(catalogService.searchAnimeCharacters(keyword, page, size));
+        }
         return ApiResponse.ok(catalogService.listAnimeCharacters(page, size));
     }
 
