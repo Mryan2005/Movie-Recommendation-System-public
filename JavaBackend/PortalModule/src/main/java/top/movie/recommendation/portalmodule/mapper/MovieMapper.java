@@ -69,13 +69,13 @@ public interface MovieMapper {
                     AND language LIKE CONCAT('%', #{language}, '%')
                 </if>
                 <if test="mainType != null and mainType != ''">
-                    AND mainType LIKE CONCAT('%', #{mainType}, '%')
+                    AND main_type LIKE CONCAT('%', #{mainType}, '%')
                 </if>
                 <if test="releaseYear != null and releaseYear != ''">
-                    AND releasePremiere LIKE CONCAT(#{releaseYear}, '%')
+                    AND release_premiere LIKE CONCAT(#{releaseYear}, '%')
                 </if>
             </where>
-            ORDER BY releasePremiere DESC, id DESC
+            ORDER BY release_premiere DESC, id DESC
             LIMIT #{limit} OFFSET #{offset}
             </script>
             """)
@@ -101,10 +101,10 @@ public interface MovieMapper {
                     AND language LIKE CONCAT('%', #{language}, '%')
                 </if>
                 <if test="mainType != null and mainType != ''">
-                    AND mainType LIKE CONCAT('%', #{mainType}, '%')
+                    AND main_type LIKE CONCAT('%', #{mainType}, '%')
                 </if>
                 <if test="releaseYear != null and releaseYear != ''">
-                    AND releasePremiere LIKE CONCAT(#{releaseYear}, '%')
+                    AND release_premiere LIKE CONCAT(#{releaseYear}, '%')
                 </if>
             </where>
             </script>
@@ -115,6 +115,6 @@ public interface MovieMapper {
                           @Param("mainType") String mainType,
                           @Param("releaseYear") String releaseYear);
 
-    @Select("SELECT * FROM `Movie` ORDER BY releasePremiere DESC, id DESC LIMIT #{limit}")
+    @Select("SELECT * FROM `Movie` ORDER BY release_premiere DESC, id DESC LIMIT #{limit}")
     List<Movie> findLatestReleased(@Param("limit") int limit);
 }
