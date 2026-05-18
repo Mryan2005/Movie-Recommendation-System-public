@@ -8,6 +8,7 @@ import {
   listMovies,
   listActors,
   listAnimeCharacters,
+  listMovieListItems,
   getUserPreferences,
   updateUserPreferences,
 } from '../services/authApi'
@@ -43,9 +44,10 @@ const cosplayRoles = ref([])
 const favoriteLanguages = ref([])
 const likedMovies = ref([])
 const favorites = computed(() =>
-  likedMovies.value.map((movie) => ({
-    title: movie.title,
-    tag: [movie.genre, movie.type].filter(Boolean).join(' · '),
+  userMovieLists.value.map((list) => ({
+    id: list.id,
+    name: list.name,
+    count: list.items.length,
   }))
 )
 
@@ -141,6 +143,8 @@ const visibleActors = computed(() => favoriteActors.value.map((item, idx) => ({ 
 const visibleRoles = computed(() => favoriteRoles.value.map((item, idx) => ({ item, idx })).slice(0, 10))
 const visibleCos = computed(() => cosplayRoles.value.map((item, idx) => ({ item, idx })).slice(0, 10))
 const visibleMovies = computed(() => likedMovies.value.map((item, idx) => ({ item, idx })).slice(0, 5))
+const userMovieLists = ref([])
+const visibleUserMovieLists = computed(() => favorites.value.slice(0, 3))
 
 const profileDisplayName = computed(() => profile.nickname || profile.username || '用户')
 const profileAvatar = computed(() => proxyImage(profile.avatar) || createThumb(profileDisplayName.value?.[0] || 'U'))
@@ -434,6 +438,20 @@ const loadPreferences = async () => {
   }
 }
 
+const loadMovieLists = async () => {
+  if (!auth.state.token) return
+  try {
+    const data = await listMovieListItems(auth.state.token, auth.state.tokenType)
+    userMovieLists.value = (data || []).map((list) => ({
+      id: list.id,
+      name: list.name || '',
+      items: list.items || [],
+    }))
+  } catch {
+    userMovieLists.value = []
+  }
+}
+
 const buildPreferencePayload = () => ({
   favoriteActorIds: favoriteActors.value.map((item) => item.id),
   favoriteRoleIds: favoriteRoles.value.filter((item) => item.sourceType !== 'custom').map((item) => item.id),
@@ -682,6 +700,7 @@ const listModalData = computed(() => {
     role: { title: '全部喜欢的角色', items: favoriteRoles.value, type: 'role' },
     cos: { title: '全部想 cos 的角色', items: cosplayRoles.value, type: 'cos' },
     movie: { title: '全部看过且喜欢的影视', items: likedMovies.value, type: 'movie' },
+    movieList: { title: '全部我的片单', items: favorites.value, type: 'movieList' },
   }
   const result = map[listModal.value]
   if (!result) return null
@@ -702,6 +721,13 @@ const filteredListItems = computed(() => {
     }
     if (listModalData.value.type === 'role' || listModalData.value.type === 'cos') {
       const textLower = [item.name, item.from, ...(item.traits || []), item.summary].filter(Boolean).join(' ').toLowerCase()
+      return textLower.includes(keyword)
+    }
+    if (listModalData.value.type === 'movieList') {
+      const textLower = [item.name, ...(item.items || []).map((entry) => entry?.movie?.title)]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
       return textLower.includes(keyword)
     }
     const textLower = [item.title, item.genre, item.language, item.type, item.director, item.summary]
@@ -746,6 +772,7 @@ onMounted(() => {
   loadProfile()
   loadCatalogs()
   loadPreferences()
+  loadMovieLists()
 })
 
 onBeforeUnmount(() => {
@@ -1029,18 +1056,24 @@ onBeforeUnmount(() => {
       <div class="section-title" style="margin-top: 16px">
         <div>
           <h2>我的片单</h2>
-          <p>在多个设备间同步</p>
+          <p>默认显示前 3 个片单</p>
+        </div>
+        <div class="section-actions">
+          <button v-if="favorites.length > 3" class="ghost-btn tiny" type="button" @click="openList('movieList')">
+            查看全部
+          </button>
         </div>
       </div>
       <ul class="list">
-        <li v-for="movie in favorites" :key="movie.title" class="list-item">
+        <li v-for="list in visibleUserMovieLists" :key="list.id" class="list-item">
           <div>
-            <strong>{{ movie.title }}</strong>
-            <p class="muted">{{ movie.tag }}</p>
+            <strong>{{ list.name }}</strong>
+            <p class="muted">{{ list.count }} 部影视</p>
           </div>
           <span class="status-dot success"></span>
         </li>
       </ul>
+      <p v-if="!favorites.length" class="muted">暂无片单</p>
     </div>
   </div>
 
@@ -1368,6 +1401,31 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <p v-if="!filteredListItems.length" class="muted">没有匹配的项目</p>
+        </template>
+        <template v-else-if="listModalData.type === 'movieList'">
+          <ul class="list">
+            <li
+              v-for="entry in filteredListItems"
+              :key="entry.item.id"
+              class="list-item"
+            >
+              <div>
+                <strong>{{ entry.item.name }}</strong>
+                <p class="muted">{{ entry.item.count }} 部影视</p>
+                <p class="muted">
+                  {{
+                    (entry.item.items || [])
+                      .map((row) => row?.movie?.title)
+                      .filter(Boolean)
+                      .slice(0, 3)
+                      .join('、') || '暂无影视'
+                  }}
+                </p>
+              </div>
+              <span class="status-dot success"></span>
+            </li>
+          </ul>
+          <p v-if="!filteredListItems.length" class="muted">没有匹配的片单</p>
         </template>
         <template v-else>
           <div v-if="showMovieEditor" class="batch-actions">

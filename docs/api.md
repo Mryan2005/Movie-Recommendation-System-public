@@ -365,7 +365,21 @@ JWT 为无状态认证，服务端不保存会话；前端收到成功响应后�
       "cosplayRoles": [],
       "customRoles": [],
       "customMovies": []
-    }
+    },
+    "movieLists": [
+      {
+        "id": 1,
+        "name": "默认片单",
+        "items": [
+          {
+            "id": 100,
+            "listId": 1,
+            "movie": { "id": 3, "title": "示例电影" },
+            "note": ""
+          }
+        ]
+      }
+    ]
   }
 }
 ```
@@ -526,7 +540,7 @@ JWT 为无状态认证，服务端不保存会话；前端收到成功响应后�
 
 `GET /api/movies/latest`
 
-按 `release_premiere` 倒序返回最新上映影视，固定返回 3 条。
+仅返回“今年且已上映”的电影，按上映日期倒序，固定返回 3 条（不包含未来上映）。
 
 ### 角色列表 / 搜索
 

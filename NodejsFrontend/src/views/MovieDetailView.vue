@@ -1,11 +1,13 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { getMovie } from '../services/authApi'
+import { getMovie, getUserPreferences, updateFavoriteMovies } from '../services/authApi'
+import { useAuthStore } from '../stores/authStore'
 import { proxyImage } from '../utils/profileMapping'
 
 const router = useRouter()
 const route = useRoute()
+const auth = useAuthStore()
 
 const createThumb = (label, color = '#1e3a8a') =>
   `data:image/svg+xml,${encodeURIComponent(
@@ -15,6 +17,9 @@ const createThumb = (label, color = '#1e3a8a') =>
 const movie = ref(null)
 const loading = ref(true)
 const error = ref('')
+const favoriteLoading = ref(false)
+const favoriteMessage = ref('')
+const favoriteError = ref('')
 
 const comments = ref([
   { user: 'FilmGeek', rating: 5, text: 'IMAX 体验震撼，配乐和场面全程高能。', time: '1 天前' },
@@ -76,6 +81,8 @@ const fetchMovie = async () => {
   }
   loading.value = true
   error.value = ''
+  favoriteError.value = ''
+  favoriteMessage.value = ''
   try {
     const data = await getMovie(id)
     movie.value = buildMovie(data)
@@ -83,6 +90,28 @@ const fetchMovie = async () => {
     error.value = err.message || '加载电影详情失败'
   } finally {
     loading.value = false
+  }
+}
+
+const addMovieToFavorites = async () => {
+  if (!movie.value?.id) return
+  if (!auth.state.token) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  favoriteLoading.value = true
+  favoriteError.value = ''
+  favoriteMessage.value = ''
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
+    const ids = Array.from(new Set([...existingIds, movie.value.id]))
+    await updateFavoriteMovies(auth.state.token, ids, auth.state.tokenType)
+    favoriteMessage.value = '已收藏该影视'
+  } catch (err) {
+    favoriteError.value = err.message || '收藏失败，请稍后重试'
+  } finally {
+    favoriteLoading.value = false
   }
 }
 
@@ -183,6 +212,11 @@ const close = () => {
               <div class="md-stars">暂无评分</div>
             </template>
           </div>
+          <button class="ghost-btn tiny" type="button" :disabled="favoriteLoading" @click="addMovieToFavorites">
+            {{ favoriteLoading ? '收藏中...' : '收藏影视' }}
+          </button>
+          <p v-if="favoriteMessage" class="alert success">{{ favoriteMessage }}</p>
+          <p v-if="favoriteError" class="alert error">{{ favoriteError }}</p>
           <div class="md-genre-tags">
             <span v-for="g in movie.genres" :key="g" class="md-tag">{{ g }}</span>
           </div>

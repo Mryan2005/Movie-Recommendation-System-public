@@ -1,11 +1,13 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { getActor } from '../services/authApi'
+import { getActor, getUserPreferences, updateFavoriteActors } from '../services/authApi'
+import { useAuthStore } from '../stores/authStore'
 import { proxyImage } from '../utils/profileMapping'
 
 const router = useRouter()
 const route = useRoute()
+const auth = useAuthStore()
 const props = defineProps({
   actor: {
     type: Object,
@@ -28,6 +30,9 @@ const createThumb = (label, color = '#1e3a8a') =>
 const actor = ref(props.actor)
 const loading = ref(false)
 const error = ref('')
+const favoriteLoading = ref(false)
+const favoriteMessage = ref('')
+const favoriteError = ref('')
 
 const buildActor = (data) => ({
   id: data.id,
@@ -59,6 +64,28 @@ const fetchActor = async () => {
     error.value = err.message || '加载演员详情失败'
   } finally {
     loading.value = false
+  }
+}
+
+const addActorToFavorites = async () => {
+  if (!actor.value?.id) return
+  if (!auth.state.token) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  favoriteLoading.value = true
+  favoriteError.value = ''
+  favoriteMessage.value = ''
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteActors || []).map((item) => item.id).filter(Boolean)
+    const ids = Array.from(new Set([...existingIds, actor.value.id]))
+    await updateFavoriteActors(auth.state.token, ids, auth.state.tokenType)
+    favoriteMessage.value = '已收藏该演员'
+  } catch (err) {
+    favoriteError.value = err.message || '收藏失败，请稍后重试'
+  } finally {
+    favoriteLoading.value = false
   }
 }
 
@@ -149,7 +176,11 @@ const close = () => {
     emit('close')
     return
   }
-  router.back()
+  if (window.history.length > 1) {
+    router.back()
+    return
+  }
+  router.push('/')
 }
 
 const handleKeydown = (event) => {
@@ -202,6 +233,11 @@ watch(
         <div class="ad-left">
           <div class="ad-photo" :style="{ backgroundImage: `url(${actor.image})` }"></div>
           <h3 class="ad-name">{{ actor.name }}</h3>
+          <button class="ghost-btn tiny" type="button" :disabled="favoriteLoading" @click="addActorToFavorites">
+            {{ favoriteLoading ? '收藏中...' : '收藏演员' }}
+          </button>
+          <p v-if="favoriteMessage" class="alert success">{{ favoriteMessage }}</p>
+          <p v-if="favoriteError" class="alert error">{{ favoriteError }}</p>
           <p v-if="actor.enName" class="ad-en-name">{{ actor.enName }}</p>
           <div class="ad-info-list">
             <div v-if="actor.nationality" class="ad-info-row">

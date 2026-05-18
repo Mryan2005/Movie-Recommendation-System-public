@@ -198,13 +198,22 @@ public class UserService {
         if (user == null) {
             throw PortalExceptions.badRequest("用户不存在");
         }
-        return new UserHomepageResponse(PublicUserProfile.from(user), buildPreferences(user.getId()));
+        return new UserHomepageResponse(
+                PublicUserProfile.from(user),
+                buildPreferences(user.getId()),
+                listMovieListByUserId(user.getId())
+        );
     }
 
     public List<UserMovieListResponse> listMovieList(String authorization) {
         User user = userSessionService.resolveActiveUser(authorization);
-        List<UserMovieList> lists = userMovieListMapper.findByUserId(user.getId());
-        List<UserMovieListItem> items = userMovieListItemMapper.findByUserId(user.getId());
+        return listMovieListByUserId(user.getId());
+    }
+
+    private List<UserMovieListResponse> listMovieListByUserId(Integer userId) {
+        ensureMovieListSchemaReady();
+        List<UserMovieList> lists = userMovieListMapper.findByUserId(userId);
+        List<UserMovieListItem> items = userMovieListItemMapper.findByUserId(userId);
         List<Integer> movieIds = items.stream()
                 .map(UserMovieListItem::getMovieId)
                 .filter(Objects::nonNull)
@@ -236,6 +245,7 @@ public class UserService {
     @Transactional
     public UserMovieListResponse createMovieList(String authorization, UserMovieListRequest request) {
         User user = userSessionService.resolveActiveUser(authorization);
+        ensureMovieListSchemaReady();
         String name = normalizeListName(request == null ? null : request.name());
         if (userMovieListMapper.countByUserAndName(user.getId(), name) > 0) {
             throw PortalExceptions.conflict("片单名称已存在");
@@ -250,6 +260,7 @@ public class UserService {
     @Transactional
     public void deleteMovieList(String authorization, Integer listId) {
         User user = userSessionService.resolveActiveUser(authorization);
+        ensureMovieListSchemaReady();
         if (listId == null) {
             throw PortalExceptions.badRequest("片单不存在");
         }
@@ -264,6 +275,7 @@ public class UserService {
     @Transactional
     public UserMovieListItemResponse addMovieListItem(String authorization, UserMovieListItemRequest request) {
         User user = userSessionService.resolveActiveUser(authorization);
+        ensureMovieListSchemaReady();
         if (request == null || request.listId() == null || request.movieId() == null) {
             throw PortalExceptions.badRequest("请选择要加入片单的影视");
         }
@@ -289,6 +301,7 @@ public class UserService {
     @Transactional
     public void updateMovieListItem(String authorization, Integer itemId, UserMovieListItemUpdateRequest request) {
         User user = userSessionService.resolveActiveUser(authorization);
+        ensureMovieListSchemaReady();
         if (itemId == null) {
             throw PortalExceptions.badRequest("片单记录不存在");
         }
@@ -302,6 +315,7 @@ public class UserService {
     @Transactional
     public void deleteMovieListItem(String authorization, Integer itemId) {
         User user = userSessionService.resolveActiveUser(authorization);
+        ensureMovieListSchemaReady();
         if (itemId == null) {
             throw PortalExceptions.badRequest("片单记录不存在");
         }
@@ -572,6 +586,22 @@ public class UserService {
         Set<Integer> existingSet = new LinkedHashSet<>(existing);
         if (!existingSet.containsAll(requested)) {
             throw PortalExceptions.badRequest(message);
+        }
+    }
+
+    private void ensureMovieListSchemaReady() {
+        if (userMovieListMapper.hasMovieListTable() == 0) {
+            userMovieListMapper.createMovieListTableIfMissing();
+        }
+        if (userMovieListItemMapper.hasListIdColumn() == 0) {
+            userMovieListItemMapper.addListIdColumn();
+        }
+        if (userMovieListItemMapper.hasLegacyUserIdColumn() > 0) {
+            userMovieListItemMapper.seedDefaultListsFromLegacyItems();
+            userMovieListItemMapper.backfillListIdFromLegacyUserId();
+        }
+        if (userMovieListItemMapper.hasListMovieUniqueIndex() == 0) {
+            userMovieListItemMapper.createListMovieUniqueIndex();
         }
     }
 }

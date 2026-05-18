@@ -115,6 +115,36 @@ public interface MovieMapper {
                           @Param("mainType") String mainType,
                           @Param("releaseYear") String releaseYear);
 
-    @Select("SELECT * FROM `Movie` ORDER BY release_premiere DESC, id DESC LIMIT #{limit}")
+    @Select("""
+            SELECT *
+            FROM `Movie`
+            WHERE main_type LIKE '%电影%'
+              AND release_premiere IS NOT NULL
+              AND release_premiere != ''
+              AND COALESCE(
+                    STR_TO_DATE(release_premiere, '%Y-%m-%d'),
+                    STR_TO_DATE(release_premiere, '%Y/%m/%d'),
+                    STR_TO_DATE(release_premiere, '%Y.%m.%d')
+                  ) IS NOT NULL
+              AND YEAR(
+                    COALESCE(
+                      STR_TO_DATE(release_premiere, '%Y-%m-%d'),
+                      STR_TO_DATE(release_premiere, '%Y/%m/%d'),
+                      STR_TO_DATE(release_premiere, '%Y.%m.%d')
+                    )
+                  ) = YEAR(CURDATE())
+              AND COALESCE(
+                    STR_TO_DATE(release_premiere, '%Y-%m-%d'),
+                    STR_TO_DATE(release_premiere, '%Y/%m/%d'),
+                    STR_TO_DATE(release_premiere, '%Y.%m.%d')
+                  ) <= CURDATE()
+            ORDER BY COALESCE(
+                      STR_TO_DATE(release_premiere, '%Y-%m-%d'),
+                      STR_TO_DATE(release_premiere, '%Y/%m/%d'),
+                      STR_TO_DATE(release_premiere, '%Y.%m.%d')
+                    ) DESC,
+                     id DESC
+            LIMIT #{limit}
+            """)
     List<Movie> findLatestReleased(@Param("limit") int limit);
 }

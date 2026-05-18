@@ -1,11 +1,13 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { getAnimeCharacter } from '../services/authApi'
+import { getAnimeCharacter, getUserPreferences, updateFavoriteAnimeCharacters } from '../services/authApi'
+import { useAuthStore } from '../stores/authStore'
 import { proxyImage } from '../utils/profileMapping'
 
 const router = useRouter()
 const route = useRoute()
+const auth = useAuthStore()
 
 const createThumb = (label, color = '#1e3a8a') =>
   `data:image/svg+xml,${encodeURIComponent(
@@ -15,6 +17,9 @@ const createThumb = (label, color = '#1e3a8a') =>
 const role = ref(null)
 const loading = ref(false)
 const error = ref('')
+const favoriteLoading = ref(false)
+const favoriteMessage = ref('')
+const favoriteError = ref('')
 
 const parseTraits = (raw) => {
   if (!raw) return []
@@ -55,6 +60,28 @@ const fetchRole = async () => {
     error.value = err.message || '加载角色详情失败'
   } finally {
     loading.value = false
+  }
+}
+
+const addRoleToFavorites = async () => {
+  if (!role.value?.id) return
+  if (!auth.state.token) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  favoriteLoading.value = true
+  favoriteError.value = ''
+  favoriteMessage.value = ''
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteRoles || []).map((item) => item.id).filter(Boolean)
+    const ids = Array.from(new Set([...existingIds, role.value.id]))
+    await updateFavoriteAnimeCharacters(auth.state.token, ids, auth.state.tokenType)
+    favoriteMessage.value = '已收藏该角色'
+  } catch (err) {
+    favoriteError.value = err.message || '收藏失败，请稍后重试'
+  } finally {
+    favoriteLoading.value = false
   }
 }
 
@@ -139,7 +166,13 @@ onBeforeUnmount(() => {
   stopResizeListeners()
 })
 
-const close = () => router.back()
+const close = () => {
+  if (window.history.length > 1) {
+    router.back()
+    return
+  }
+  router.push('/')
+}
 </script>
 
 
@@ -157,6 +190,11 @@ const close = () => router.back()
         <div class="rd-left">
           <div class="rd-image" :style="{ backgroundImage: `url(${role.image})` }"></div>
           <h3 class="rd-name">{{ role.name }}</h3>
+          <button class="ghost-btn tiny" type="button" :disabled="favoriteLoading" @click="addRoleToFavorites">
+            {{ favoriteLoading ? '收藏中...' : '收藏角色' }}
+          </button>
+          <p v-if="favoriteMessage" class="alert success">{{ favoriteMessage }}</p>
+          <p v-if="favoriteError" class="alert error">{{ favoriteError }}</p>
           <p v-if="role.enName" class="rd-en-name">{{ role.enName }}</p>
           <div class="rd-identity">
             <div v-if="role.movie" class="rd-id-row">

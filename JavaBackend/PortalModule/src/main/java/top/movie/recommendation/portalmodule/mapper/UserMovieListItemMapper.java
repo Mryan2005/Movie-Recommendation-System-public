@@ -14,6 +14,39 @@ import java.util.List;
 @Mapper
 public interface UserMovieListItemMapper {
 
+    @Select("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'UserMovieListItem' AND column_name = 'list_id'")
+    int hasListIdColumn();
+
+    @Select("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'UserMovieListItem' AND column_name = 'user_id'")
+    int hasLegacyUserIdColumn();
+
+    @Select("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'UserMovieListItem' AND index_name = 'UserMovieListItem_list_id_movie_id_key'")
+    int hasListMovieUniqueIndex();
+
+    @Update("ALTER TABLE `UserMovieListItem` ADD COLUMN `list_id` INTEGER NULL")
+    int addListIdColumn();
+
+    @Update("""
+            INSERT IGNORE INTO `UserMovieList` (`user_id`, `name`)
+            SELECT DISTINCT `user_id`, '默认片单'
+            FROM `UserMovieListItem`
+            WHERE `user_id` IS NOT NULL
+            """)
+    int seedDefaultListsFromLegacyItems();
+
+    @Update("""
+            UPDATE `UserMovieListItem` i
+            JOIN `UserMovieList` l
+              ON l.user_id = i.user_id
+             AND l.name = '默认片单'
+            SET i.list_id = l.id
+            WHERE i.list_id IS NULL
+            """)
+    int backfillListIdFromLegacyUserId();
+
+    @Update("CREATE UNIQUE INDEX `UserMovieListItem_list_id_movie_id_key` ON `UserMovieListItem`(`list_id`, `movie_id`)")
+    int createListMovieUniqueIndex();
+
     @Select("""
             SELECT i.*
             FROM `UserMovieListItem` i

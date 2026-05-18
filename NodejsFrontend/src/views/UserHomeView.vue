@@ -12,6 +12,7 @@ const favoriteRoles = ref([])
 const cosplayRoles = ref([])
 const favoriteLanguages = ref([])
 const likedMovies = ref([])
+const movieLists = ref([])
 
 const loading = ref(false)
 const error = ref('')
@@ -28,6 +29,7 @@ const visibleActors = computed(() => favoriteActors.value.map((item, idx) => ({ 
 const visibleRoles = computed(() => favoriteRoles.value.map((item, idx) => ({ item, idx })).slice(0, 10))
 const visibleCos = computed(() => cosplayRoles.value.map((item, idx) => ({ item, idx })).slice(0, 10))
 const visibleMovies = computed(() => likedMovies.value.map((item, idx) => ({ item, idx })).slice(0, 5))
+const visibleMovieLists = computed(() => movieLists.value.slice(0, 3))
 
 const listModal = ref(null)
 const listSearch = ref('')
@@ -110,6 +112,13 @@ const listModalData = computed(() => {
       type: 'movie',
     }
   }
+  if (listModal.value === 'movieList') {
+    return {
+      title: '全部我的片单',
+      items: movieLists.value.map((item, idx) => ({ item, idx })),
+      type: 'movieList',
+    }
+  }
   return null
 })
 
@@ -118,6 +127,13 @@ const filteredListItems = computed(() => {
   const keyword = listSearch.value.trim().toLowerCase()
   if (!keyword) return listModalData.value.items
   return listModalData.value.items.filter(({ item }) => {
+    if (listModalData.value.type === 'movieList') {
+      const textLower = [item.name, ...(item.items || []).map((entry) => entry?.movie?.title)]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+      return textLower.includes(keyword)
+    }
     const textLower = [item.title, item.genre, item.language, item.type, item.director, item.summary]
       .filter(Boolean)
       .join(' ')
@@ -147,6 +163,11 @@ const loadProfile = async () => {
       ...(data?.preferences?.favoriteMovies || []).map(mapMovie),
       ...(data?.preferences?.customMovies || []).map(mapCustomMovie),
     ]
+    movieLists.value = (data?.movieLists || []).map((list) => ({
+      id: list.id,
+      name: list.name || '',
+      items: list.items || [],
+    }))
     favoriteLanguages.value = (data?.preferences?.favoriteLanguages || []).map((lang) => ({
       name: lang.name,
       image: lang.imageUrl ? proxyImage(lang.imageUrl) : createThumb(lang.name),
@@ -283,6 +304,28 @@ onBeforeUnmount(() => {
         </li>
       </ul>
       <p v-if="!likedMovies.length" class="muted">暂无偏好</p>
+
+      <div class="section-title" style="margin-top: 16px">
+        <div>
+          <h2>我的片单</h2>
+          <p>默认显示前 3 个片单</p>
+        </div>
+        <div class="section-actions">
+          <button v-if="movieLists.length > 3" class="ghost-btn tiny" type="button" @click="openList('movieList')">
+            查看全部
+          </button>
+        </div>
+      </div>
+      <ul class="list">
+        <li v-for="list in visibleMovieLists" :key="list.id" class="list-item">
+          <div>
+            <strong>{{ list.name }}</strong>
+            <p class="muted">{{ (list.items || []).length }} 部影视</p>
+          </div>
+          <span class="status-dot success"></span>
+        </li>
+      </ul>
+      <p v-if="!movieLists.length" class="muted">暂无片单</p>
     </div>
   </div>
 
@@ -304,7 +347,7 @@ onBeforeUnmount(() => {
         />
       </div>
       <div class="list-modal-body">
-        <ul class="list">
+        <ul v-if="listModalData.type === 'movie'" class="list">
           <li
             v-for="entry in filteredListItems"
             :key="entry.item.title"
@@ -323,7 +366,31 @@ onBeforeUnmount(() => {
             <span class="status-dot success"></span>
           </li>
         </ul>
-        <p v-if="!filteredListItems.length" class="muted">没有匹配的项目</p>
+        <ul v-else class="list">
+          <li
+            v-for="entry in filteredListItems"
+            :key="entry.item.id"
+            class="list-item"
+          >
+            <div>
+              <strong>{{ entry.item.name }}</strong>
+              <p class="muted">{{ (entry.item.items || []).length }} 部影视</p>
+              <p class="muted">
+                {{
+                  (entry.item.items || [])
+                    .map((row) => row?.movie?.title)
+                    .filter(Boolean)
+                    .slice(0, 3)
+                    .join('、') || '暂无影视'
+                }}
+              </p>
+            </div>
+            <span class="status-dot success"></span>
+          </li>
+        </ul>
+        <p v-if="!filteredListItems.length" class="muted">
+          {{ listModalData.type === 'movieList' ? '没有匹配的片单' : '没有匹配的项目' }}
+        </p>
       </div>
       <div class="resize-handle" @mousedown="startResize"></div>
     </div>
@@ -505,4 +572,3 @@ onBeforeUnmount(() => {
   color: #334155;
 }
 </style>
-
