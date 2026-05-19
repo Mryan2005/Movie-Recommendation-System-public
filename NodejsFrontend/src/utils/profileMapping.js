@@ -1,4 +1,4 @@
-const IMAGE_PROXY = 'https://wsrv.nl/?url='
+const IMAGE_PROXY = '/image-proxy?url='
 
 export const proxyImage = (url) => {
   if (!url) return ''
