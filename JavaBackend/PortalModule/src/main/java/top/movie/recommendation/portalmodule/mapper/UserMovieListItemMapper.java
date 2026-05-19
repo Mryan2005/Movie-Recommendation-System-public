@@ -62,8 +62,8 @@ public interface UserMovieListItemMapper {
     int countByListAndMovie(@Param("listId") Integer listId, @Param("movieId") Integer movieId);
 
     @Insert("""
-            INSERT INTO `UserMovieListItem` (list_id, movie_id, note)
-            VALUES (#{listId}, #{movieId}, #{note})
+            INSERT INTO `UserMovieListItem` (user_id, list_id, movie_id, note, createdAt, updatedAt)
+            VALUES (#{userId}, #{listId}, #{movieId}, #{note}, NOW(3), NOW(3))
             """)
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(UserMovieListItem item);

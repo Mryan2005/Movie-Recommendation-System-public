@@ -293,6 +293,7 @@ public class UserService {
             throw PortalExceptions.conflict("片单内已包含该影视");
         }
         UserMovieListItem item = new UserMovieListItem();
+        item.setUserId(user.getId());
         item.setListId(request.listId());
         item.setMovieId(request.movieId());
         item.setNote(normalizeNote(request.note()));
