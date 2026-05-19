@@ -9,6 +9,8 @@ import {
   listActors,
   listAnimeCharacters,
   listMovieListItems,
+  addMovieListItem,
+  deleteMovieListItem,
   getUserPreferences,
   updateUserPreferences,
 } from '../services/authApi'
@@ -105,6 +107,16 @@ const movieSearchResults = ref([])
 const movieSearchLoading = ref(false)
 const selectedMovies = ref([])
 let movieSearchTimer = null
+
+const activeMovieList = ref(null)
+const listMovieSearchKeyword = ref('')
+const listMovieSearchResults = ref([])
+const listMovieSearchLoading = ref(false)
+const listMovieSelectedMovies = ref([])
+const showListMovieSearch = ref(false)
+let listMovieSearchTimer = null
+const listMovieAddSaving = ref(false)
+
 const newLanguageName = ref('')
 const newLanguageImage = ref('')
 const newCos = ref({ name: '', from: '', image: '' })
@@ -296,6 +308,113 @@ const addMovie = () => {
 }
 
 const removeMovie = (index) => likedMovies.value.splice(index, 1)
+
+const openMovieListDetail = (list) => {
+  activeMovieList.value = {
+    ...list,
+    items: (list.items || []).map((item) => ({
+      ...item,
+      movie: item.movie ? mapMovie(item.movie) : item.movie,
+    })),
+  }
+  showListMovieSearch.value = false
+  listMovieSearchKeyword.value = ''
+  listMovieSearchResults.value = []
+  listMovieSelectedMovies.value = []
+}
+
+const closeMovieListDetail = () => {
+  activeMovieList.value = null
+  showListMovieSearch.value = false
+}
+
+const isListMovieSelected = (movie) => listMovieSelectedMovies.value.some((m) => m.id === movie.id)
+
+const selectedListMoviesLabel = computed(() => {
+  const count = listMovieSelectedMovies.value.length
+  if (!count) return ''
+  if (count === 1) return `已选：${listMovieSelectedMovies.value[0].title}`
+  return `已选 ${count} 部：${listMovieSelectedMovies.value.map((m) => m.title).join('、')}`
+})
+
+const onListMovieSearchInput = () => {
+  clearTimeout(listMovieSearchTimer)
+  const keyword = listMovieSearchKeyword.value.trim()
+  if (!keyword) {
+    listMovieSearchResults.value = []
+    return
+  }
+  listMovieSearchLoading.value = true
+  listMovieSearchTimer = setTimeout(async () => {
+    try {
+      const resp = await listMovies(1, 20, listMovieSearchKeyword.value.trim())
+      listMovieSearchResults.value = resp?.items || []
+    } catch {
+      listMovieSearchResults.value = []
+    } finally {
+      listMovieSearchLoading.value = false
+    }
+  }, 300)
+}
+
+const selectListMovie = (movie) => {
+  const idx = listMovieSelectedMovies.value.findIndex((m) => m.id === movie.id)
+  if (idx >= 0) {
+    listMovieSelectedMovies.value.splice(idx, 1)
+  } else {
+    listMovieSelectedMovies.value.push(movie)
+  }
+}
+
+const addToListMovies = async () => {
+  if (!listMovieSelectedMovies.value.length || !activeMovieList.value) return
+  listMovieAddSaving.value = true
+  try {
+    let added = 0
+    for (const movie of listMovieSelectedMovies.value) {
+      const exists = activeMovieList.value.items.some(
+        (item) => item?.movie?.id === movie.id
+      )
+      if (exists) continue
+      await addMovieListItem(auth.state.token, {
+        movieListId: activeMovieList.value.id,
+        movieId: movie.id,
+        note: '',
+      }, auth.state.tokenType)
+      activeMovieList.value.items.push({ movie: mapMovie(movie) })
+      added++
+    }
+    if (added) listMovieSelectedMovies.value = []
+    listMovieSearchKeyword.value = ''
+    listMovieSearchResults.value = []
+    showListMovieSearch.value = false
+  } catch (err) {
+    console.error('添加影视到片单失败:', err)
+  } finally {
+    listMovieAddSaving.value = false
+  }
+}
+
+const removeFromListMovie = async (index) => {
+  const list = activeMovieList.value
+  if (!list) return
+  const item = list.items[index]
+  const itemId = item?.id
+  if (itemId) {
+    try {
+      await deleteMovieListItem(auth.state.token, itemId, auth.state.tokenType)
+    } catch (err) {
+      console.error('移除片单影视失败:', err)
+      return
+    }
+  }
+  list.items.splice(index, 1)
+}
+
+const visibleListMovies = computed(() => {
+  if (!activeMovieList.value) return []
+  return activeMovieList.value.items.map((item, idx) => ({ item, idx }))
+})
 
 const toggleBatchMovie = (index) => {
   const s = new Set(batchRemoveSet.value)
@@ -778,6 +897,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   stopResizeListeners()
   clearTimeout(movieSearchTimer)
+  clearTimeout(listMovieSearchTimer)
 })
 </script>
 
@@ -1065,10 +1185,13 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <ul class="list">
-        <li v-for="list in visibleUserMovieLists" :key="list.id" class="list-item">
+        <li v-for="list in visibleUserMovieLists" :key="list.id" class="list-item" role="button" tabindex="0" @click="openMovieListDetail(list)">
           <div>
             <strong>{{ list.name }}</strong>
             <p class="muted">{{ list.count }} 部影视</p>
+            <p class="muted">
+              {{ (list.items || []).map((row) => row?.movie?.title).filter(Boolean).slice(0, 3).join('、') || '暂无影视' }}
+            </p>
           </div>
           <span class="status-dot success"></span>
         </li>
@@ -1408,6 +1531,9 @@ onBeforeUnmount(() => {
               v-for="entry in filteredListItems"
               :key="entry.item.id"
               class="list-item"
+              role="button"
+              tabindex="0"
+              @click="closeList(); openMovieListDetail(entry.item)"
             >
               <div>
                 <strong>{{ entry.item.name }}</strong>
@@ -1499,6 +1625,89 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div v-if="activeMovieList" class="detail-backdrop detail-layer" @click.self="closeMovieListDetail">
+    <div class="detail-modal pd-modal" :style="detailModalStyle">
+      <button class="close-btn" type="button" aria-label="关闭" @click="closeMovieListDetail">
+        <span aria-hidden="true">×</span>
+      </button>
+      <div class="pd-inner" style="flex-direction: column; overflow: auto; flex: 1">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px">
+          <div>
+            <h2 style="margin: 0">{{ activeMovieList.name }}</h2>
+            <p class="muted" style="margin: 4px 0 0">{{ activeMovieList.items.length }} 部影视</p>
+          </div>
+          <button class="primary-btn" type="button" @click="showListMovieSearch = !showListMovieSearch">
+            {{ showListMovieSearch ? '取消添加' : '添加影视' }}
+          </button>
+        </div>
+
+        <div v-if="showListMovieSearch" class="list-add-search">
+          <div class="search-wrapper" style="margin-bottom: 8px">
+            <input
+              v-model="listMovieSearchKeyword"
+              type="search"
+              placeholder="输入关键词搜索影视..."
+              autocomplete="off"
+              @input="onListMovieSearchInput"
+            />
+            <div v-if="listMovieSearchLoading" class="search-hint">搜索中...</div>
+            <ul v-else-if="listMovieSearchResults.length" class="search-results">
+              <li
+                v-for="movie in listMovieSearchResults"
+                :key="movie.id"
+                :class="{ selected: isListMovieSelected(movie) }"
+                @click="selectListMovie(movie)"
+              >
+                <span class="search-check">{{ isListMovieSelected(movie) ? '✓' : '' }}</span>
+                <div class="search-result-info">
+                  <span class="search-result-title">{{ movie.title }}</span>
+                  <span class="search-result-meta">{{ [movie.genre, movie.language, movie.type, movie.year].filter(Boolean).join(' · ') }}</span>
+                </div>
+              </li>
+            </ul>
+            <p v-else-if="listMovieSearchKeyword && !listMovieSearchLoading" class="search-hint">未找到匹配的影视</p>
+          </div>
+          <div v-if="listMovieSelectedMovies.length" style="margin-bottom: 8px">
+            <span class="search-selected">{{ selectedListMoviesLabel }}</span>
+          </div>
+          <button
+            class="primary-btn"
+            type="button"
+            :disabled="!listMovieSelectedMovies.length || listMovieAddSaving"
+            @click="addToListMovies"
+          >
+            {{ listMovieAddSaving ? '添加中...' : '确认添加到片单' }}
+          </button>
+        </div>
+
+        <ul v-if="activeMovieList.items.length" class="list" style="flex: 1; overflow: auto">
+          <li
+            v-for="(entry, index) in visibleListMovies"
+            :key="entry.item?.movie?.id || index"
+            class="list-item"
+          >
+            <div class="row">
+              <img
+                v-if="entry.item?.movie?.image"
+                class="thumb large"
+                :src="entry.item.movie.image"
+                referrerpolicy="never"
+              />
+              <div>
+                <strong>{{ entry.item?.movie?.title || '未知' }}</strong>
+                <p class="muted">{{ [entry.item?.movie?.genre, entry.item?.movie?.language, entry.item?.movie?.type].filter(Boolean).join(' · ') }}</p>
+                <p v-if="entry.item?.note" class="muted">备注：{{ entry.item.note }}</p>
+              </div>
+            </div>
+            <button class="ghost-btn tiny" type="button" @click="removeFromListMovie(index)">移除</button>
+          </li>
+        </ul>
+        <p v-else-if="!showListMovieSearch" class="muted">该片单暂无影视</p>
+      </div>
+      <div class="resize-handle" @mousedown="startResize"></div>
     </div>
   </div>
 </template>

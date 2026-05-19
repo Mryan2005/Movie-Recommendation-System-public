@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useAuthStore } from '../stores/authStore'
 import {
   addMovieListItem,
@@ -20,30 +20,16 @@ const listError = ref('')
 const listSuccess = ref('')
 const newListName = ref('')
 const selectedListId = ref(null)
-
-const catalogMovies = ref([])
-const catalogLoading = ref(false)
-const catalogError = ref('')
-const newMovieId = ref(null)
 const newNote = ref('')
+
+const movieSearchKeyword = ref('')
+const movieSearchResults = ref([])
+const movieSearchLoading = ref(false)
+const selectedMovie = ref(null)
+let movieSearchTimer = null
 
 const editItemId = ref(null)
 const editNote = ref('')
-
-const movieOptions = computed(() => catalogMovies.value.map((movie) => mapMovie(movie)))
-
-const loadCatalog = async () => {
-  catalogError.value = ''
-  catalogLoading.value = true
-  try {
-    const response = await listMovies(1, 100)
-    catalogMovies.value = response?.items || []
-  } catch (error) {
-    catalogError.value = error.message || '加载影视清单失败'
-  } finally {
-    catalogLoading.value = false
-  }
-}
 
 const loadList = async () => {
   if (!auth.state.token) return
@@ -74,8 +60,36 @@ const loadList = async () => {
 }
 
 const resetForm = () => {
-  newMovieId.value = null
+  selectedMovie.value = null
+  movieSearchKeyword.value = ''
+  movieSearchResults.value = []
   newNote.value = ''
+}
+
+const onMovieSearchInput = () => {
+  clearTimeout(movieSearchTimer)
+  const keyword = movieSearchKeyword.value.trim()
+  if (!keyword) {
+    movieSearchResults.value = []
+    return
+  }
+  movieSearchLoading.value = true
+  movieSearchTimer = setTimeout(async () => {
+    try {
+      const resp = await listMovies(1, 20, movieSearchKeyword.value.trim())
+      movieSearchResults.value = resp?.items || []
+    } catch {
+      movieSearchResults.value = []
+    } finally {
+      movieSearchLoading.value = false
+    }
+  }, 300)
+}
+
+const selectMovie = (movie) => {
+  selectedMovie.value = movie
+  movieSearchKeyword.value = movie.title
+  movieSearchResults.value = []
 }
 
 const createList = async () => {
@@ -103,14 +117,14 @@ const createList = async () => {
 }
 
 const addItem = async () => {
-  if (!auth.state.token || !selectedListId.value || !newMovieId.value) return
+  if (!auth.state.token || !selectedListId.value || !selectedMovie.value) return
   listError.value = ''
   listSuccess.value = ''
   listLoading.value = true
   try {
     await addMovieListItem(
       auth.state.token,
-      { listId: selectedListId.value, movieId: newMovieId.value, note: newNote.value.trim() },
+      { listId: selectedListId.value, movieId: selectedMovie.value.id, note: newNote.value.trim() },
       auth.state.tokenType
     )
     listSuccess.value = '已加入片单'
@@ -188,8 +202,11 @@ const removeList = async (listId) => {
 }
 
 onMounted(() => {
-  loadCatalog()
   loadList()
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(movieSearchTimer)
 })
 </script>
 
@@ -231,11 +248,31 @@ onMounted(() => {
         </div>
         <div class="field">
           <label>选择影视</label>
-          <select v-model.number="newMovieId" :disabled="catalogLoading || !movieOptions.length">
-            <option value="">选择影视</option>
-            <option v-for="movie in movieOptions" :key="movie.id" :value="movie.id">{{ movie.title }}</option>
-          </select>
-          <p v-if="catalogError" class="alert error">{{ catalogError }}</p>
+          <div class="search-wrapper">
+            <input
+              v-model="movieSearchKeyword"
+              type="search"
+              placeholder="输入关键词搜索影视..."
+              autocomplete="off"
+              @input="onMovieSearchInput"
+              @focus="selectedMovie = null; movieSearchKeyword = ''"
+            />
+            <div v-if="movieSearchLoading" class="search-hint">搜索中...</div>
+            <ul v-else-if="movieSearchResults.length" class="search-results">
+              <li
+                v-for="movie in movieSearchResults"
+                :key="movie.id"
+                @click="selectMovie(movie)"
+              >
+                <div class="search-result-info">
+                  <span class="search-result-title">{{ movie.title }}</span>
+                  <span class="search-result-meta">{{ [movie.genre, movie.language, movie.type, movie.year].filter(Boolean).join(' · ') }}</span>
+                </div>
+              </li>
+            </ul>
+            <p v-else-if="movieSearchKeyword && !movieSearchLoading" class="search-hint">未找到匹配的影视</p>
+          </div>
+          <p v-if="selectedMovie" class="search-selected">已选：{{ selectedMovie.title }}</p>
         </div>
         <div class="field">
           <label>备注</label>
@@ -246,7 +283,7 @@ onMounted(() => {
         <button
           class="primary-btn"
           type="button"
-          :disabled="listLoading || !selectedListId || !newMovieId"
+          :disabled="listLoading || !selectedListId || !selectedMovie"
           @click="addItem"
         >
           {{ listLoading ? '处理中...' : '加入片单' }}
@@ -275,7 +312,7 @@ onMounted(() => {
           <ul class="list">
             <li v-for="item in list.items" :key="item.id" class="list-item">
               <div class="row">
-                <div class="thumb large" :style="{ backgroundImage: `url(${item.movie.image})` }"></div>
+                <img class="thumb large" :src="item.movie.image" referrerpolicy="never" />
                 <div>
                   <strong>{{ item.movie.title }}</strong>
                   <p class="muted">{{ item.movie.genre }} · {{ item.movie.language }} · {{ item.movie.type }}</p>
