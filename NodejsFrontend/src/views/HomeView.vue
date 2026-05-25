@@ -14,11 +14,9 @@ const recommendMovies = ref([])
 const recommendSeries = ref([])
 const recommendAnime = ref([])
 const unknownYear = '未知年份'
-const typeFallback = {
-  movie: '电影',
-  series: '电视剧',
-  anime: '动漫',
-}
+const fallbackMovieType = '电影'
+const fallbackSeriesType = '电视剧'
+const fallbackAnimeType = '动漫'
 
 const canSearch = computed(() => Boolean(homeQuery.value.trim()))
 
@@ -124,7 +122,7 @@ onMounted(() => {
               ></div>
               <div class="media-meta">
                 <strong>{{ item.title }}</strong>
-                <span class="muted">{{ item.year || unknownYear }} · {{ item.type || typeFallback.movie }}</span>
+                <span class="muted">{{ item.year || unknownYear }} · {{ item.type || fallbackMovieType }}</span>
               </div>
             </RouterLink>
           </div>
@@ -147,7 +145,7 @@ onMounted(() => {
               ></div>
               <div class="media-meta">
                 <strong>{{ item.title }}</strong>
-                <span class="muted">{{ item.year || unknownYear }} · {{ item.type || typeFallback.series }}</span>
+                <span class="muted">{{ item.year || unknownYear }} · {{ item.type || fallbackSeriesType }}</span>
               </div>
             </RouterLink>
           </div>
@@ -170,7 +168,7 @@ onMounted(() => {
               ></div>
               <div class="media-meta">
                 <strong>{{ item.title }}</strong>
-                <span class="muted">{{ item.year || unknownYear }} · {{ item.type || typeFallback.anime }}</span>
+                <span class="muted">{{ item.year || unknownYear }} · {{ item.type || fallbackAnimeType }}</span>
               </div>
             </RouterLink>
           </div>
