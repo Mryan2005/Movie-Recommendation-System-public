@@ -13,6 +13,12 @@ const latestMovies = ref([])
 const recommendMovies = ref([])
 const recommendSeries = ref([])
 const recommendAnime = ref([])
+const unknownYear = '未知年份'
+const typeFallback = {
+  movie: '电影',
+  series: '电视剧',
+  anime: '动漫',
+}
 
 const canSearch = computed(() => Boolean(homeQuery.value.trim()))
 
@@ -110,10 +116,15 @@ onMounted(() => {
           <p v-if="loading" class="muted">加载中...</p>
           <div v-else class="media-grid">
             <RouterLink v-for="item in recommendMovies" :key="item.id" :to="`/movie/${item.id}`" class="media-card">
-              <div class="media-poster" :style="{ backgroundImage: `url(${item.image})` }"></div>
+              <div
+                class="media-poster"
+                role="img"
+                :aria-label="item.title"
+                :style="{ backgroundImage: `url(${item.image})` }"
+              ></div>
               <div class="media-meta">
                 <strong>{{ item.title }}</strong>
-                <span class="muted">{{ item.year || '未知年份' }} · {{ item.type || '电影' }}</span>
+                <span class="muted">{{ item.year || unknownYear }} · {{ item.type || typeFallback.movie }}</span>
               </div>
             </RouterLink>
           </div>
@@ -128,10 +139,15 @@ onMounted(() => {
           <p v-if="loading" class="muted">加载中...</p>
           <div v-else class="media-grid">
             <RouterLink v-for="item in recommendSeries" :key="item.id" :to="`/movie/${item.id}`" class="media-card">
-              <div class="media-poster" :style="{ backgroundImage: `url(${item.image})` }"></div>
+              <div
+                class="media-poster"
+                role="img"
+                :aria-label="item.title"
+                :style="{ backgroundImage: `url(${item.image})` }"
+              ></div>
               <div class="media-meta">
                 <strong>{{ item.title }}</strong>
-                <span class="muted">{{ item.year || '未知年份' }} · {{ item.type || '电视剧' }}</span>
+                <span class="muted">{{ item.year || unknownYear }} · {{ item.type || typeFallback.series }}</span>
               </div>
             </RouterLink>
           </div>
@@ -146,10 +162,15 @@ onMounted(() => {
           <p v-if="loading" class="muted">加载中...</p>
           <div v-else class="media-grid">
             <RouterLink v-for="item in recommendAnime" :key="item.id" :to="`/movie/${item.id}`" class="media-card">
-              <div class="media-poster" :style="{ backgroundImage: `url(${item.image})` }"></div>
+              <div
+                class="media-poster"
+                role="img"
+                :aria-label="item.title"
+                :style="{ backgroundImage: `url(${item.image})` }"
+              ></div>
               <div class="media-meta">
                 <strong>{{ item.title }}</strong>
-                <span class="muted">{{ item.year || '未知年份' }} · {{ item.type || '动漫' }}</span>
+                <span class="muted">{{ item.year || unknownYear }} · {{ item.type || typeFallback.anime }}</span>
               </div>
             </RouterLink>
           </div>
