@@ -92,37 +92,71 @@ onMounted(() => {
 
     <p v-if="error && !loading" class="alert error">{{ error }}</p>
 
-    <div class="card-grid">
-      <div class="panel">
-        <header><span>推荐电影</span><span class="pill-blue">{{ recommendMovies.length }}</span></header>
-        <ul class="list">
-          <li v-for="item in recommendMovies" :key="item.id" class="list-item">
-            <RouterLink :to="`/movie/${item.id}`">{{ item.title }}</RouterLink>
-          </li>
-        </ul>
-        <p v-if="!recommendMovies.length && !loading" class="muted">暂无推荐电影</p>
+    <section class="recommend-section">
+      <div class="section-title">
+        <div>
+          <h2>影视推荐</h2>
+          <p>根据类型与热度精选的影片清单</p>
+        </div>
+        <RouterLink class="link" :to="{ name: 'search' }">查看更多</RouterLink>
       </div>
 
-      <div class="panel">
-        <header><span>推荐电视剧</span><span class="pill-blue">{{ recommendSeries.length }}</span></header>
-        <ul class="list">
-          <li v-for="item in recommendSeries" :key="item.id" class="list-item">
-            <RouterLink :to="`/movie/${item.id}`">{{ item.title }}</RouterLink>
-          </li>
-        </ul>
-        <p v-if="!recommendSeries.length && !loading" class="muted">暂无推荐电视剧</p>
-      </div>
+      <div class="card-grid recommend-grid">
+        <div class="panel">
+          <header class="section-head">
+            <span>推荐电影</span>
+            <span class="pill-blue">{{ recommendMovies.length }}</span>
+          </header>
+          <p v-if="loading" class="muted">加载中...</p>
+          <div v-else class="media-grid">
+            <RouterLink v-for="item in recommendMovies" :key="item.id" :to="`/movie/${item.id}`" class="media-card">
+              <div class="media-poster" :style="{ backgroundImage: `url(${item.image})` }"></div>
+              <div class="media-meta">
+                <strong>{{ item.title }}</strong>
+                <span class="muted">{{ item.year || '未知年份' }} · {{ item.type || '电影' }}</span>
+              </div>
+            </RouterLink>
+          </div>
+          <p v-if="!recommendMovies.length && !loading" class="muted">暂无推荐电影</p>
+        </div>
 
-      <div class="panel">
-        <header><span>推荐动画</span><span class="pill-blue">{{ recommendAnime.length }}</span></header>
-        <ul class="list">
-          <li v-for="item in recommendAnime" :key="item.id" class="list-item">
-            <RouterLink :to="`/movie/${item.id}`">{{ item.title }}</RouterLink>
-          </li>
-        </ul>
-        <p v-if="!recommendAnime.length && !loading" class="muted">暂无推荐动画</p>
+        <div class="panel">
+          <header class="section-head">
+            <span>推荐电视剧</span>
+            <span class="pill-blue">{{ recommendSeries.length }}</span>
+          </header>
+          <p v-if="loading" class="muted">加载中...</p>
+          <div v-else class="media-grid">
+            <RouterLink v-for="item in recommendSeries" :key="item.id" :to="`/movie/${item.id}`" class="media-card">
+              <div class="media-poster" :style="{ backgroundImage: `url(${item.image})` }"></div>
+              <div class="media-meta">
+                <strong>{{ item.title }}</strong>
+                <span class="muted">{{ item.year || '未知年份' }} · {{ item.type || '电视剧' }}</span>
+              </div>
+            </RouterLink>
+          </div>
+          <p v-if="!recommendSeries.length && !loading" class="muted">暂无推荐电视剧</p>
+        </div>
+
+        <div class="panel">
+          <header class="section-head">
+            <span>推荐动画</span>
+            <span class="pill-blue">{{ recommendAnime.length }}</span>
+          </header>
+          <p v-if="loading" class="muted">加载中...</p>
+          <div v-else class="media-grid">
+            <RouterLink v-for="item in recommendAnime" :key="item.id" :to="`/movie/${item.id}`" class="media-card">
+              <div class="media-poster" :style="{ backgroundImage: `url(${item.image})` }"></div>
+              <div class="media-meta">
+                <strong>{{ item.title }}</strong>
+                <span class="muted">{{ item.year || '未知年份' }} · {{ item.type || '动漫' }}</span>
+              </div>
+            </RouterLink>
+          </div>
+          <p v-if="!recommendAnime.length && !loading" class="muted">暂无推荐动画</p>
+        </div>
       </div>
-    </div>
+    </section>
   </div>
 </template>
 

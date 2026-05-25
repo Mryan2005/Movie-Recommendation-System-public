@@ -59,11 +59,20 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 24px;
   padding: 16px 32px;
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
   box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+}
+
+.top-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
 }
 
 .brand {
@@ -285,6 +294,58 @@ a {
   font-size: 14px;
 }
 
+.recommend-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.recommend-grid {
+  align-items: stretch;
+}
+
+.media-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.media-card {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  transition: transform 0.12s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.media-card:hover {
+  background: #ffffff;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+  transform: translateY(-1px);
+}
+
+.media-poster {
+  width: 64px;
+  height: 88px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-size: cover;
+  background-position: center;
+  background-color: var(--panel-2);
+}
+
+.media-meta {
+  display: grid;
+  gap: 4px;
+}
+
+.media-meta strong {
+  font-size: 15px;
+}
+
 .card-grid {
   display: grid;
   gap: 16px;
@@ -397,6 +458,12 @@ a {
   border-color: #fecaca;
 }
 
+.alert.success {
+  color: #166534;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
 .muted {
   color: var(--muted);
 }
@@ -450,11 +517,24 @@ a {
   justify-content: space-between;
   align-items: center;
   color: var(--muted);
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.footer-left {
+  display: grid;
+  gap: 6px;
+}
+
+.footer-meta {
+  font-size: 12px;
+  color: #94a3b8;
 }
 
 .footer-links {
   display: flex;
   gap: 14px;
+  flex-wrap: wrap;
 }
 
 .footer-links a:hover {
@@ -944,9 +1024,12 @@ a {
 
 @media (max-width: 768px) {
   .top-bar {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
+    align-items: stretch;
+    padding: 16px 20px;
+  }
+
+  .top-bar-left {
+    width: 100%;
   }
 
   .main-nav {
@@ -959,5 +1042,10 @@ a {
 
   .actions {
     width: 100%;
+  }
+
+  .footer {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

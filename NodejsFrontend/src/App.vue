@@ -61,18 +61,20 @@ onBeforeUnmount(() => {
 <template>
   <div class="app-shell">
     <header class="top-bar">
-      <RouterLink to="/" class="brand">
-        🎬 Movie<span>Rec</span>
-      </RouterLink>
-      <nav class="main-nav">
-        <RouterLink to="/">首页</RouterLink>
-        <RouterLink to="/search">搜索</RouterLink>
-      </nav>
-        <div class="actions">
-          <div ref="dropdownRef" class="dropdown">
-            <button class="dropdown-button" type="button" @click="toggle">
-              {{ isLoggedIn ? auth.state.user?.nickname || auth.state.user?.username : '账号' }}
-              <span class="caret">▾</span>
+      <div class="top-bar-left">
+        <RouterLink to="/" class="brand">
+          🎬 Movie<span>Rec</span>
+        </RouterLink>
+        <nav class="main-nav">
+          <RouterLink to="/">首页</RouterLink>
+          <RouterLink to="/search">搜索</RouterLink>
+        </nav>
+      </div>
+      <div class="actions">
+        <div ref="dropdownRef" class="dropdown">
+          <button class="dropdown-button" type="button" @click="toggle">
+            {{ isLoggedIn ? auth.state.user?.nickname || auth.state.user?.username : '账号' }}
+            <span class="caret">▾</span>
           </button>
           <div v-if="open" class="dropdown-menu">
             <RouterLink v-for="item in menuItems" :key="item.to" :to="item.to" class="dropdown-item" @click="close">
@@ -91,9 +93,10 @@ onBeforeUnmount(() => {
     </main>
 
     <footer class="footer">
-      <div>
+      <div class="footer-left">
         <div class="brand">MovieRec</div>
         <p>用个性化的推荐，帮你找到下一部必看的电影。</p>
+        <span class="footer-meta">© 2026 MovieRec</span>
       </div>
       <div class="footer-links">
         <RouterLink to="/">主页</RouterLink>
