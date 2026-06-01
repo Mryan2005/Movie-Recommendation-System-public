@@ -50,6 +50,7 @@ class RecommendService:
         )
 
     def predict(self, user_features: Any, item_features: Any) -> List[Any]:
+        """Score user-item pairs for single or batched feature inputs."""
         rows, group_sizes = self._combine_features(user_features, item_features)
         scores = self._predict_rows(rows)
         return self._group_scores(scores, group_sizes)
@@ -61,6 +62,7 @@ class RecommendService:
         top_k: int = 10,
         request_id: Optional[str] = None,
     ) -> Dict[str, Any]:
+        """Rank candidate items for a user and return Top-K results."""
         if not self.model or not self.processor:
             raise RuntimeError("Model not loaded")
         request_id = request_id or str(uuid.uuid4())

@@ -73,6 +73,7 @@ class FeatureSpec:
 
     @classmethod
     def from_json(cls, path: str) -> "FeatureSpec":
+        """Load feature specifications from a JSON file generated during training."""
         if not os.path.exists(path):
             raise FileNotFoundError(f"feature_spec.json not found: {path}")
         with open(path, "r", encoding="utf-8") as handle:
@@ -154,6 +155,7 @@ class FeatureProcessor:
         self.feature_names = feature_names or feature_spec.feature_order
 
     def normalize_row(self, row: Dict[str, Any]) -> Dict[str, Any]:
+        """Apply feature name mapping to a single input feature row."""
         normalized: Dict[str, Any] = {}
         for key, value in row.items():
             mapped = self.feature_name_map.get(key, key)
@@ -161,6 +163,7 @@ class FeatureProcessor:
         return normalized
 
     def build_model_input(self, rows: Iterable[Dict[str, Any]]) -> Dict[str, np.ndarray]:
+        """Convert structured feature rows into model-ready numpy inputs."""
         if not self.feature_names:
             raise ValueError("Feature order is empty; provide feature_names in FeatureSpec.")
         normalized_rows = [self.normalize_row(row) for row in rows]
@@ -234,6 +237,7 @@ class ModelLoader:
 
 
 def build_model_from_spec(feature_spec: FeatureSpec, device: torch.device) -> tuple[torch.nn.Module, list[str]]:
+    """Construct a DeepCTR-Torch model instance from the feature specification."""
     if feature_spec.model not in MODEL_REGISTRY:
         raise ValueError(f"Unsupported model type: {feature_spec.model}")
     linear_columns: list[Any] = []
