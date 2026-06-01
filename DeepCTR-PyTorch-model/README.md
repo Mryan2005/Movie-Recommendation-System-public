@@ -64,4 +64,4 @@ python train.py \
 - 新增特征时，务必同步更新训练脚本中的特征列表
 - 若标签列不是 `rating`，在训练脚本中指定真实列名或重命名
 - 保持训练与推理阶段的特征处理一致（编码方式、缺失值处理等）
- - RecommendationModule 只支持使用 DeepCTR-PyTorch 训练得到的模型权重
+- RecommendationModule 只考虑使用 DeepCTR-PyTorch 训练得到的模型权重
