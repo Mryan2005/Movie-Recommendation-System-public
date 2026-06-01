@@ -32,6 +32,7 @@
         <java.version>21</java.version>
         <spring-ai.version>1.1.4</spring-ai.version>
         <mybatis-spring.version>3.0.5</mybatis-spring.version>
+
     </properties>
 
     <!-- 【魔法关键 2】这里只放“所有子模块都一定需要”的依赖，比如 Lombok 和 测试 -->

@@ -98,13 +98,6 @@ onBeforeUnmount(() => {
         <p>用个性化的推荐，帮你找到下一部必看的电影。</p>
         <span class="footer-meta">© 2026 MovieRec</span>
       </div>
-      <div class="footer-links">
-        <RouterLink to="/">主页</RouterLink>
-        <RouterLink to="/search">搜索</RouterLink>
-        <RouterLink to="/profile">个人中心</RouterLink>
-        <RouterLink to="/movie-list">我的片单</RouterLink>
-        <RouterLink to="/settings">设置</RouterLink>
-      </div>
     </footer>
   </div>
 </template>
