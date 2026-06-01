@@ -26,6 +26,13 @@ MODEL_REGISTRY: Dict[str, Any] = {
 }
 
 
+def build_vocab_mapping(vocab: Iterable[Any]) -> Dict[str, int]:
+    mapping: Dict[str, int] = {"unknown": 0}
+    for index, value in enumerate(vocab, start=1):
+        mapping[str(value)] = index
+    return mapping
+
+
 @dataclass(frozen=True)
 class SparseFeatureSpec:
     name: str
@@ -33,12 +40,8 @@ class SparseFeatureSpec:
     vocab: list[Any]
     embedding_dim: Optional[int] = None
 
-    def build_mapping(self) -> Dict[Any, int]:
-        mapping: Dict[Any, int] = {"unknown": 0}
-        for index, value in enumerate(self.vocab, start=1):
-            mapping[value] = index
-            mapping[str(value)] = index
-        return mapping
+    def build_mapping(self) -> Dict[str, int]:
+        return build_vocab_mapping(self.vocab)
 
 
 @dataclass(frozen=True)
@@ -51,12 +54,8 @@ class SequenceFeatureSpec:
     combiner: str = "mean"
     length_name: Optional[str] = None
 
-    def build_mapping(self) -> Dict[Any, int]:
-        mapping: Dict[Any, int] = {"unknown": 0}
-        for index, value in enumerate(self.vocab, start=1):
-            mapping[value] = index
-            mapping[str(value)] = index
-        return mapping
+    def build_mapping(self) -> Dict[str, int]:
+        return build_vocab_mapping(self.vocab)
 
 
 @dataclass(frozen=True)
@@ -177,7 +176,7 @@ class FeatureProcessor:
                 values = prepared.get(name, []) or []
                 if not isinstance(values, list):
                     values = [values]
-                encoded = [int(mapping.get(val, 0)) for val in values][: spec.max_len]
+                encoded = [int(mapping.get(str(val), 0)) for val in values][: spec.max_len]
                 padded = encoded + [0] * (spec.max_len - len(encoded))
                 prepared[name] = padded
                 if spec.length_name and spec.length_name not in prepared:
@@ -189,7 +188,8 @@ class FeatureProcessor:
                 if name in self.feature_spec.sparse_features:
                     mapping = self.sparse_mappings[name]
                     value = row.get(name, "unknown")
-                    outputs[name].append(int(mapping.get(value, 0)))
+                    lookup = "unknown" if value is None else str(value)
+                    outputs[name].append(int(mapping.get(lookup, 0)))
                 elif name in self.feature_spec.dense_features:
                     value = row.get(name, 0.0)
                     outputs[name].append(float(value))
