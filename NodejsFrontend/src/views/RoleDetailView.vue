@@ -257,10 +257,6 @@ const close = () => {
               <span class="rd-id-label">扮演者</span>
               <RouterLink :to="`/actor/${role.actorId}`" class="rd-link">{{ role.actor }}</RouterLink>
             </div>
-            <div v-if="role.source" class="rd-id-row">
-              <span class="rd-id-label">来源</span>
-              <span>{{ role.source }}</span>
-            </div>
           </div>
           <!-- <div v-if="role.traits?.length" class="rd-trait-tags">
             <span v-for="trait in role.traits" :key="trait" class="rd-tag">{{ trait }}</span>
