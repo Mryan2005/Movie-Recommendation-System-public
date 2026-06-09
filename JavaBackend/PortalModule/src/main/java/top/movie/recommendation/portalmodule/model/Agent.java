@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 
 @Data
 public class Agent {
+
     private Integer id;
     private String username;
     private String passwordHash;

@@ -18,20 +18,18 @@ public class AgentSessionService {
     public Agent resolveActiveAgent(String authorization) {
         String token = resolveBearerToken(authorization);
         AgentTokenClaims claims = agentJwtTokenService.parse(token);
-        Agent agent = agentMapper.findActiveById(claims.agentId()).orElse(null);
-        if (agent == null) {
-            throw PortalExceptions.unauthorized("Agent does not exist or has been disabled");
-        }
+        Agent agent = agentMapper.findActiveById(claims.agentId())
+                .orElseThrow(() -> PortalExceptions.unauthorized("登录用户不存在或已被禁用"));
         return agent;
     }
 
-    public String resolveBearerToken(String authorization) {
+    private String resolveBearerToken(String authorization) {
         if (authorization == null || authorization.isBlank()) {
-            throw PortalExceptions.unauthorized("Please login first");
+            throw PortalExceptions.unauthorized("请先登录");
         }
         String prefix = "Bearer ";
         if (!authorization.startsWith(prefix)) {
-            throw PortalExceptions.unauthorized("Invalid token format");
+            throw PortalExceptions.unauthorized("登录状态无效");
         }
         return authorization.substring(prefix.length()).trim();
     }

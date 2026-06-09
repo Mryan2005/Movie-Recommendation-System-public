@@ -55,24 +55,24 @@ public class AgentJwtTokenService {
 
     public AgentTokenClaims parse(String token) {
         if (token == null || token.isBlank()) {
-            throw unauthorized("Agent token is invalid");
+            throw unauthorized("登录状态无效");
         }
 
         String[] parts = token.split("\\.");
         if (parts.length != 3) {
-            throw unauthorized("Agent token is invalid");
+            throw unauthorized("登录状态无效");
         }
 
         String unsignedToken = parts[0] + "." + parts[1];
         if (!MessageDigest.isEqual(sign(unsignedToken).getBytes(StandardCharsets.UTF_8),
                 parts[2].getBytes(StandardCharsets.UTF_8))) {
-            throw unauthorized("Agent token is invalid");
+            throw unauthorized("登录状态无效");
         }
 
         Map<String, Object> claims = decodePayload(parts[1]);
         long expiresAt = asLong(claims.get("exp"));
         if (expiresAt <= Instant.now().getEpochSecond()) {
-            throw unauthorized("Agent token has expired");
+            throw unauthorized("登录状态已过期");
         }
 
         Integer agentId = Integer.valueOf(String.valueOf(claims.get("sub")));
@@ -93,7 +93,7 @@ public class AgentJwtTokenService {
             byte[] decoded = Base64.getUrlDecoder().decode(encodedPayload);
             return objectMapper.readValue(decoded, CLAIMS_TYPE);
         } catch (IllegalArgumentException | IOException exception) {
-            throw unauthorized("Agent token is invalid");
+            throw unauthorized("登录状态无效");
         }
     }
 
