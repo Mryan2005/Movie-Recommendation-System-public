@@ -1,9 +1,12 @@
+"""SQLite database manager for the Agent Simulation System."""
 from __future__ import annotations
 
-import sqlite3, os, json
+import sqlite3
+import os
 from datetime import datetime
 from typing import Optional
 
+# Configurable DB path
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "agent_simulation.db")
 
 def get_connection():
