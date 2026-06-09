@@ -20,7 +20,7 @@ public interface AnimeCharacterMapper {
     @Select("SELECT * FROM AnimeCharacter WHERE id = #{id}")
     AnimeCharacter findById(@Param("id") Integer id);
 
-    @Insert("INSERT INTO AnimeCharacter (character_url, name, attributes, content, image_url) " +
+    @Insert("INSERT IGNORE INTO AnimeCharacter (character_url, name, attributes, content, image_url) " +
             "VALUES (#{characterUrl}, #{name}, #{attributes}, #{content}, #{imageUrl})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insertAnimeCharacter(AnimeCharacter character);

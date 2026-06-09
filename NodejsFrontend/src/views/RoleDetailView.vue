@@ -34,8 +34,8 @@ const buildRole = (data) => ({
   id: data.id,
   name: data.name,
   enName: '',
-  movie: '',
-  movieId: null,
+  movie: data.movieTitle || '',
+  movieId: data.movieId || null,
   actor: '',
   actorId: null,
   source: data.attributes || '',
@@ -262,9 +262,9 @@ const close = () => {
               <span>{{ role.source }}</span>
             </div>
           </div>
-          <div v-if="role.traits?.length" class="rd-trait-tags">
+          <!-- <div v-if="role.traits?.length" class="rd-trait-tags">
             <span v-for="trait in role.traits" :key="trait" class="rd-tag">{{ trait }}</span>
-          </div>
+          </div> -->
           <div v-if="role.movieId || role.actorId" class="rd-actions">
             <RouterLink v-if="role.movieId" :to="`/movie/${role.movieId}`" class="rd-action-btn">查看电影</RouterLink>
             <RouterLink v-if="role.actorId" :to="`/actor/${role.actorId}`" class="rd-action-btn">查看演员</RouterLink>
@@ -502,6 +502,7 @@ const close = () => {
   font-size: 13px;
   line-height: 1.7;
   color: rgba(15, 23, 42, 0.72);
+  white-space: pre-line;
 }
 
 .rd-ability-list {

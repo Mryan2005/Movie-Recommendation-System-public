@@ -10,4 +10,8 @@ public class AnimeCharacter {
     private String attributes;
     private String content;
     private String imageUrl;
+
+    // transient: populated from MovieAndAnimeCharacter join
+    private Integer movieId;
+    private String movieTitle;
 }

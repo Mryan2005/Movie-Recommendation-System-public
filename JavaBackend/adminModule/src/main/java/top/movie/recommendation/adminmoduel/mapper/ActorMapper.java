@@ -20,7 +20,7 @@ public interface ActorMapper {
     @Select("SELECT * FROM Actor WHERE id = #{id}")
     Actor findById(@Param("id") Integer id);
 
-    @Insert("INSERT INTO Actor (name, introduction, image_url) VALUES (#{name}, #{introduction}, #{imageUrl})")
+    @Insert("INSERT IGNORE INTO Actor (name, introduction, image_url) VALUES (#{name}, #{introduction}, #{imageUrl})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insertActor(Actor actor);
 

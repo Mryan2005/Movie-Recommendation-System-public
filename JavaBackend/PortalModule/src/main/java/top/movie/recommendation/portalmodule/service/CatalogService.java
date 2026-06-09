@@ -108,6 +108,11 @@ public class CatalogService {
         if (character == null) {
             throw PortalExceptions.badRequest("角色不存在");
         }
+        Movie linkedMovie = animeCharacterMapper.findLinkedMovie(id);
+        if (linkedMovie != null) {
+            character.setMovieId(linkedMovie.getId());
+            character.setMovieTitle(linkedMovie.getTitle());
+        }
         return character;
     }
 
