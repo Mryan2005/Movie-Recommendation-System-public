@@ -23,7 +23,7 @@ public class AgentSessionService {
         return agent;
     }
 
-    private String resolveBearerToken(String authorization) {
+    public String resolveBearerToken(String authorization) {
         if (authorization == null || authorization.isBlank()) {
             throw PortalExceptions.unauthorized("请先登录");
         }
