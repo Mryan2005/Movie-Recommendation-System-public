@@ -317,8 +317,8 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <ul class="list">
-        <li v-for="list in visibleMovieLists" :key="list.id" class="list-item">
-          <div>
+        <li v-for="list in visibleMovieLists" :key="list.id" class="list-item" role="button" tabindex="0" @click="openList('movieList')">
+          <div style="flex:1;">
             <strong>{{ list.name }}</strong>
             <p class="muted">{{ (list.items || []).length }} 部影视</p>
           </div>
