@@ -20,6 +20,7 @@ const error = ref('')
 const favoriteLoading = ref(false)
 const favoriteMessage = ref('')
 const favoriteError = ref('')
+const isFavorited = ref(false)
 
 const parseTraits = (raw) => {
   if (!raw) return []
@@ -63,6 +64,17 @@ const fetchRole = async () => {
   }
 }
 
+const checkFavoriteStatus = async () => {
+  if (!role.value?.id || !auth.state.token) return
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteRoles || []).map((item) => item.id).filter(Boolean)
+    isFavorited.value = existingIds.includes(role.value.id)
+  } catch (e) {
+    // silently fail
+  }
+}
+
 const addRoleToFavorites = async () => {
   if (!role.value?.id) return
   if (!auth.state.token) {
@@ -77,9 +89,33 @@ const addRoleToFavorites = async () => {
     const existingIds = (prefs?.favoriteRoles || []).map((item) => item.id).filter(Boolean)
     const ids = Array.from(new Set([...existingIds, role.value.id]))
     await updateFavoriteAnimeCharacters(auth.state.token, ids, auth.state.tokenType)
+    isFavorited.value = true
     favoriteMessage.value = '已添加到喜欢的角色'
   } catch (err) {
     favoriteError.value = err.message || '收藏失败，请稍后重试'
+  } finally {
+    favoriteLoading.value = false
+  }
+}
+
+const removeRoleFromFavorites = async () => {
+  if (!role.value?.id) return
+  if (!auth.state.token) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  favoriteLoading.value = true
+  favoriteError.value = ''
+  favoriteMessage.value = ''
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteRoles || []).map((item) => item.id).filter(Boolean)
+    const ids = existingIds.filter((id) => id !== role.value.id)
+    await updateFavoriteAnimeCharacters(auth.state.token, ids, auth.state.tokenType)
+    isFavorited.value = false
+    favoriteMessage.value = '已从喜欢的角色中移除'
+  } catch (err) {
+    favoriteError.value = err.message || '移除失败，请稍后重试'
   } finally {
     favoriteLoading.value = false
   }
@@ -157,9 +193,10 @@ const modalStyle = computed(() => ({
   height: `${modalSize.value.height}px`,
 }))
 
-onMounted(() => {
+onMounted(async () => {
   modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
-  fetchRole()
+  await fetchRole()
+  checkFavoriteStatus()
 })
 
 onBeforeUnmount(() => {
@@ -190,7 +227,22 @@ const close = () => {
         <div class="rd-left">
           <div class="rd-image" :style="{ backgroundImage: `url(${role.image})` }"></div>
           <h3 class="rd-name">{{ role.name }}</h3>
-          <button class="ghost-btn tiny" type="button" :disabled="favoriteLoading" @click="addRoleToFavorites">
+          <button
+            v-if="isFavorited"
+            class="ghost-btn tiny danger"
+            type="button"
+            :disabled="favoriteLoading"
+            @click="removeRoleFromFavorites"
+          >
+            {{ favoriteLoading ? '处理中...' : '取消收藏' }}
+          </button>
+          <button
+            v-else
+            class="ghost-btn tiny"
+            type="button"
+            :disabled="favoriteLoading"
+            @click="addRoleToFavorites"
+          >
             {{ favoriteLoading ? '添加中...' : '添加到喜欢的角色' }}
           </button>
           <p v-if="favoriteMessage" class="alert success">{{ favoriteMessage }}</p>

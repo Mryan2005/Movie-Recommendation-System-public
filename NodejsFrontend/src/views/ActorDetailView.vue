@@ -33,6 +33,7 @@ const error = ref('')
 const favoriteLoading = ref(false)
 const favoriteMessage = ref('')
 const favoriteError = ref('')
+const isFavorited = ref(false)
 
 const buildActor = (data) => ({
   id: data.id,
@@ -67,6 +68,17 @@ const fetchActor = async () => {
   }
 }
 
+const checkFavoriteStatus = async () => {
+  if (!actor.value?.id || !auth.state.token) return
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteActors || []).map((item) => item.id).filter(Boolean)
+    isFavorited.value = existingIds.includes(actor.value.id)
+  } catch (e) {
+    // silently fail
+  }
+}
+
 const addActorToFavorites = async () => {
   if (!actor.value?.id) return
   if (!auth.state.token) {
@@ -81,9 +93,33 @@ const addActorToFavorites = async () => {
     const existingIds = (prefs?.favoriteActors || []).map((item) => item.id).filter(Boolean)
     const ids = Array.from(new Set([...existingIds, actor.value.id]))
     await updateFavoriteActors(auth.state.token, ids, auth.state.tokenType)
+    isFavorited.value = true
     favoriteMessage.value = '已添加到喜欢的演员'
   } catch (err) {
     favoriteError.value = err.message || '收藏失败，请稍后重试'
+  } finally {
+    favoriteLoading.value = false
+  }
+}
+
+const removeActorFromFavorites = async () => {
+  if (!actor.value?.id) return
+  if (!auth.state.token) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  favoriteLoading.value = true
+  favoriteError.value = ''
+  favoriteMessage.value = ''
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteActors || []).map((item) => item.id).filter(Boolean)
+    const ids = existingIds.filter((id) => id !== actor.value.id)
+    await updateFavoriteActors(auth.state.token, ids, auth.state.tokenType)
+    isFavorited.value = false
+    favoriteMessage.value = '已从喜欢的演员中移除'
+  } catch (err) {
+    favoriteError.value = err.message || '移除失败，请稍后重试'
   } finally {
     favoriteLoading.value = false
   }
@@ -161,10 +197,11 @@ const modalStyle = computed(() => ({
   height: `${modalSize.value.height}px`,
 }))
 
-onMounted(() => {
+onMounted(async () => {
   modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
-  fetchActor()
+  await fetchActor()
   focusModal()
+  checkFavoriteStatus()
 })
 
 onBeforeUnmount(() => {
@@ -233,7 +270,22 @@ watch(
         <div class="ad-left">
           <div class="ad-photo" :style="{ backgroundImage: `url(${actor.image})` }"></div>
           <h3 class="ad-name">{{ actor.name }}</h3>
-          <button class="ghost-btn tiny" type="button" :disabled="favoriteLoading" @click="addActorToFavorites">
+          <button
+            v-if="isFavorited"
+            class="ghost-btn tiny danger"
+            type="button"
+            :disabled="favoriteLoading"
+            @click="removeActorFromFavorites"
+          >
+            {{ favoriteLoading ? '处理中...' : '取消收藏' }}
+          </button>
+          <button
+            v-else
+            class="ghost-btn tiny"
+            type="button"
+            :disabled="favoriteLoading"
+            @click="addActorToFavorites"
+          >
             {{ favoriteLoading ? '添加中...' : '添加到喜欢的演员' }}
           </button>
           <p v-if="favoriteMessage" class="alert success">{{ favoriteMessage }}</p>

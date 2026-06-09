@@ -20,6 +20,7 @@ const error = ref('')
 const favoriteLoading = ref(false)
 const favoriteMessage = ref('')
 const favoriteError = ref('')
+const isFavorited = ref(false)
 
 const showPlaylistPicker = ref(false)
 const userMovieLists = ref([])
@@ -100,6 +101,17 @@ const fetchMovie = async () => {
   }
 }
 
+const checkFavoriteStatus = async () => {
+  if (!movie.value?.id || !auth.state.token) return
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
+    isFavorited.value = existingIds.includes(movie.value.id)
+  } catch (e) {
+    // silently fail — button defaults to "add" state
+  }
+}
+
 const addMovieToFavorites = async () => {
   if (!movie.value?.id) return
   if (!auth.state.token) {
@@ -114,9 +126,33 @@ const addMovieToFavorites = async () => {
     const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
     const ids = Array.from(new Set([...existingIds, movie.value.id]))
     await updateFavoriteMovies(auth.state.token, ids, auth.state.tokenType)
+    isFavorited.value = true
     favoriteMessage.value = '已标记为看过且喜欢'
   } catch (err) {
     favoriteError.value = err.message || '收藏失败，请稍后重试'
+  } finally {
+    favoriteLoading.value = false
+  }
+}
+
+const removeMovieFromFavorites = async () => {
+  if (!movie.value?.id) return
+  if (!auth.state.token) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  favoriteLoading.value = true
+  favoriteError.value = ''
+  favoriteMessage.value = ''
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
+    const ids = existingIds.filter((id) => id !== movie.value.id)
+    await updateFavoriteMovies(auth.state.token, ids, auth.state.tokenType)
+    isFavorited.value = false
+    favoriteMessage.value = '已取消喜欢'
+  } catch (err) {
+    favoriteError.value = err.message || '取消收藏失败，请稍后重试'
   } finally {
     favoriteLoading.value = false
   }
@@ -215,10 +251,11 @@ const modalStyle = computed(() => ({
   height: `${modalSize.value.height}px`,
 }))
 
-onMounted(() => {
+onMounted(async () => {
   modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
-  fetchMovie()
+  await fetchMovie()
   loadUserMovieLists()
+  checkFavoriteStatus()
 })
 
 onBeforeUnmount(() => {
@@ -261,7 +298,22 @@ const close = () => {
             </template>
           </div>
           <div class="detail-actions">
-            <button class="ghost-btn tiny" type="button" :disabled="favoriteLoading" @click="addMovieToFavorites">
+            <button
+              v-if="isFavorited"
+              class="ghost-btn tiny danger"
+              type="button"
+              :disabled="favoriteLoading"
+              @click="removeMovieFromFavorites"
+            >
+              {{ favoriteLoading ? '处理中...' : '取消喜欢' }}
+            </button>
+            <button
+              v-else
+              class="ghost-btn tiny"
+              type="button"
+              :disabled="favoriteLoading"
+              @click="addMovieToFavorites"
+            >
               {{ favoriteLoading ? '处理中...' : '看过且喜欢' }}
             </button>
             <div class="playlist-picker-wrapper">
