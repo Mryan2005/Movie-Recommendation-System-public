@@ -45,6 +45,7 @@ public class CatalogService {
 
     public PageResponse<Movie> searchMovies(String keyword,
                                             String genre,
+                                            String genreExclude,
                                             String language,
                                             String mainType,
                                             String releaseYear,
@@ -55,6 +56,7 @@ public class CatalogService {
         List<Movie> items = movieMapper.searchWithFilters(
                 normalizeQuery(keyword),
                 normalizeQuery(genre),
+                normalizeQuery(genreExclude),
                 normalizeQuery(language),
                 normalizeQuery(mainType),
                 normalizeQuery(releaseYear),
@@ -64,6 +66,7 @@ public class CatalogService {
         long total = movieMapper.countWithFilters(
                 normalizeQuery(keyword),
                 normalizeQuery(genre),
+                normalizeQuery(genreExclude),
                 normalizeQuery(language),
                 normalizeQuery(mainType),
                 normalizeQuery(releaseYear)

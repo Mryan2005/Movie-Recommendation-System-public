@@ -65,6 +65,9 @@ public interface MovieMapper {
                 <if test="genre != null and genre != ''">
                     AND genre LIKE CONCAT('%', #{genre}, '%')
                 </if>
+                <if test="genreExclude != null and genreExclude != ''">
+                    AND genre NOT LIKE CONCAT('%', #{genreExclude}, '%')
+                </if>
                 <if test="language != null and language != ''">
                     AND language LIKE CONCAT('%', #{language}, '%')
                 </if>
@@ -81,6 +84,7 @@ public interface MovieMapper {
             """)
     List<Movie> searchWithFilters(@Param("keyword") String keyword,
                                   @Param("genre") String genre,
+                                  @Param("genreExclude") String genreExclude,
                                   @Param("language") String language,
                                   @Param("mainType") String mainType,
                                   @Param("releaseYear") String releaseYear,
@@ -97,6 +101,9 @@ public interface MovieMapper {
                 <if test="genre != null and genre != ''">
                     AND genre LIKE CONCAT('%', #{genre}, '%')
                 </if>
+                <if test="genreExclude != null and genreExclude != ''">
+                    AND genre NOT LIKE CONCAT('%', #{genreExclude}, '%')
+                </if>
                 <if test="language != null and language != ''">
                     AND language LIKE CONCAT('%', #{language}, '%')
                 </if>
@@ -111,6 +118,7 @@ public interface MovieMapper {
             """)
     long countWithFilters(@Param("keyword") String keyword,
                           @Param("genre") String genre,
+                          @Param("genreExclude") String genreExclude,
                           @Param("language") String language,
                           @Param("mainType") String mainType,
                           @Param("releaseYear") String releaseYear);

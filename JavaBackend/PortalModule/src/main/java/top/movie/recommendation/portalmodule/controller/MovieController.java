@@ -26,15 +26,17 @@ public class MovieController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String genre,
+            @RequestParam(required = false) String genreExclude,
             @RequestParam(required = false) String language,
             @RequestParam(required = false) String mainType,
             @RequestParam(required = false) String releaseYear) {
         if ((keyword != null && !keyword.trim().isEmpty())
                 || (genre != null && !genre.trim().isEmpty())
+                || (genreExclude != null && !genreExclude.trim().isEmpty())
                 || (language != null && !language.trim().isEmpty())
                 || (mainType != null && !mainType.trim().isEmpty())
                 || (releaseYear != null && !releaseYear.trim().isEmpty())) {
-            return ApiResponse.ok(catalogService.searchMovies(keyword, genre, language, mainType, releaseYear, page, size));
+            return ApiResponse.ok(catalogService.searchMovies(keyword, genre, genreExclude, language, mainType, releaseYear, page, size));
         }
         return ApiResponse.ok(catalogService.listMovies(page, size));
     }
