@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { getMovie, getUserPreferences, updateFavoriteMovies } from '../services/authApi'
+import { getMovie, getUserPreferences, updateFavoriteMovies, listMovieListItems, addMovieListItem } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
 import { proxyImage } from '../utils/profileMapping'
 
@@ -20,6 +20,13 @@ const error = ref('')
 const favoriteLoading = ref(false)
 const favoriteMessage = ref('')
 const favoriteError = ref('')
+
+const showPlaylistPicker = ref(false)
+const userMovieLists = ref([])
+const playlistLoading = ref(false)
+const playlistMessage = ref('')
+const playlistError = ref('')
+const playlistTimeout = ref(null)
 
 const comments = ref([
   { user: 'FilmGeek', rating: 5, text: 'IMAX 体验震撼，配乐和场面全程高能。', time: '1 天前' },
@@ -107,11 +114,50 @@ const addMovieToFavorites = async () => {
     const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
     const ids = Array.from(new Set([...existingIds, movie.value.id]))
     await updateFavoriteMovies(auth.state.token, ids, auth.state.tokenType)
-    favoriteMessage.value = '已收藏该影视'
+    favoriteMessage.value = '已标记为看过且喜欢'
   } catch (err) {
     favoriteError.value = err.message || '收藏失败，请稍后重试'
   } finally {
     favoriteLoading.value = false
+  }
+}
+
+const loadUserMovieLists = async () => {
+  if (!auth.state.token) return
+  try {
+    const response = await listMovieListItems(auth.state.token, auth.state.tokenType)
+    userMovieLists.value = response || []
+  } catch (e) {
+    // silently fail — user can still see the button
+  }
+}
+
+const togglePlaylistPicker = () => {
+  showPlaylistPicker.value = !showPlaylistPicker.value
+  if (showPlaylistPicker.value && !userMovieLists.value.length) {
+    loadUserMovieLists()
+  }
+}
+
+const addToPlaylist = async (listId, listName) => {
+  if (!auth.state.token || !movie.value?.id) return
+  playlistLoading.value = true
+  playlistMessage.value = ''
+  playlistError.value = ''
+  try {
+    await addMovieListItem(
+      auth.state.token,
+      { listId, movieId: movie.value.id, note: '' },
+      auth.state.tokenType
+    )
+    playlistMessage.value = `已添加到「${listName}」`
+    showPlaylistPicker.value = false
+    if (playlistTimeout.value) clearTimeout(playlistTimeout.value)
+    playlistTimeout.value = setTimeout(() => { playlistMessage.value = '' }, 3000)
+  } catch (e) {
+    playlistError.value = e.message || '添加失败'
+  } finally {
+    playlistLoading.value = false
   }
 }
 
@@ -172,10 +218,12 @@ const modalStyle = computed(() => ({
 onMounted(() => {
   modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
   fetchMovie()
+  loadUserMovieLists()
 })
 
 onBeforeUnmount(() => {
   stopResizeListeners()
+  if (playlistTimeout.value) clearTimeout(playlistTimeout.value)
 })
 
 const close = () => {
@@ -212,11 +260,37 @@ const close = () => {
               <div class="md-stars">暂无评分</div>
             </template>
           </div>
-          <button class="ghost-btn tiny" type="button" :disabled="favoriteLoading" @click="addMovieToFavorites">
-            {{ favoriteLoading ? '收藏中...' : '收藏影视' }}
-          </button>
-          <p v-if="favoriteMessage" class="alert success">{{ favoriteMessage }}</p>
-          <p v-if="favoriteError" class="alert error">{{ favoriteError }}</p>
+          <div class="detail-actions">
+            <button class="ghost-btn tiny" type="button" :disabled="favoriteLoading" @click="addMovieToFavorites">
+              {{ favoriteLoading ? '处理中...' : '看过且喜欢' }}
+            </button>
+            <div class="playlist-picker-wrapper">
+              <button class="ghost-btn tiny" type="button" :disabled="playlistLoading" @click="togglePlaylistPicker">
+                {{ playlistLoading ? '添加中...' : '添加到片单 ▾' }}
+              </button>
+              <div v-if="showPlaylistPicker" class="playlist-dropdown">
+                <div v-if="!userMovieLists.length" class="playlist-empty">
+                  暂无片单，<RouterLink to="/movie-list">去创建</RouterLink>
+                </div>
+                <div
+                  v-for="list in userMovieLists"
+                  :key="list.id"
+                  class="playlist-option"
+                  @click="addToPlaylist(list.id, list.name)"
+                >
+                  <span>{{ list.name }}</span>
+                  <span class="playlist-count">{{ (list.items || []).length }} 部</span>
+                </div>
+                <div class="playlist-footer">
+                  <RouterLink to="/movie-list">+ 创建新片单</RouterLink>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p v-if="favoriteMessage" class="alert success" style="margin-top:8px;">{{ favoriteMessage }}</p>
+          <p v-if="favoriteError" class="alert error" style="margin-top:8px;">{{ favoriteError }}</p>
+          <p v-if="playlistMessage" class="alert success" style="margin-top:8px;">{{ playlistMessage }}</p>
+          <p v-if="playlistError" class="alert error" style="margin-top:8px;">{{ playlistError }}</p>
           <div class="md-genre-tags">
             <span v-for="g in movie.genres" :key="g" class="md-tag">{{ g }}</span>
           </div>
@@ -606,5 +680,60 @@ const close = () => {
   font-size: 11px;
   color: rgba(15, 23, 42, 0.38);
   white-space: nowrap;
+}
+
+.detail-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.playlist-picker-wrapper {
+  position: relative;
+}
+.playlist-dropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  background: #fff;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+  min-width: 200px;
+  max-height: 260px;
+  overflow-y: auto;
+  z-index: 100;
+  padding: 6px;
+}
+.playlist-option {
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+}
+.playlist-option:hover {
+  background: #f1f5f9;
+}
+.playlist-count {
+  font-size: 12px;
+  color: var(--muted, #94a3b8);
+}
+.playlist-empty {
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--muted, #94a3b8);
+}
+.playlist-footer {
+  padding: 8px 10px;
+  border-top: 1px solid var(--border, #e2e8f0);
+  font-size: 13px;
+  margin-top: 4px;
+}
+.playlist-footer a {
+  color: var(--primary, #3b82f6);
+  text-decoration: none;
 }
 </style>
