@@ -28,12 +28,12 @@ public class AgentJwtTokenService {
     };
 
     private final ObjectMapper objectMapper;
-    private final JwtProperties jwtProperties;
+    private final AgentJwtProperties agentJwtProperties;
 
     public TokenIssue issue(Agent agent, boolean remember) {
         Duration ttl = Duration.ofMinutes(remember
-                ? jwtProperties.getRememberExpirationMinutes()
-                : jwtProperties.getExpirationMinutes());
+                ? agentJwtProperties.getExpirationMinutes()
+                : agentJwtProperties.getExpirationMinutes());
         Instant now = Instant.now();
         Instant expiresAt = now.plus(ttl);
 
@@ -108,9 +108,9 @@ public class AgentJwtTokenService {
     }
 
     private byte[] secretBytes() {
-        String secret = jwtProperties.getSecret();
+        String secret = agentJwtProperties.getSecret();
         if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
-            throw new IllegalStateException("auth.jwt.secret must contain at least 32 bytes");
+            throw new IllegalStateException("agent.jwt.secret must contain at least 32 bytes");
         }
         return secret.getBytes(StandardCharsets.UTF_8);
     }
