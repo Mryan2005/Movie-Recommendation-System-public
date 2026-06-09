@@ -264,7 +264,9 @@ onMounted(() => {
       <div class="page-stack">
         <div v-for="list in movieLists" :key="list.id" class="mini-card">
           <div class="section-head">
-            <h4>{{ list.name }}</h4>
+            <h4>
+              <RouterLink :to="`/playlist/${list.id}`" class="playlist-link">{{ list.name }}</RouterLink>
+            </h4>
             <div class="section-actions">
               <span class="pill-blue">{{ list.items.length }} 项</span>
               <button class="ghost-btn tiny" type="button" :disabled="listLoading" @click="removeList(list.id)">
@@ -300,3 +302,14 @@ onMounted(() => {
     </div>
   </div>
 </template>
+
+<style scoped>
+.playlist-link {
+  color: #0f172a;
+  text-decoration: none;
+}
+.playlist-link:hover {
+  color: #2563eb;
+  text-decoration: underline;
+}
+</style>

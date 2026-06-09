@@ -11,6 +11,7 @@ import {
   listMovieListItems,
   getUserPreferences,
   updateUserPreferences,
+  deleteMovieListItem,
 } from '../services/authApi'
 import { createThumb, mapActor, mapCharacter, mapCustomMovie, mapCustomRole, mapMovie, parseTraits, proxyImage } from '../utils/profileMapping'
 
@@ -48,6 +49,7 @@ const favorites = computed(() =>
     id: list.id,
     name: list.name,
     count: list.items.length,
+    items: list.items,
   }))
 )
 
@@ -61,19 +63,29 @@ const stats = computed(() => {
   const typeMap = new Map()
   likedMovies.value.forEach((movie) => {
     if (movie.genre) {
-      genreMap.set(movie.genre, (genreMap.get(movie.genre) || 0) + 1)
+      movie.genre.split('/').forEach((g) => {
+        const trimmed = g.trim()
+        if (trimmed) {
+          genreMap.set(trimmed, (genreMap.get(trimmed) || 0) + 1)
+        }
+      })
     }
     if (movie.language) {
-      languageMap.set(movie.language, (languageMap.get(movie.language) || 0) + 1)
+      movie.language.split('/').forEach((lang) => {
+        const trimmed = lang.trim()
+        if (trimmed) {
+          languageMap.set(trimmed, (languageMap.get(trimmed) || 0) + 1)
+        }
+      })
     }
     if (movie.type) {
       typeMap.set(movie.type, (typeMap.get(movie.type) || 0) + 1)
     }
   })
   return {
-    genres: Array.from(genreMap.entries()).map(([label, count]) => ({ label, count })),
-    languages: Array.from(languageMap.entries()).map(([label, count]) => ({ label, count })),
-    types: Array.from(typeMap.entries()).map(([label, count]) => ({ label, count })),
+    genres: Array.from(genreMap.entries()).map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count),
+    languages: Array.from(languageMap.entries()).map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count),
+    types: Array.from(typeMap.entries()).map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count),
   }
 })
 const roleStats = computed(() => {
@@ -88,8 +100,8 @@ const roleStats = computed(() => {
     })
   })
   return {
-    traits: Array.from(traitMap.entries()).map(([label, count]) => ({ label, count })),
-    sources: Array.from(sourceMap.entries()).map(([label, count]) => ({ label, count })),
+    traits: Array.from(traitMap.entries()).map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count),
+    sources: Array.from(sourceMap.entries()).map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count),
   }
 })
 const statsModal = ref(null)
@@ -139,6 +151,8 @@ const showCosEditor = ref(false)
 const showMovieEditor = ref(false)
 const batchRemoveSet = ref(new Set())
 const detailModal = ref(null)
+const expandedPlaylistId = ref(null)
+const listPlaylistLoading = ref(false)
 const visibleActors = computed(() => favoriteActors.value.map((item, idx) => ({ item, idx })).slice(0, 10))
 const visibleRoles = computed(() => favoriteRoles.value.map((item, idx) => ({ item, idx })).slice(0, 10))
 const visibleCos = computed(() => cosplayRoles.value.map((item, idx) => ({ item, idx })).slice(0, 10))
@@ -452,6 +466,35 @@ const loadMovieLists = async () => {
   }
 }
 
+const expandedPlaylist = computed(() => {
+  if (!expandedPlaylistId.value) return null
+  return userMovieLists.value.find((l) => l.id === expandedPlaylistId.value) || null
+})
+
+const togglePlaylistExpand = (listId) => {
+  expandedPlaylistId.value = expandedPlaylistId.value === listId ? null : listId
+}
+
+const removePlaylistItem = async (itemId) => {
+  if (!auth.state.token) return
+  listPlaylistLoading.value = true
+  try {
+    await deleteMovieListItem(auth.state.token, itemId, auth.state.tokenType)
+    // 从本地数据中移除
+    for (const list of userMovieLists.value) {
+      const idx = list.items.findIndex((item) => item.id === itemId)
+      if (idx >= 0) {
+        list.items.splice(idx, 1)
+        break
+      }
+    }
+  } catch {
+    // silently fail
+  } finally {
+    listPlaylistLoading.value = false
+  }
+}
+
 const buildPreferencePayload = () => ({
   favoriteActorIds: favoriteActors.value.map((item) => item.id),
   favoriteRoleIds: favoriteRoles.value.filter((item) => item.sourceType !== 'custom').map((item) => item.id),
@@ -689,8 +732,11 @@ const openList = (type) => {
   listModal.value = type
 }
 
+const selectedPlaylistId = ref(null)
+
 const closeList = () => {
   listModal.value = null
+  selectedPlaylistId.value = null
 }
 
 const listModalData = computed(() => {
@@ -708,6 +754,11 @@ const listModalData = computed(() => {
     ...result,
     items: result.items.map((item, idx) => ({ item, idx })),
   }
+})
+
+const selectedPlaylist = computed(() => {
+  if (!selectedPlaylistId.value) return null
+  return userMovieLists.value.find((list) => list.id === selectedPlaylistId.value) || null
 })
 
 const filteredListItems = computed(() => {
@@ -750,10 +801,12 @@ watch(listModal, () => {
   if (!listModal.value) {
     listSearch.value = ''
     batchRemoveSet.value = new Set()
+    selectedPlaylistId.value = null
     return
   }
   listSearch.value = ''
   batchRemoveSet.value = new Set()
+  selectedPlaylistId.value = null
 })
 
 watch(
@@ -1059,20 +1112,56 @@ onBeforeUnmount(() => {
           <p>默认显示前 3 个片单</p>
         </div>
         <div class="section-actions">
-          <button v-if="favorites.length > 3" class="ghost-btn tiny" type="button" @click="openList('movieList')">
+          <RouterLink v-if="favorites.length" class="ghost-btn tiny" to="/movie-list">
             查看全部
-          </button>
+          </RouterLink>
         </div>
       </div>
-      <ul class="list">
-        <li v-for="list in visibleUserMovieLists" :key="list.id" class="list-item" role="button" tabindex="0">
-          <RouterLink :to="'/movie-list'" style="flex:1; text-decoration:none; color:inherit;">
-            <strong>{{ list.name }}</strong>
-            <p class="muted">{{ list.count }} 部影视</p>
-          </RouterLink>
-          <span class="status-dot success"></span>
-        </li>
-      </ul>
+      <div class="list">
+        <div v-for="list in visibleUserMovieLists" :key="list.id">
+          <div class="list-item" role="button" tabindex="0" @click="togglePlaylistExpand(list.id)">
+            <div style="flex:1;">
+              <strong>{{ list.name }}</strong>
+              <p class="muted">{{ list.count }} 部影视</p>
+            </div>
+            <span class="status-dot success"></span>
+          </div>
+
+          <!-- 展开的影视列表 -->
+          <div v-if="expandedPlaylistId === list.id" class="playlist-expand">
+            <div v-if="expandedPlaylist && expandedPlaylist.items.length" class="playlist-movies">
+              <div
+                v-for="item in expandedPlaylist.items"
+                :key="item.id"
+                class="playlist-movie-item"
+              >
+                <RouterLink :to="`/movie/${item.movie?.id}`" class="playlist-movie-link">
+                  <div
+                    class="playlist-movie-poster"
+                    :style="{ backgroundImage: `url(${mapMovie(item.movie).image})` }"
+                  ></div>
+                  <div class="playlist-movie-info">
+                    <strong>{{ item.movie?.title || '未知' }}</strong>
+                    <span class="muted">{{ item.movie?.genre || '' }} · {{ item.movie?.mainType || '' }}</span>
+                    <span v-if="item.note" class="muted">📝 {{ item.note }}</span>
+                  </div>
+                </RouterLink>
+                <button
+                  class="ghost-btn tiny danger"
+                  type="button"
+                  :disabled="listPlaylistLoading"
+                  @click.stop="removePlaylistItem(item.id)"
+                >
+                  移除
+                </button>
+              </div>
+            </div>
+            <p v-if="expandedPlaylist && !expandedPlaylist.items.length" class="muted" style="padding:8px 0 8px 12px;">
+              该片单暂无影视
+            </p>
+          </div>
+        </div>
+      </div>
       <p v-if="!favorites.length" class="muted">暂无片单</p>
     </div>
   </div>
@@ -1346,10 +1435,15 @@ onBeforeUnmount(() => {
         <span aria-hidden="true">×</span>
       </button>
       <div class="list-modal-head">
-        <h3>{{ listModalData.title }}</h3>
-        <p class="muted">共 {{ listModalData.items.length }} 项</p>
+        <template v-if="selectedPlaylist">
+          <button class="ghost-btn tiny" type="button" @click="selectedPlaylistId = null">← 返回片单列表</button>
+        </template>
+        <template v-else>
+          <h3>{{ listModalData.title }}</h3>
+          <p class="muted">共 {{ listModalData.items.length }} 项</p>
+        </template>
       </div>
-      <div class="list-search">
+      <div v-if="!selectedPlaylist" class="list-search">
         <input
           v-model="listSearch"
           type="search"
@@ -1403,15 +1497,17 @@ onBeforeUnmount(() => {
           <p v-if="!filteredListItems.length" class="muted">没有匹配的项目</p>
         </template>
         <template v-else-if="listModalData.type === 'movieList'">
-          <ul class="list">
+          <!-- 片单列表 -->
+          <ul v-if="!selectedPlaylistId" class="list">
             <li
               v-for="entry in filteredListItems"
               :key="entry.item.id"
               class="list-item"
               role="button"
               tabindex="0"
+              @click="selectedPlaylistId = entry.item.id"
             >
-              <RouterLink :to="'/movie-list'" style="flex:1; text-decoration:none; color:inherit;">
+              <div style="flex:1;">
                 <strong>{{ entry.item.name }}</strong>
                 <p class="muted">{{ entry.item.count }} 部影视</p>
                 <p class="muted">
@@ -1423,11 +1519,41 @@ onBeforeUnmount(() => {
                       .join('、') || '暂无影视'
                   }}
                 </p>
-              </RouterLink>
+              </div>
               <span class="status-dot success"></span>
             </li>
           </ul>
-          <p v-if="!filteredListItems.length" class="muted">没有匹配的片单</p>
+
+          <!-- 选中片单的影视列表 -->
+          <template v-else-if="selectedPlaylist">
+            <div class="list-modal-head">
+              <h3>{{ selectedPlaylist.name }}</h3>
+              <p class="muted">共 {{ (selectedPlaylist.items || []).length }} 部</p>
+            </div>
+            <ul class="list">
+              <li
+                v-for="(entry, idx) in selectedPlaylist.items"
+                :key="idx"
+                class="list-item"
+                role="button"
+                tabindex="0"
+                @click="openDetail('movie', mapMovie(entry.movie))"
+              >
+                <div class="row">
+                  <div class="thumb large" :style="{ backgroundImage: `url(${mapMovie(entry.movie).image})` }"></div>
+                  <div>
+                    <strong>{{ entry.movie?.title || '未知影视' }}</strong>
+                    <p class="muted">{{ entry.movie?.genre || '' }} · {{ entry.movie?.language || '' }} · {{ entry.movie?.mainType || '' }}</p>
+                    <p v-if="entry.note" class="muted">📝 {{ entry.note }}</p>
+                  </div>
+                </div>
+                <span class="status-dot success"></span>
+              </li>
+            </ul>
+            <p v-if="!(selectedPlaylist.items || []).length" class="muted">该片单暂无影视</p>
+          </template>
+
+          <p v-if="!filteredListItems.length && !selectedPlaylistId" class="muted">没有匹配的片单</p>
         </template>
         <template v-else>
           <div v-if="showMovieEditor" class="batch-actions">
@@ -1868,5 +1994,64 @@ onBeforeUnmount(() => {
   font-weight: 600;
   color: var(--text);
   word-break: break-all;
+}
+
+/* ── Inline expanded playlist ── */
+.playlist-expand {
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.02);
+  margin: 4px 0 8px;
+}
+
+.playlist-movies {
+  display: flex;
+  flex-direction: column;
+}
+
+.playlist-movie-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.05);
+  transition: background 0.15s;
+}
+
+.playlist-movie-item:last-child {
+  border-bottom: none;
+}
+
+.playlist-movie-item:hover {
+  background: rgba(15, 23, 42, 0.04);
+}
+
+.playlist-movie-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.playlist-movie-poster {
+  width: 44px;
+  height: 62px;
+  border-radius: 6px;
+  background-size: cover;
+  background-position: center;
+  background-color: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  flex-shrink: 0;
+}
+
+.playlist-movie-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 13px;
 }
 </style>

@@ -34,14 +34,22 @@ const visibleMovieLists = computed(() => movieLists.value.slice(0, 3))
 const listModal = ref(null)
 const listSearch = ref('')
 const detailModal = ref(null)
+const selectedPlaylistId = ref(null)
 
 const openList = (type) => {
   resetModalSize()
   listModal.value = type
 }
 
+const openPlaylistDetail = (listId) => {
+  resetModalSize()
+  selectedPlaylistId.value = listId
+  listModal.value = 'movieList'
+}
+
 const closeList = () => {
   listModal.value = null
+  selectedPlaylistId.value = null
 }
 
 const DEFAULT_MODAL_SIZE = { width: 911, height: 568 }
@@ -122,6 +130,11 @@ const listModalData = computed(() => {
   return null
 })
 
+const selectedPlaylist = computed(() => {
+  if (!selectedPlaylistId.value) return null
+  return movieLists.value.find((list) => list.id === selectedPlaylistId.value) || null
+})
+
 const filteredListItems = computed(() => {
   if (!listModalData.value) return []
   const keyword = listSearch.value.trim().toLowerCase()
@@ -142,8 +155,9 @@ const filteredListItems = computed(() => {
   })
 })
 
-watch(listModal, () => {
+watch(listModal, (val) => {
   listSearch.value = ''
+  if (!val) selectedPlaylistId.value = null
 })
 
 const loadProfile = async () => {
@@ -311,13 +325,13 @@ onBeforeUnmount(() => {
           <p>默认显示前 3 个片单</p>
         </div>
         <div class="section-actions">
-          <button v-if="movieLists.length > 3" class="ghost-btn tiny" type="button" @click="openList('movieList')">
+          <button class="ghost-btn tiny" type="button" @click="openList('movieList')">
             查看全部
           </button>
         </div>
       </div>
       <ul class="list">
-        <li v-for="list in visibleMovieLists" :key="list.id" class="list-item" role="button" tabindex="0" @click="openList('movieList')">
+        <li v-for="list in visibleMovieLists" :key="list.id" class="list-item" role="button" tabindex="0" @click="openPlaylistDetail(list.id)">
           <div style="flex:1;">
             <strong>{{ list.name }}</strong>
             <p class="muted">{{ (list.items || []).length }} 部影视</p>
@@ -335,10 +349,15 @@ onBeforeUnmount(() => {
         <span aria-hidden="true">×</span>
       </button>
       <div class="list-modal-head">
-        <h3>{{ listModalData.title }}</h3>
-        <p class="muted">共 {{ listModalData.items.length }} 部</p>
+        <template v-if="selectedPlaylist">
+          <button class="ghost-btn tiny" type="button" @click="selectedPlaylistId = null">← 返回片单列表</button>
+        </template>
+        <template v-else>
+          <h3>{{ listModalData.title }}</h3>
+          <p class="muted">共 {{ listModalData.items.length }} 部</p>
+        </template>
       </div>
-      <div class="list-search">
+      <div v-if="!selectedPlaylist" class="list-search">
         <input
           v-model="listSearch"
           type="search"
@@ -366,11 +385,15 @@ onBeforeUnmount(() => {
             <span class="status-dot success"></span>
           </li>
         </ul>
-        <ul v-else class="list">
+        <!-- 我的片单 → 片单列表 -->
+        <ul v-else-if="!selectedPlaylistId" class="list">
           <li
             v-for="entry in filteredListItems"
             :key="entry.item.id"
             class="list-item"
+            role="button"
+            tabindex="0"
+            @click="selectedPlaylistId = entry.item.id"
           >
             <div>
               <strong>{{ entry.item.name }}</strong>
@@ -388,8 +411,38 @@ onBeforeUnmount(() => {
             <span class="status-dot success"></span>
           </li>
         </ul>
-        <p v-if="!filteredListItems.length" class="muted">
-          {{ listModalData.type === 'movieList' ? '没有匹配的片单' : '没有匹配的项目' }}
+
+        <!-- 我的片单 → 选中片单的影视列表 -->
+        <template v-else-if="selectedPlaylist">
+          <div class="list-modal-head">
+            <h3>{{ selectedPlaylist.name }}</h3>
+            <p class="muted">共 {{ (selectedPlaylist.items || []).length }} 部</p>
+          </div>
+          <ul class="list">
+            <li
+              v-for="(entry, idx) in selectedPlaylist.items"
+              :key="idx"
+              class="list-item"
+              role="button"
+              tabindex="0"
+              @click="openDetail('movie', mapMovie(entry.movie))"
+            >
+              <div class="row">
+                <div class="thumb large" :style="{ backgroundImage: `url(${mapMovie(entry.movie).image})` }"></div>
+                <div>
+                  <strong>{{ entry.movie?.title || '未知影视' }}</strong>
+                  <p class="muted">{{ entry.movie?.genre || '' }} · {{ entry.movie?.language || '' }} · {{ entry.movie?.mainType || '' }}</p>
+                  <p v-if="entry.note" class="muted">📝 {{ entry.note }}</p>
+                </div>
+              </div>
+              <span class="status-dot success"></span>
+            </li>
+          </ul>
+          <p v-if="!(selectedPlaylist.items || []).length" class="muted">该片单暂无影视</p>
+        </template>
+
+        <p v-if="!filteredListItems.length && !selectedPlaylistId" class="muted">
+          没有匹配的片单
         </p>
       </div>
       <div class="resize-handle" @mousedown="startResize"></div>

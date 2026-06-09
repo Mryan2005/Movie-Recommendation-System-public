@@ -186,6 +186,11 @@ const addToPlaylist = async (listId, listName) => {
       { listId, movieId: movie.value.id, note: '' },
       auth.state.tokenType
     )
+    const targetList = userMovieLists.value.find((l) => l.id === listId)
+    if (targetList) {
+      if (!targetList.items) targetList.items = []
+      targetList.items.push({ movieId: movie.value.id })
+    }
     playlistMessage.value = `已添加到「${listName}」`
     showPlaylistPicker.value = false
     if (playlistTimeout.value) clearTimeout(playlistTimeout.value)

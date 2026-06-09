@@ -11,6 +11,7 @@ const ActorDetailView = () => import('../views/ActorDetailView.vue')
 const MovieDetailView = () => import('../views/MovieDetailView.vue')
 const RoleDetailView = () => import('../views/RoleDetailView.vue')
 const MovieListView = () => import('../views/MovieListView.vue')
+const PlaylistDetailView = () => import('../views/PlaylistDetailView.vue')
 const UserHomeView = () => import('../views/UserHomeView.vue')
 const SearchView = () => import('../views/SearchView.vue')
 
@@ -32,6 +33,7 @@ const router = createRouter({
     { path: '/actor/:id', name: 'actor', component: ActorDetailView },
     { path: '/movie/:id', name: 'movie', component: MovieDetailView },
     { path: '/role/:id', name: 'role', component: RoleDetailView },
+    { path: '/playlist/:id', name: 'playlist', component: PlaylistDetailView },
   ],
 })
 
