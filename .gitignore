@@ -33,7 +33,7 @@ build/
 .vscode/
 *.pyc
 /PythonBackend/.idea
-.claude/worktrees/agent-a7c5689e9553e95f2
+*/.claude/worktrees/*
 
 # Local secrets and runtime files
 .env
