@@ -46,6 +46,9 @@ public interface UserMovieListItemMapper {
             """)
     int backfillListIdFromLegacyUserId();
 
+    @Update("ALTER TABLE `UserMovieListItem` MODIFY COLUMN `user_id` INTEGER NULL DEFAULT NULL")
+    int makeLegacyUserIdColumnNullable();
+
     @Update("CREATE UNIQUE INDEX `UserMovieListItem_list_id_movie_id_key` ON `UserMovieListItem`(`list_id`, `movie_id`)")
     int createListMovieUniqueIndex();
 

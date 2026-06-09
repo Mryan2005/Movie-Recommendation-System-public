@@ -12,11 +12,9 @@ const error = ref('')
 const latestMovies = ref([])
 const recommendMovies = ref([])
 const recommendSeries = ref([])
-const recommendAnime = ref([])
 const unknownYear = '未知年份'
 const fallbackMovieType = '电影'
-const fallbackSeriesType = '电视剧'
-const fallbackAnimeType = '动漫'
+const fallbackSeriesType = '电视剧/动漫'
 
 const canSearch = computed(() => Boolean(homeQuery.value.trim()))
 
@@ -32,13 +30,15 @@ const loadHomeData = async () => {
     const [latest, movies, series, anime] = await Promise.all([
       listLatestMovies(),
       listMovies(1, 8, { mainType: '电影' }),
-      listMovies(1, 8, { mainType: '电视剧' }),
-      listMovies(1, 8, { mainType: '动漫' }),
+      listMovies(1, 4, { mainType: '电视剧' }),
+      listMovies(1, 4, { mainType: '动漫' }),
     ])
     latestMovies.value = (latest || []).map(mapMovie)
     recommendMovies.value = (movies?.items || []).map(mapMovie)
-    recommendSeries.value = (series?.items || []).map(mapMovie)
-    recommendAnime.value = (anime?.items || []).map(mapMovie)
+    recommendSeries.value = [
+      ...(series?.items || []).map(mapMovie),
+      ...(anime?.items || []).map(mapMovie),
+    ]
   } catch (e) {
     error.value = e.message || '首页推荐加载失败'
   } finally {
@@ -131,7 +131,7 @@ onMounted(() => {
 
         <div class="panel">
           <header class="section-head">
-            <span>推荐电视剧</span>
+            <span>推荐电视剧 / 动画</span>
             <span class="pill-blue">{{ recommendSeries.length }}</span>
           </header>
           <p v-if="loading" class="muted">加载中...</p>
@@ -149,30 +149,7 @@ onMounted(() => {
               </div>
             </RouterLink>
           </div>
-          <p v-if="!recommendSeries.length && !loading" class="muted">暂无推荐电视剧</p>
-        </div>
-
-        <div class="panel">
-          <header class="section-head">
-            <span>推荐动画</span>
-            <span class="pill-blue">{{ recommendAnime.length }}</span>
-          </header>
-          <p v-if="loading" class="muted">加载中...</p>
-          <div v-else class="media-grid">
-            <RouterLink v-for="item in recommendAnime" :key="item.id" :to="`/movie/${item.id}`" class="media-card">
-              <div
-                class="media-poster"
-                role="img"
-                :aria-label="item.title"
-                :style="{ backgroundImage: `url(${item.image})` }"
-              ></div>
-              <div class="media-meta">
-                <strong>{{ item.title }}</strong>
-                <span class="muted">{{ item.year || unknownYear }} · {{ item.type || fallbackAnimeType }}</span>
-              </div>
-            </RouterLink>
-          </div>
-          <p v-if="!recommendAnime.length && !loading" class="muted">暂无推荐动画</p>
+          <p v-if="!recommendSeries.length && !loading" class="muted">暂无推荐电视剧 / 动画</p>
         </div>
       </div>
     </section>
