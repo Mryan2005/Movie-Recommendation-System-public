@@ -27,6 +27,9 @@ public class AgentAuthService {
         String username = request.username().trim();
         String nickname = normalizeNickname(request.nickname(), username);
 
+        if (!request.password().equals(request.confirmPassword())) {
+            throw PortalExceptions.badRequest("两次输入的密码不一致");
+        }
         if (agentMapper.countByUsername(username) > 0) {
             throw PortalExceptions.conflict("用户名已存在");
         }
@@ -35,24 +38,22 @@ public class AgentAuthService {
         agent.setUsername(username);
         agent.setNickname(nickname);
         agent.setPasswordHash(passwordEncoder.encode(request.password()));
-        agent.setAge(request.age());
-        agent.setGender(request.gender());
-        agent.setOccupation(request.occupation());
-        agent.setInterestsJson(request.interestsJson());
+        agent.setAge(0);
+        agent.setGender(0);
+        agent.setOccupation("");
+        agent.setInterestsJson("");
 
         agentMapper.insert(agent);
         return createAuthResponse(agent, false);
     }
 
     public AgentAuthResponse login(AgentLoginRequest request) {
-        Agent agent = agentMapper.findByUsername(request.username().trim())
-                .orElseThrow(() -> PortalExceptions.unauthorized("账号或密码错误"));
-
-        if (!passwordEncoder.matches(request.password(), agent.getPasswordHash())) {
+        String username = request.username().trim();
+        Agent agent = agentMapper.findByUsername(username);
+        if (agent == null || !passwordEncoder.matches(request.password(), agent.getPasswordHash())) {
             throw PortalExceptions.unauthorized("账号或密码错误");
         }
-
-        return createAuthResponse(agent, false);
+        return createAuthResponse(agent, request.remember());
     }
 
     public AgentProfile currentAgent(String authorization) {
@@ -61,8 +62,7 @@ public class AgentAuthService {
 
     private AgentAuthResponse createAuthResponse(Agent agent, boolean remember) {
         AgentJwtTokenService.TokenIssue tokenIssue = agentJwtTokenService.issue(agent, remember);
-        agentMapper.updateToken(agent.getId(), tokenIssue.token());
-        return AgentAuthResponse.from(tokenIssue, agent);
+        return new AgentAuthResponse(tokenIssue.token(), "Bearer", tokenIssue.expiresIn(), AgentProfile.from(agent));
     }
 
     private String normalizeNickname(String nickname, String username) {

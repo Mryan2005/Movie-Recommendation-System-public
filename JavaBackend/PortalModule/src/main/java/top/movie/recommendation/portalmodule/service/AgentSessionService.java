@@ -18,12 +18,14 @@ public class AgentSessionService {
     public Agent resolveActiveAgent(String authorization) {
         String token = resolveBearerToken(authorization);
         AgentTokenClaims claims = agentJwtTokenService.parse(token);
-        Agent agent = agentMapper.findActiveById(claims.agentId())
-                .orElseThrow(() -> PortalExceptions.unauthorized("登录用户不存在或已被禁用"));
+        Agent agent = agentMapper.findById(claims.agentId());
+        if (agent == null) {
+            throw PortalExceptions.unauthorized("Agent 不存在或已被禁用");
+        }
         return agent;
     }
 
-    public String resolveBearerToken(String authorization) {
+    private String resolveBearerToken(String authorization) {
         if (authorization == null || authorization.isBlank()) {
             throw PortalExceptions.unauthorized("请先登录");
         }

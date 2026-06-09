@@ -8,25 +8,41 @@ import org.apache.ibatis.annotations.Select;
 import top.movie.recommendation.portalmodule.model.AgentCharacterReview;
 
 import java.util.List;
-import java.util.Optional;
 
 @Mapper
 public interface AgentCharacterReviewMapper {
 
-    @Insert("INSERT INTO agent_character_review (agent_id, character_id, content, created_at) " +
-            "VALUES (#{agentId}, #{characterId}, #{content}, NOW(3))")
+    @Insert("""
+            INSERT INTO `agent_character_review` (agent_id, character_id, content, created_at)
+            VALUES (#{agentId}, #{characterId}, #{content}, NOW(3))
+            """)
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(AgentCharacterReview review);
 
-    @Select("SELECT id, agent_id AS agentId, character_id AS characterId, content, " +
-            "created_at AS createdAt " +
-            "FROM agent_character_review " +
-            "WHERE agent_id = #{agentId} AND character_id = #{characterId}")
-    Optional<AgentCharacterReview> findByAgentAndCharacter(@Param("agentId") Integer agentId,
-                                                           @Param("characterId") Integer characterId);
+    @Select("""
+            SELECT
+                id,
+                agent_id AS agentId,
+                character_id AS characterId,
+                content,
+                created_at AS createdAt
+            FROM `agent_character_review`
+            WHERE agent_id = #{agentId}
+              AND character_id = #{characterId}
+            LIMIT 1
+            """)
+    AgentCharacterReview findByAgentAndCharacter(@Param("agentId") Integer agentId, @Param("characterId") Integer characterId);
 
-    @Select("SELECT id, agent_id AS agentId, character_id AS characterId, content, " +
-            "created_at AS createdAt " +
-            "FROM agent_character_review WHERE agent_id = #{agentId}")
+    @Select("""
+            SELECT
+                id,
+                agent_id AS agentId,
+                character_id AS characterId,
+                content,
+                created_at AS createdAt
+            FROM `agent_character_review`
+            WHERE agent_id = #{agentId}
+            ORDER BY created_at DESC
+            """)
     List<AgentCharacterReview> findByAgentId(@Param("agentId") Integer agentId);
 }

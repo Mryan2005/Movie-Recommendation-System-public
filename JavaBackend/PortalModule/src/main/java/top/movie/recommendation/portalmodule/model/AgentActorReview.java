@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 
 @Data
 public class AgentActorReview {
+
     private Integer id;
     private Integer agentId;
     private Integer actorId;

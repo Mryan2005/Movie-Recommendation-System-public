@@ -32,7 +32,7 @@ public class AgentJwtTokenService {
 
     public TokenIssue issue(Agent agent, boolean remember) {
         Duration ttl = Duration.ofMinutes(remember
-                ? agentJwtProperties.getExpirationMinutes()
+                ? agentJwtProperties.getRememberExpirationMinutes()
                 : agentJwtProperties.getExpirationMinutes());
         Instant now = Instant.now();
         Instant expiresAt = now.plus(ttl);

@@ -16,6 +16,7 @@ public class AgentJwtProperties {
 
     private String secret = "";
     private long expirationMinutes = 120;
+    private long rememberExpirationMinutes = 43200;
 
     @PostConstruct
     public void ensureSecret() {
