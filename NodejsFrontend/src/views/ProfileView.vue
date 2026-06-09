@@ -1065,11 +1065,11 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <ul class="list">
-        <li v-for="list in visibleUserMovieLists" :key="list.id" class="list-item">
-          <div>
+        <li v-for="list in visibleUserMovieLists" :key="list.id" class="list-item" role="button" tabindex="0">
+          <RouterLink :to="'/movie-list'" style="flex:1; text-decoration:none; color:inherit;">
             <strong>{{ list.name }}</strong>
             <p class="muted">{{ list.count }} 部影视</p>
-          </div>
+          </RouterLink>
           <span class="status-dot success"></span>
         </li>
       </ul>
@@ -1408,8 +1408,10 @@ onBeforeUnmount(() => {
               v-for="entry in filteredListItems"
               :key="entry.item.id"
               class="list-item"
+              role="button"
+              tabindex="0"
             >
-              <div>
+              <RouterLink :to="'/movie-list'" style="flex:1; text-decoration:none; color:inherit;">
                 <strong>{{ entry.item.name }}</strong>
                 <p class="muted">{{ entry.item.count }} 部影视</p>
                 <p class="muted">
@@ -1421,7 +1423,7 @@ onBeforeUnmount(() => {
                       .join('、') || '暂无影视'
                   }}
                 </p>
-              </div>
+              </RouterLink>
               <span class="status-dot success"></span>
             </li>
           </ul>
