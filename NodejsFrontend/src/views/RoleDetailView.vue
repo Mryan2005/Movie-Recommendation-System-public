@@ -77,7 +77,7 @@ const addRoleToFavorites = async () => {
     const existingIds = (prefs?.favoriteRoles || []).map((item) => item.id).filter(Boolean)
     const ids = Array.from(new Set([...existingIds, role.value.id]))
     await updateFavoriteAnimeCharacters(auth.state.token, ids, auth.state.tokenType)
-    favoriteMessage.value = '已收藏该角色'
+    favoriteMessage.value = '已添加到喜欢的角色'
   } catch (err) {
     favoriteError.value = err.message || '收藏失败，请稍后重试'
   } finally {
@@ -191,7 +191,7 @@ const close = () => {
           <div class="rd-image" :style="{ backgroundImage: `url(${role.image})` }"></div>
           <h3 class="rd-name">{{ role.name }}</h3>
           <button class="ghost-btn tiny" type="button" :disabled="favoriteLoading" @click="addRoleToFavorites">
-            {{ favoriteLoading ? '收藏中...' : '收藏角色' }}
+            {{ favoriteLoading ? '添加中...' : '添加到喜欢的角色' }}
           </button>
           <p v-if="favoriteMessage" class="alert success">{{ favoriteMessage }}</p>
           <p v-if="favoriteError" class="alert error">{{ favoriteError }}</p>

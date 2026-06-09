@@ -81,7 +81,7 @@ const addActorToFavorites = async () => {
     const existingIds = (prefs?.favoriteActors || []).map((item) => item.id).filter(Boolean)
     const ids = Array.from(new Set([...existingIds, actor.value.id]))
     await updateFavoriteActors(auth.state.token, ids, auth.state.tokenType)
-    favoriteMessage.value = '已收藏该演员'
+    favoriteMessage.value = '已添加到喜欢的演员'
   } catch (err) {
     favoriteError.value = err.message || '收藏失败，请稍后重试'
   } finally {
@@ -234,7 +234,7 @@ watch(
           <div class="ad-photo" :style="{ backgroundImage: `url(${actor.image})` }"></div>
           <h3 class="ad-name">{{ actor.name }}</h3>
           <button class="ghost-btn tiny" type="button" :disabled="favoriteLoading" @click="addActorToFavorites">
-            {{ favoriteLoading ? '收藏中...' : '收藏演员' }}
+            {{ favoriteLoading ? '添加中...' : '添加到喜欢的演员' }}
           </button>
           <p v-if="favoriteMessage" class="alert success">{{ favoriteMessage }}</p>
           <p v-if="favoriteError" class="alert error">{{ favoriteError }}</p>
