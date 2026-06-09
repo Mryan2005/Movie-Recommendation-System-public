@@ -274,18 +274,18 @@ onMounted(() => {
           </div>
           <ul class="list">
             <li v-for="item in list.items" :key="item.id" class="list-item">
-              <div class="row">
+              <RouterLink :to="`/movie/${item.movie.id}`" class="row" style="flex:1; text-decoration:none; color:inherit; min-width:0;">
                 <div class="thumb large" :style="{ backgroundImage: `url(${item.movie.image})` }"></div>
                 <div>
                   <strong>{{ item.movie.title }}</strong>
                   <p class="muted">{{ item.movie.genre }} · {{ item.movie.language }} · {{ item.movie.type }}</p>
                   <p v-if="item.note" class="muted">备注：{{ item.note }}</p>
-                  <div v-if="editItemId === item.id" class="inline-form">
-                    <input v-model="editNote" placeholder="更新备注" />
-                    <button class="ghost-btn tiny" type="button" :disabled="listLoading" @click="saveEdit(item)">保存</button>
-                    <button class="ghost-btn tiny" type="button" :disabled="listLoading" @click="cancelEdit">取消</button>
-                  </div>
                 </div>
+              </RouterLink>
+              <div v-if="editItemId === item.id" class="inline-form" style="flex:1; min-width:0;">
+                <input v-model="editNote" placeholder="更新备注" />
+                <button class="ghost-btn tiny" type="button" :disabled="listLoading" @click="saveEdit(item)">保存</button>
+                <button class="ghost-btn tiny" type="button" :disabled="listLoading" @click="cancelEdit">取消</button>
               </div>
               <div class="inline-actions">
                 <button v-if="editItemId !== item.id" class="ghost-btn tiny" type="button" @click="startEdit(item)">编辑</button>
