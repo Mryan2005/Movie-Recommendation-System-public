@@ -493,7 +493,8 @@ onBeforeUnmount(() => {
                   <div v-else class="md-cast-thumb" :style="{ backgroundImage: `url(${film.poster})` }"></div>
                   <RouterLink v-if="film.movieId" :to="`/movie/${film.movieId}`" class="md-cast-name">{{ film.title }}</RouterLink>
                   <span v-else class="md-cast-name">{{ film.title }}</span>
-                  <div class="md-cast-role">{{ film.year }}</div>
+                  <div v-if="film.role" class="md-cast-role">{{ film.role === '演员' || film.role === '配音' || film.role === '导演' ? film.role : `饰 ${film.role}` }}</div>
+                  <div v-else class="md-cast-role">{{ film.year }}</div>
                 </div>
               </div>
             </div>
