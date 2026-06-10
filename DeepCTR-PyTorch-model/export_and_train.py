@@ -202,8 +202,13 @@ def build_dataset(conn) -> pd.DataFrame:
     neg = export_negative_samples(conn, limit=len(pos) * 3)
     print(f"  负样本: {len(neg)} 条")
 
-    samples = pd.concat([pos, neg], ignore_index=True).drop_duplicates(subset=['user_id', 'movie_id'])
-    print(f"  总样本: {len(samples)} 条 (去重后)")
+    # 从负样本中排除与正样本重叠的 (user_id, movie_id) 对，避免 drop_duplicates 时正样本覆盖负样本
+    pos_pairs = set(zip(pos['user_id'], pos['movie_id']))
+    neg = neg[~neg.apply(lambda r: (r['user_id'], r['movie_id']) in pos_pairs, axis=1)]
+    print(f"  负样本(去重后): {len(neg)} 条")
+
+    samples = pd.concat([pos, neg], ignore_index=True)
+    print(f"  总样本: {len(samples)} 条  pos={len(pos)} neg={len(neg)}")
 
     print("[3/5] 导出用户特征...")
     user_feat = export_user_features(conn)
