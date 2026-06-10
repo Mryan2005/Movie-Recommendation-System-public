@@ -105,6 +105,8 @@ const openActorDetail = async (actor) => {
   finally { actorModalLoading.value = false }
 }
 
+const actorModalStyle = { width: '911px', height: '568px' }
+
 const closeActorModal = () => { actorModal.value = null }
 
 const formatTime = (dateStr) => {
@@ -461,7 +463,7 @@ onBeforeUnmount(() => {
 
   <!-- Actor detail modal -->
   <div v-if="actorModal || actorModalLoading" class="detail-backdrop" @click.self="closeActorModal">
-    <div class="detail-modal movie-detail-modal">
+    <div class="detail-modal movie-detail-modal" :style="actorModalStyle">
       <button class="close-btn" type="button" aria-label="关闭" @click="closeActorModal"><span aria-hidden="true">×</span></button>
       <div v-if="actorModalLoading" class="md-loading">加载中...</div>
       <template v-else-if="actorModal">
