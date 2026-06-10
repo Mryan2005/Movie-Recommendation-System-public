@@ -44,16 +44,24 @@ def get_connection():
 def export_test_data(conn, limit=20000) -> pd.DataFrame:
     """导出测试用样本：正样本 + 负样本"""
     pos_sql = """
-    SELECT user_id, movie_id, 1 AS label FROM movie_comment
-    WHERE rating >= 4 AND is_blocked = FALSE
-    UNION
-    SELECT user_id, movie_id, 1 AS label FROM UserRateMovie
-    WHERE rating >= 7 AND isBlocked = FALSE
-    UNION
-    SELECT user_id, movie_id, 1 AS label FROM UserFavoriteMovie
-    UNION
-    SELECT mcl.user_id, mc.movie_id, 1 AS label
-    FROM MovieCommentLike mcl JOIN movie_comment mc ON mc.id = mcl.comment_id
+    SELECT user_id, movie_id, 1 AS label FROM (
+        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
+        WHERE mc.rating >= 4 AND mc.is_blocked = FALSE
+          AND (mc.user_id, mc.movie_id) IN (
+            SELECT user_id, movie_id FROM UserFavoriteMovie
+          )
+        UNION
+        SELECT ufm.user_id, ufm.movie_id FROM UserFavoriteMovie ufm
+        WHERE (ufm.user_id, ufm.movie_id) NOT IN (
+          SELECT user_id, movie_id FROM movie_comment
+        )
+        UNION
+        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
+        WHERE mc.rating >= 4 AND mc.is_blocked = FALSE
+          AND (mc.user_id, mc.movie_id) NOT IN (
+            SELECT user_id, movie_id FROM UserFavoriteMovie
+          )
+    ) t
     LIMIT 10000
     """
     neg_sql = f"""

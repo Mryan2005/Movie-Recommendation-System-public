@@ -41,22 +41,29 @@ def get_connection():
 
 
 def export_positive_samples(conn) -> pd.DataFrame:
-    """正样本：用户主动评分 ≥ 4 分 + 收藏 + 点赞的评论"""
+    """正样本：高评论收藏 + 收藏未评论 + 高评分但未收藏"""
     sql = """
-    SELECT user_id, movie_id, 1 AS label
-    FROM movie_comment
-    WHERE rating >= 4 AND is_blocked = FALSE
-    UNION
-    SELECT user_id, movie_id, 1 AS label
-    FROM UserRateMovie
-    WHERE rating >= 7 AND isBlocked = FALSE
-    UNION
-    SELECT user_id, movie_id, 1 AS label
-    FROM UserFavoriteMovie
-    UNION
-    SELECT mcl.user_id, mc.movie_id, 1 AS label
-    FROM MovieCommentLike mcl
-    JOIN movie_comment mc ON mc.id = mcl.comment_id
+    SELECT user_id, movie_id, 1 AS label FROM (
+        -- 1. 高评论收藏：评分 ≥ 4 且已收藏
+        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
+        WHERE mc.rating >= 4 AND mc.is_blocked = FALSE
+          AND (mc.user_id, mc.movie_id) IN (
+            SELECT user_id, movie_id FROM UserFavoriteMovie
+          )
+        UNION
+        -- 2. 收藏未评论：收藏了但没评论过
+        SELECT ufm.user_id, ufm.movie_id FROM UserFavoriteMovie ufm
+        WHERE (ufm.user_id, ufm.movie_id) NOT IN (
+          SELECT user_id, movie_id FROM movie_comment
+        )
+        UNION
+        -- 3. 高评分但未收藏：评分 ≥ 4 但没收藏
+        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
+        WHERE mc.rating >= 4 AND mc.is_blocked = FALSE
+          AND (mc.user_id, mc.movie_id) NOT IN (
+            SELECT user_id, movie_id FROM UserFavoriteMovie
+          )
+    ) t
     """
     return pd.read_sql(sql, conn)
 
