@@ -45,7 +45,7 @@ def get_connection():
 def export_test_data(conn, limit=20000) -> pd.DataFrame:
     """导出测试用样本：正样本 + 负样本"""
     pos_sql = """
-    SELECT user_id, movie_id, 1 AS label FROM MovieComment
+    SELECT user_id, movie_id, 1 AS label FROM movie_comment
     WHERE rating >= 4 AND is_blocked = FALSE
     UNION
     SELECT user_id, movie_id, 1 AS label FROM UserRateMovie
@@ -54,7 +54,7 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
     SELECT user_id, movie_id, 1 AS label FROM UserFavoriteMovie
     UNION
     SELECT mcl.user_id, mc.movie_id, 1 AS label
-    FROM MovieCommentLike mcl JOIN MovieComment mc ON mc.id = mcl.comment_id
+    FROM movie_commentLike mcl JOIN movie_comment mc ON mc.id = mcl.comment_id
     LIMIT 10000
     """
     neg_sql = f"""
@@ -76,7 +76,7 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
                COUNT(DISTINCT ufr.anime_character_id) AS user_fav_role_count,
                COUNT(DISTINCT ufm.movie_id) AS user_fav_movie_count
         FROM User u
-        LEFT JOIN MovieComment mc ON mc.user_id = u.id AND mc.is_blocked = FALSE
+        LEFT JOIN movie_comment mc ON mc.user_id = u.id AND mc.is_blocked = FALSE
         LEFT JOIN UserFavoriteActor ufa ON ufa.user_id = u.id
         LEFT JOIN UserFavoriteAnimeCharacter ufr ON ufr.user_id = u.id
         LEFT JOIN UserFavoriteMovie ufm ON ufm.user_id = u.id
@@ -91,7 +91,7 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
                COUNT(DISTINCT mc.id) AS movie_comment_count,
                COUNT(DISTINCT ufm.user_id) AS movie_fav_count
         FROM Movie m
-        LEFT JOIN MovieComment mc ON mc.movie_id = m.id AND mc.is_blocked = FALSE
+        LEFT JOIN movie_comment mc ON mc.movie_id = m.id AND mc.is_blocked = FALSE
         LEFT JOIN UserFavoriteMovie ufm ON ufm.movie_id = m.id
         GROUP BY m.id
     """, conn)

@@ -44,7 +44,7 @@ def export_positive_samples(conn) -> pd.DataFrame:
     """正样本：用户主动评分 ≥ 4 分 + 收藏 + 点赞的评论"""
     sql = """
     SELECT user_id, movie_id, 1 AS label
-    FROM MovieComment
+    FROM movie_comment
     WHERE rating >= 4 AND is_blocked = FALSE
     UNION
     SELECT user_id, movie_id, 1 AS label
@@ -55,8 +55,8 @@ def export_positive_samples(conn) -> pd.DataFrame:
     FROM UserFavoriteMovie
     UNION
     SELECT mcl.user_id, mc.movie_id, 1 AS label
-    FROM MovieCommentLike mcl
-    JOIN MovieComment mc ON mc.id = mcl.comment_id
+    FROM movie_commentLike mcl
+    JOIN movie_comment mc ON mc.id = mcl.comment_id
     """
     return pd.read_sql(sql, conn)
 
@@ -83,7 +83,7 @@ def export_user_features(conn) -> pd.DataFrame:
         COUNT(DISTINCT ufr.anime_character_id) AS user_fav_role_count,
         COUNT(DISTINCT ufm.movie_id) AS user_fav_movie_count
     FROM User u
-    LEFT JOIN MovieComment mc ON mc.user_id = u.id AND mc.is_blocked = FALSE
+    LEFT JOIN movie_comment mc ON mc.user_id = u.id AND mc.is_blocked = FALSE
     LEFT JOIN UserFavoriteActor ufa ON ufa.user_id = u.id
     LEFT JOIN UserFavoriteAnimeCharacter ufr ON ufr.user_id = u.id
     LEFT JOIN UserFavoriteMovie ufm ON ufm.user_id = u.id
@@ -107,7 +107,7 @@ def export_movie_features(conn) -> pd.DataFrame:
         COUNT(DISTINCT mc.id) AS movie_comment_count,
         COUNT(DISTINCT ufm.user_id) AS movie_fav_count
     FROM Movie m
-    LEFT JOIN MovieComment mc ON mc.movie_id = m.id AND mc.is_blocked = FALSE
+    LEFT JOIN movie_comment mc ON mc.movie_id = m.id AND mc.is_blocked = FALSE
     LEFT JOIN UserFavoriteMovie ufm ON ufm.movie_id = m.id
     GROUP BY m.id
     """
@@ -150,7 +150,7 @@ def export_actor_match(conn, user_id, movie_id) -> int:
     sql = """
     SELECT COUNT(*) AS cnt
     FROM UserFavoriteActor ufa
-    JOIN MovieAndActor maa ON maa.actor_id = ufa.actor_id
+    JOIN movie_and_actor maa ON maa.actor_id = ufa.actor_id
     WHERE ufa.user_id = %s AND maa.movie_id = %s
     """
     return pd.read_sql(sql, conn, params=(user_id, movie_id)).iloc[0]['cnt']
