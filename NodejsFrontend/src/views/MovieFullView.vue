@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { getMovie, getActor, getUserPreferences, updateFavoriteMovies, listMovieListItems, addMovieListItem, createMovieComment, listMovieComments, toggleCommentLike, deleteMovieComment } from '../services/authApi'
+import { getMovie, getUserPreferences, updateFavoriteMovies, listMovieListItems, addMovieListItem, createMovieComment, listMovieComments, toggleCommentLike, deleteMovieComment } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
 import { proxyImage } from '../utils/profileMapping'
 
@@ -422,9 +422,10 @@ onBeforeUnmount(() => {
             <h4 class="mf-section-head">主演</h4>
             <div class="mf-cast-list">
               <div v-for="actor in movie.cast" :key="actor.name" class="mf-cast-item">
-                <div v-if="actor.id" class="mf-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }" role="button" tabindex="0" @click="openActorDetail(actor)"></div>
+                <RouterLink v-if="actor.id" :to="`/actor-detail/${actor.id}`" class="mf-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></RouterLink>
                 <div v-else class="mf-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></div>
-                <div class="mf-cast-name" role="button" tabindex="0" @click="actor.id && openActorDetail(actor)">{{ actor.name }}</div>
+                <RouterLink v-if="actor.id" :to="`/actor-detail/${actor.id}`" class="mf-cast-name">{{ actor.name }}</RouterLink>
+                <span v-else class="mf-cast-name">{{ actor.name }}</span>
                 <div class="mf-cast-role">{{ actor.role }}</div>
               </div>
             </div>
