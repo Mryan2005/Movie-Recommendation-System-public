@@ -29,7 +29,7 @@
 
         <!-- 影视评分 -->
         <div class="layui-card admin-card">
-          <div class="layui-card-header">影视评分</div>
+          <div class="layui-card-header">影视评分 <a th:href="@{/admin/movie-reviews}" class="layui-btn layui-btn-sm layui-btn-normal" style="float:right;">详细管理 →</a></div>
           <div class="layui-card-body">
             <table class="layui-table">
               <thead>
@@ -219,9 +219,9 @@
           </div>
         </div>
 
-        <!-- 电影评论 -->
+        <!-- 电影评论 → 详情页 -->
         <div class="layui-card admin-card">
-          <div class="layui-card-header">电影评论</div>
+          <div class="layui-card-header">电影评论 <a th:href="@{/admin/movie-reviews(tab='comments')}" class="layui-btn layui-btn-sm layui-btn-normal" style="float:right;">查看详情 →</a></div>
           <div class="layui-card-body">
             <form id="commentDelForm" th:action="@{/admin/comments/batch-delete}" method="post" style="display:inline;">
               <button type="button" class="layui-btn layui-btn-danger layui-btn-sm" onclick="batchDeleteComments()">批量删除选中</button>

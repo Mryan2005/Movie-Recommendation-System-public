@@ -728,10 +728,25 @@ public class AdminPageController {
         }
         if (!adminCommunityService.updateMovieRatingBlocked(userId, movieId, blocked)) {
             redirectAttributes.addFlashAttribute("errorMessage", "更新影视评分状态失败");
-            return "redirect:/admin/ratings";
+            return "redirect:/admin/movie-reviews";
         }
         redirectAttributes.addFlashAttribute("successMessage", "更新影视评分状态成功");
-        return "redirect:/admin/ratings";
+        return "redirect:/admin/movie-reviews";
+    }
+
+    @PostMapping("/ratings/movies/{userId}/{movieId}/delete")
+    public String deleteMovieRating(@PathVariable("userId") Integer userId,
+                                    @PathVariable("movieId") Integer movieId,
+                                    HttpSession session,
+                                    RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_SUPER_ADMIN);
+        if (redirect != null) return redirect;
+        if (!adminCommunityService.deleteMovieRating(userId, movieId)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "删除评分失败");
+        } else {
+            redirectAttributes.addFlashAttribute("successMessage", "删除评分成功");
+        }
+        return "redirect:/admin/movie-reviews";
     }
 
     @PostMapping("/ratings/actors/{userId}/{actorId}")
@@ -793,6 +808,51 @@ public class AdminPageController {
         int count = adminCommunityService.batchDeleteComments(ids);
         redirectAttributes.addFlashAttribute("successMessage", "成功删除 " + count + " 条评论");
         return "redirect:/admin/ratings";
+    }
+
+    @GetMapping("/movie-reviews")
+    public String movieReviews(@RequestParam(value = "page", defaultValue = "1") int page,
+                               @RequestParam(value = "size", defaultValue = "20") int size,
+                               @RequestParam(value = "tab", defaultValue = "ratings") String tab,
+                               @RequestParam(value = "keyword", required = false) String keyword,
+                               @RequestParam(value = "ratingMin", required = false) Integer ratingMin,
+                               @RequestParam(value = "ratingMax", required = false) Integer ratingMax,
+                               @RequestParam(value = "blocked", required = false) Boolean blocked,
+                               Model model, HttpSession session) {
+        String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
+        if (redirect != null) return redirect;
+        applyAdminContext(model, session, "ratings");
+
+        boolean hasSearch = (keyword != null && !keyword.isBlank()) || ratingMin != null || ratingMax != null || blocked != null;
+
+        if ("comments".equals(tab)) {
+            if (hasSearch) {
+                model.addAttribute("comments", adminCommunityService.searchComments(keyword, ratingMin, ratingMax, page, size));
+                model.addAttribute("commentTotalCount", adminCommunityService.countCommentsSearch(keyword, ratingMin, ratingMax));
+            } else {
+                model.addAttribute("comments", adminCommunityService.getComments(page, size));
+                model.addAttribute("commentTotalCount", adminCommunityService.getCommentCount());
+            }
+            model.addAttribute("commentTotalPages", Math.max(1, (int) Math.ceil((double) (Integer) model.getAttribute("commentTotalCount") / size)));
+        } else {
+            if (hasSearch) {
+                model.addAttribute("movieRatings", adminCommunityService.searchMovieRatings(keyword, ratingMin, ratingMax, blocked, page, size));
+                model.addAttribute("ratingTotalCount", adminCommunityService.countMovieRatingsSearch(keyword, ratingMin, ratingMax, blocked));
+            } else {
+                model.addAttribute("movieRatings", adminCommunityService.getMovieRatings(page, size));
+                model.addAttribute("ratingTotalCount", adminCommunityService.getMovieRatingCount());
+            }
+            model.addAttribute("ratingTotalPages", Math.max(1, (int) Math.ceil((double) (Integer) model.getAttribute("ratingTotalCount") / size)));
+        }
+
+        model.addAttribute("tab", tab);
+        model.addAttribute("currentPage", page);
+        model.addAttribute("pageSize", size);
+        model.addAttribute("keyword", keyword != null ? keyword : "");
+        model.addAttribute("ratingMin", ratingMin);
+        model.addAttribute("ratingMax", ratingMax);
+        model.addAttribute("blocked", blocked);
+        return "admin/movie-reviews";
     }
 
     @GetMapping("/admins")

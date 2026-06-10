@@ -48,6 +48,11 @@ public class AdminCommunityService {
         return userRateMovieMapper.updateBlocked(userId, movieId, blocked) > 0;
     }
 
+    public boolean deleteMovieRating(Integer userId, Integer movieId) {
+        if (userId == null || movieId == null) return false;
+        return userRateMovieMapper.deleteByCompositeKey(userId, movieId) > 0;
+    }
+
     public boolean updateActorRatingBlocked(Integer userId, Integer actorId, boolean blocked) {
         if (userId == null || actorId == null) {
             return false;
@@ -149,5 +154,22 @@ public class AdminCommunityService {
     public int batchDeleteComments(List<Integer> ids) {
         if (ids == null || ids.isEmpty()) return 0;
         return movieCommentMapper.deleteByIds(ids);
+    }
+
+    // ── Search ──
+    public List<AdminMovieRatingRecord> searchMovieRatings(String keyword, Integer ratingMin, Integer ratingMax, Boolean isBlocked, int page, int size) {
+        return userRateMovieMapper.searchPage(keyword, ratingMin, ratingMax, isBlocked, (page - 1) * size, size);
+    }
+
+    public int countMovieRatingsSearch(String keyword, Integer ratingMin, Integer ratingMax, Boolean isBlocked) {
+        return userRateMovieMapper.countSearch(keyword, ratingMin, ratingMax, isBlocked);
+    }
+
+    public List<MovieComment> searchComments(String keyword, Integer ratingMin, Integer ratingMax, int page, int size) {
+        return movieCommentMapper.searchPage(keyword, ratingMin, ratingMax, (page - 1) * size, size);
+    }
+
+    public int countCommentsSearch(String keyword, Integer ratingMin, Integer ratingMax) {
+        return movieCommentMapper.countSearch(keyword, ratingMin, ratingMax);
     }
 }
