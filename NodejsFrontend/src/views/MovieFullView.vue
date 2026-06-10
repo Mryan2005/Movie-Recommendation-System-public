@@ -437,7 +437,6 @@ onBeforeUnmount(() => {
                 <div v-else class="mf-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></div>
                 <RouterLink v-if="actor.id" :to="`/actor-detail/${actor.id}`" class="mf-cast-name">{{ actor.name }}</RouterLink>
                 <span v-else class="mf-cast-name">{{ actor.name }}</span>
-                <div class="mf-cast-role">{{ actor.role }}</div>
               </div>
             </div>
           </div>
@@ -447,7 +446,6 @@ onBeforeUnmount(() => {
               <div v-for="c in animeCharacters" :key="c.id" class="mf-cast-item">
                 <RouterLink :to="`/role/${c.id}`" class="mf-cast-thumb" :style="{ backgroundImage: `url(${proxyImage(c.imageUrl) || createThumb(c.name, '#1e3a8a')})` }"></RouterLink>
                 <RouterLink :to="`/role/${c.id}`" class="mf-cast-name">{{ c.name }}</RouterLink>
-                <div class="mf-cast-role">{{ c.attributes?.split('\n')[0] || '' }}</div>
               </div>
             </div>
           </div>
@@ -759,15 +757,6 @@ onBeforeUnmount(() => {
   font-size: 11px;
   font-weight: 600;
   color: #1e293b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 72px;
-}
-
-.mf-cast-role {
-  font-size: 10px;
-  color: rgba(15, 23, 42, 0.50);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
