@@ -77,7 +77,7 @@ python test_model.py --model deepfm.onnx --onnx --samples 20000
 ### 3. 输出文件
 
 - `deepfm_model.pth` — PyTorch 模型权重
-- `deepfm.onnx` — ONNX 格式模型（供 Java 后端使用）
+- （ONNX 导出暂不支持：DeepCTR-Torch 的 OrderedDict/动态 Embedding 结构对 ONNX 不友好，Java 端建议用 DJL 加载 .pth 或部署 Python 推理服务）
 
 ### 4. Java 后端加载
 

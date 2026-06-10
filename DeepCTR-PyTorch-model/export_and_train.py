@@ -300,17 +300,9 @@ def train_model(X, y, feature_columns, args):
     torch.save(model.state_dict(), 'deepfm_model.pth')
     print(f"PyTorch 模型已保存: deepfm_model.pth")
 
-    # 导出 ONNX
-    dummy_input = {k: torch.tensor(v[:1]) for k, v in X_train.items()}
-    torch.onnx.export(
-        model, (dummy_input,),
-        'deepfm.onnx',
-        input_names=list(dummy_input.keys()),
-        output_names=['ctr_score'],
-        dynamic_axes={k: {0: 'batch'} for k in dummy_input},
-        opset_version=14,
-    )
-    print(f"ONNX 模型已导出: deepfm.onnx")
+    # ONNX 导出：DeepCTR 内部大量使用 OrderedDict / 动态索引，
+    # 对 ONNX 不友好，建议 Java 端用 DJL 加载 .pth 或部署 Python 推理服务。
+    # 如需 ONNX 可后续用纯 PyTorch 重建 forward 再导出。
 
     return model, history
 
