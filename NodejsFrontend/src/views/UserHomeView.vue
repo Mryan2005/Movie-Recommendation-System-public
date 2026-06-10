@@ -666,7 +666,7 @@ onBeforeUnmount(() => {
               <span>
                 <template v-for="(m, i) in detailRoleMovies" :key="m.id">
                   <RouterLink :to="`/movie/${m.id}`" class="pd-link">{{ m.title }}</RouterLink
-                  ><span v-if="i < detailRoleMovies.length - 1">、</span>
+                   >
                 </template>
               </span>
             </div>

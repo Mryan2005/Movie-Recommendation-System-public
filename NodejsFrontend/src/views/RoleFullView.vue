@@ -107,7 +107,7 @@ onMounted(() => fetchRole())
           <div v-if="movies.length" class="rf-source">
             <span class="rf-source-label">来源</span>
             <template v-for="(m, i) in movies" :key="m.id">
-              <RouterLink :to="`/movie/${m.id}`" class="rf-source-link">{{ m.title }}</RouterLink><span v-if="i < movies.length - 1">、</span>
+              <RouterLink :to="`/movie/${m.id}`" class="rf-source-link">{{ m.title }}</RouterLink>
             </template>
           </div>
         </div>
@@ -119,12 +119,6 @@ onMounted(() => fetchRole())
           <div class="rf-section">
             <h4 class="rf-section-head">角色简介</h4>
             <p class="rf-text">{{ role.summary }}</p>
-          </div>
-          <div v-if="role.traits?.length" class="rf-section">
-            <h4 class="rf-section-head">性格特点</h4>
-            <div class="rf-tags">
-              <span v-for="t in role.traits" :key="t" class="rf-tag">{{ t }}</span>
-            </div>
           </div>
         </div>
       </div>
