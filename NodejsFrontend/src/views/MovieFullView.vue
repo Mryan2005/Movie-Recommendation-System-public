@@ -489,8 +489,10 @@ onBeforeUnmount(() => {
               <h4 class="md-section-head">主要作品</h4>
               <div class="md-cast-list">
                 <div v-for="film in actorModal.films" :key="film.title" class="md-cast-item">
-                  <div class="md-cast-thumb" :style="{ backgroundImage: `url(${film.poster})` }"></div>
-                  <div class="md-cast-name">{{ film.title }}</div>
+                  <RouterLink v-if="film.movieId" :to="`/movie/${film.movieId}`" class="md-cast-thumb" :style="{ backgroundImage: `url(${film.poster})` }"></RouterLink>
+                  <div v-else class="md-cast-thumb" :style="{ backgroundImage: `url(${film.poster})` }"></div>
+                  <RouterLink v-if="film.movieId" :to="`/movie/${film.movieId}`" class="md-cast-name">{{ film.title }}</RouterLink>
+                  <span v-else class="md-cast-name">{{ film.title }}</span>
                   <div class="md-cast-role">{{ film.year }}</div>
                 </div>
               </div>
@@ -888,6 +890,8 @@ onBeforeUnmount(() => {
 .md-cast-item { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 68px; text-align: center; }
 .md-cast-thumb { width: 52px; height: 52px; border-radius: 8px; background-size: cover; background-position: center; background-color: rgba(15,23,42,0.06); border: 1px solid rgba(15,23,42,0.10); display: block; }
 .md-cast-name { font-size: 11px; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 68px; }
+a.md-cast-name { text-decoration: none; }
+a.md-cast-name:hover { color: #2563eb; }
 .md-cast-role { font-size: 10px; color: rgba(15,23,42,0.50); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 68px; }
 
 /* ── Playlist picker ── */
