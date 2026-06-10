@@ -62,11 +62,26 @@ def export_positive_samples(conn) -> pd.DataFrame:
 
 
 def export_negative_samples(conn, limit=50000) -> pd.DataFrame:
-    """负样本：用户低评分 + 随机采样未交互电影"""
+    """负样本：用户低评分 + 评论过但未收藏 + 随机未交互电影"""
     sql = f"""
-    SELECT user_id, movie_id, 0 AS label
-    FROM UserRateMovie
-    WHERE rating <= 3 AND isBlocked = FALSE
+    SELECT user_id, movie_id, 0 AS label FROM (
+        -- 1. 用户低评分
+        SELECT user_id, movie_id FROM UserRateMovie
+        WHERE rating <= 3 AND isBlocked = FALSE
+        UNION
+        -- 2. 用户评论过（评分 < 4）但没有收藏的
+        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
+        WHERE mc.rating < 4 AND mc.is_blocked = FALSE
+          AND (mc.user_id, mc.movie_id) NOT IN (
+            SELECT user_id, movie_id FROM UserFavoriteMovie
+          )
+        UNION
+        -- 3. 用户收藏过但没有评论/高评的影视（看过但不喜欢的信号较弱，但可作为负样本补充）
+        SELECT ufm.user_id, ufm.movie_id FROM UserFavoriteMovie ufm
+        WHERE (ufm.user_id, ufm.movie_id) NOT IN (
+            SELECT user_id, movie_id FROM movie_comment WHERE rating >= 4
+        )
+    ) t
     LIMIT {limit}
     """
     return pd.read_sql(sql, conn)
