@@ -72,4 +72,26 @@ public interface MovieCommentMapper {
             WHERE user_id = #{userId} AND comment_id = #{commentId}
             """)
     boolean existsLike(@Param("userId") Integer userId, @Param("commentId") Integer commentId);
+
+    @Select("SELECT id, user_id AS userId, movie_id AS movieId, rating, content, created_at AS createdAt FROM `movie_comment` WHERE id = #{id}")
+    MovieComment findById(@Param("id") Integer id);
+
+    @Delete("DELETE FROM `movie_comment` WHERE id = #{id}")
+    int deleteById(@Param("id") Integer id);
+
+    @Select("""
+            SELECT
+                mc.id, mc.user_id AS userId, mc.movie_id AS movieId,
+                mc.rating, mc.content, mc.created_at AS createdAt,
+                m.title AS movieTitle,
+                COALESCE(lc.cnt, 0) AS likesCount
+            FROM `movie_comment` mc
+            JOIN `Movie` m ON m.id = mc.movie_id
+            LEFT JOIN (
+                SELECT comment_id, COUNT(*) AS cnt FROM `MovieCommentLike` GROUP BY comment_id
+            ) lc ON lc.comment_id = mc.id
+            WHERE mc.user_id = #{userId}
+            ORDER BY mc.created_at DESC
+            """)
+    List<MovieComment> findByUserId(@Param("userId") Integer userId);
 }

@@ -659,6 +659,7 @@ public class AdminPageController {
     public String ratings(@RequestParam(value = "moviePage", defaultValue = "1") int moviePage,
                           @RequestParam(value = "actorPage", defaultValue = "1") int actorPage,
                           @RequestParam(value = "charPage", defaultValue = "1") int charPage,
+                          @RequestParam(value = "commentPage", defaultValue = "1") int commentPage,
                           @RequestParam(value = "size", defaultValue = "20") int size,
                           Model model, HttpSession session) {
         String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
@@ -684,6 +685,13 @@ public class AdminPageController {
         model.addAttribute("charTotalCount", charTotal);
         model.addAttribute("charTotalPages", (int) Math.ceil((double) charTotal / size));
         model.addAttribute("charPage", charPage);
+
+        // Comments
+        model.addAttribute("comments", adminCommunityService.getComments(commentPage, size));
+        int commentTotal = adminCommunityService.getCommentCount();
+        model.addAttribute("commentTotalCount", commentTotal);
+        model.addAttribute("commentTotalPages", (int) Math.ceil((double) commentTotal / size));
+        model.addAttribute("commentPage", commentPage);
 
         model.addAttribute("pageSize", size);
         return "admin/ratings";
@@ -759,6 +767,31 @@ public class AdminPageController {
             return "redirect:/admin/ratings";
         }
         redirectAttributes.addFlashAttribute("successMessage", "更新角色评分状态成功");
+        return "redirect:/admin/ratings";
+    }
+
+    @PostMapping("/comments/{id}/delete")
+    public String deleteComment(@PathVariable("id") Integer id, HttpSession session, RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
+        if (redirect != null) return redirect;
+        if (!adminCommunityService.deleteComment(id)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "删除评论失败");
+        } else {
+            redirectAttributes.addFlashAttribute("successMessage", "删除评论成功");
+        }
+        return "redirect:/admin/ratings";
+    }
+
+    @PostMapping("/comments/batch-delete")
+    public String batchDeleteComments(@RequestParam("ids") List<Integer> ids, HttpSession session, RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
+        if (redirect != null) return redirect;
+        if (ids == null || ids.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "请选择要删除的评论");
+            return "redirect:/admin/ratings";
+        }
+        int count = adminCommunityService.batchDeleteComments(ids);
+        redirectAttributes.addFlashAttribute("successMessage", "成功删除 " + count + " 条评论");
         return "redirect:/admin/ratings";
     }
 

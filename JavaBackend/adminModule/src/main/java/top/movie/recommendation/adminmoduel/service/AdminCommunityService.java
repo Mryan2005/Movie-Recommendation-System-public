@@ -6,6 +6,8 @@ import top.movie.recommendation.adminmoduel.dto.AdminAnimeCharacterRatingRecord;
 import top.movie.recommendation.adminmoduel.dto.AdminMovieRatingRecord;
 import top.movie.recommendation.adminmoduel.mapper.UserRateActorMapper;
 import top.movie.recommendation.adminmoduel.mapper.UserRateAnimeCharacterMapper;
+import top.movie.recommendation.adminmoduel.entity.MovieComment;
+import top.movie.recommendation.adminmoduel.mapper.MovieCommentMapper;
 import top.movie.recommendation.adminmoduel.mapper.UserRateMovieMapper;
 
 import java.util.List;
@@ -15,13 +17,16 @@ public class AdminCommunityService {
     private final UserRateMovieMapper userRateMovieMapper;
     private final UserRateActorMapper userRateActorMapper;
     private final UserRateAnimeCharacterMapper userRateAnimeCharacterMapper;
+    private final MovieCommentMapper movieCommentMapper;
 
     public AdminCommunityService(UserRateMovieMapper userRateMovieMapper,
                                  UserRateActorMapper userRateActorMapper,
-                                 UserRateAnimeCharacterMapper userRateAnimeCharacterMapper) {
+                                 UserRateAnimeCharacterMapper userRateAnimeCharacterMapper,
+                                 MovieCommentMapper movieCommentMapper) {
         this.userRateMovieMapper = userRateMovieMapper;
         this.userRateActorMapper = userRateActorMapper;
         this.userRateAnimeCharacterMapper = userRateAnimeCharacterMapper;
+        this.movieCommentMapper = movieCommentMapper;
     }
 
     public List<AdminMovieRatingRecord> getMovieRatings() {
@@ -126,5 +131,23 @@ public class AdminCommunityService {
             }
         }
         return count;
+    }
+
+    // ── Movie comments ──
+    public List<MovieComment> getComments(int page, int size) {
+        return movieCommentMapper.findPage((page - 1) * size, size);
+    }
+
+    public int getCommentCount() {
+        return movieCommentMapper.countAll();
+    }
+
+    public boolean deleteComment(Integer id) {
+        return movieCommentMapper.deleteById(id) > 0;
+    }
+
+    public int batchDeleteComments(List<Integer> ids) {
+        if (ids == null || ids.isEmpty()) return 0;
+        return movieCommentMapper.deleteByIds(ids);
     }
 }

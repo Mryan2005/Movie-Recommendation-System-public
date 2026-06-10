@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
-import { listMovieListItems, deleteMovieList, deleteMovieListItem, getMovie, createMovieComment, listMovieComments, toggleCommentLike } from '../services/authApi'
+import { listMovieListItems, deleteMovieList, deleteMovieListItem, getMovie, createMovieComment, listMovieComments, toggleCommentLike, deleteMovieComment } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
 import { mapMovie, proxyImage } from '../utils/profileMapping'
 
@@ -83,6 +83,7 @@ const loadComments = async (movieId) => {
     const data = await listMovieComments(movieId, sortMode.value, auth.state.token)
     comments.value = (data || []).map((c) => ({
       id: c.id,
+      userId: c.userId,
       user: c.nickname || c.username || '匿名',
       rating: c.rating,
       text: c.content,
@@ -108,6 +109,19 @@ const toggleLike = async (comment) => {
     await toggleCommentLike(auth.state.token, comment.id)
     await loadComments(detailMovie.value.id)
   } catch { /* silently fail */ }
+}
+
+const deleteComment = async (comment) => {
+  const movieId = detailMovie.value?.id || movie.value?.id
+  if (!auth.state.token || !movieId) return
+  if (!confirm('确定删除该评论吗？')) return
+  try {
+    await deleteMovieComment(auth.state.token, comment.id)
+    if (movieId) await loadComments(movieId)
+  } catch { /* silently fail */ }
+}
+
+const currentUserId = computed(() => auth.state.user?.id)
 }
 
 const formatTime = (dateStr) => {
@@ -372,12 +386,14 @@ onMounted(async () => {
             </p>
             <ul class="ad-comment-list">
               <li v-for="(c, i) in comments" :key="i" class="ad-comment-item">
-                <strong>{{ c.user }}</strong>
+                <RouterLink v-if="c.userId" :to="`/users/${c.userId}`" class="ad-comment-user"><strong>{{ c.user }}</strong></RouterLink>
+                <strong v-else>{{ c.user }}</strong>
                 <span class="ad-star-rating">{{ '★'.repeat(Number(c.rating)) }}</span>
                 <span class="ad-comment-text">{{ c.text }}</span>
                 <button class="ad-like-btn" :class="{ liked: c.liked }" @click="toggleLike(c)" :title="c.liked ? '取消点赞' : '点赞'">
                   {{ c.liked ? '❤️' : '🤍' }} {{ c.likesCount || '' }}
                 </button>
+                <button v-if="currentUserId === c.userId" class="ad-delete-btn" @click="deleteComment(c)" title="删除评论">🗑</button>
                 <span class="ad-time">{{ c.time }}</span>
               </li>
             </ul>
@@ -823,4 +839,8 @@ onMounted(async () => {
 }
 .ad-like-btn:hover { opacity: 1; }
 .ad-like-btn.liked { opacity: 1; }
+.ad-comment-user { color: inherit; text-decoration: none; }
+.ad-comment-user:hover { color: #2563eb; text-decoration: underline; }
+.ad-delete-btn { background: none; border: none; cursor: pointer; font-size: 12px; opacity: 0.4; transition: opacity 0.15s; padding: 2px; }
+.ad-delete-btn:hover { opacity: 1; }
 </style>

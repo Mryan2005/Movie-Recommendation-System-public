@@ -20,4 +20,5 @@ public class MovieComment {
     // transient: populated by aggregate query
     private Integer likesCount;
     private Boolean likedByCurrentUser;
+    private String movieTitle;
 }

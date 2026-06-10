@@ -218,6 +218,69 @@
             </div>
           </div>
         </div>
+
+        <!-- 电影评论 -->
+        <div class="layui-card admin-card">
+          <div class="layui-card-header">电影评论</div>
+          <div class="layui-card-body">
+            <form id="commentDelForm" th:action="@{/admin/comments/batch-delete}" method="post" style="display:inline;">
+              <button type="button" class="layui-btn layui-btn-danger layui-btn-sm" onclick="batchDeleteComments()">批量删除选中</button>
+            </form>
+            <table class="layui-table">
+              <thead>
+                <tr>
+                  <th><input type="checkbox" onclick="toggleGroup(this, 'commentIds')" /></th>
+                  <th>ID</th>
+                  <th>用户</th>
+                  <th>电影</th>
+                  <th>评分</th>
+                  <th>内容</th>
+                  <th>点赞</th>
+                  <th>时间</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr th:each="c : ${comments}">
+                  <td><input type="checkbox" name="commentIds" th:value="${c.id}" /></td>
+                  <td th:text="${c.id}">1</td>
+                  <td th:text="${c.nickname != null ? c.nickname : c.username}">用户</td>
+                  <td th:text="${c.movieTitle}">电影名</td>
+                  <td th:text="${c.rating}">5</td>
+                  <td th:text="${#strings.length(c.content) > 50 ? #strings.substring(c.content, 0, 50) + '...' : c.content}">内容</td>
+                  <td th:text="${c.likesCount}">0</td>
+                  <td th:text="${#temporals.format(c.createdAt, 'yyyy-MM-dd HH:mm')}">时间</td>
+                  <td>
+                    <form th:action="@{/admin/comments/{id}/delete(id=${c.id})}" method="post" style="display:inline;">
+                      <button class="layui-btn layui-btn-danger layui-btn-xs" type="submit" onclick="return confirm('确定删除该评论吗？')">删除</button>
+                    </form>
+                  </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(comments)}">
+                  <td colspan="9" style="text-align: center;">暂无电影评论</td>
+                </tr>
+              </tbody>
+            </table>
+            <div th:if="${commentTotalPages > 1}" style="text-align:center; margin-top:8px;">
+              <div class="layui-box layui-laypage layui-laypage-default">
+                <a th:href="@{/admin/ratings(moviePage=${moviePage}, actorPage=${actorPage}, charPage=${charPage}, commentPage=1, size=${pageSize})}"
+                   th:classappend="${commentPage == 1} ? 'layui-disabled' : ''">首页</a>
+                <a th:href="@{/admin/ratings(moviePage=${moviePage}, actorPage=${actorPage}, charPage=${charPage}, commentPage=${commentPage - 1}, size=${pageSize})}"
+                   th:classappend="${commentPage == 1} ? 'layui-disabled' : ''">上一页</a>
+                <span th:each="p : ${#numbers.sequence(1, commentTotalPages)}">
+                  <a th:if="${p >= commentPage - 2 and p <= commentPage + 2}"
+                     th:href="@{/admin/ratings(moviePage=${moviePage}, actorPage=${actorPage}, charPage=${charPage}, commentPage=${p}, size=${pageSize})}"
+                     th:text="${p}" th:classappend="${p == commentPage} ? 'layui-laypage-curr' : ''"></a>
+                </span>
+                <a th:href="@{/admin/ratings(moviePage=${moviePage}, actorPage=${actorPage}, charPage=${charPage}, commentPage=${commentPage + 1}, size=${pageSize})}"
+                   th:classappend="${commentPage == commentTotalPages} ? 'layui-disabled' : ''">下一页</a>
+                <a th:href="@{/admin/ratings(moviePage=${moviePage}, actorPage=${actorPage}, charPage=${charPage}, commentPage=${commentTotalPages}, size=${pageSize})}"
+                   th:classappend="${commentPage == commentTotalPages} ? 'layui-disabled' : ''">末页</a>
+                <span class="layui-laypage-count">共 <span th:text="${commentTotalCount}">0</span> 条</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -240,6 +303,12 @@
       var form = document.getElementById('blockForm');
       form.elements['blocked'].value = blocked.toString();
       form.submit();
+    }
+    function batchDeleteComments() {
+      var checked = document.querySelectorAll('input[name="commentIds"]:checked');
+      if (checked.length === 0) { alert('请选择要删除的评论'); return; }
+      if (!confirm('确定要删除选中的 ' + checked.length + ' 条评论吗？')) return;
+      document.getElementById('commentDelForm').submit();
     }
   </script>
 </body>

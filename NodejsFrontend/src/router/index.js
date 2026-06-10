@@ -14,6 +14,7 @@ const MovieListView = () => import('../views/MovieListView.vue')
 const PlaylistDetailView = () => import('../views/PlaylistDetailView.vue')
 const UserHomeView = () => import('../views/UserHomeView.vue')
 const SearchView = () => import('../views/SearchView.vue')
+const MyReviewsView = () => import('../views/MyReviewsView.vue')
 
 const router = createRouter({
   history: createWebHistory(),
@@ -29,6 +30,7 @@ const router = createRouter({
     { path: '/profile', name: 'profile', component: ProfileView, meta: { requiresAuth: true } },
     { path: '/movie-list', name: 'movie-list', component: MovieListView, meta: { requiresAuth: true } },
     { path: '/movie-list/:id', name: 'movie-list-detail', component: PlaylistDetailView },
+    { path: '/my-reviews', name: 'my-reviews', component: MyReviewsView, meta: { requiresAuth: true } },
     { path: '/settings', name: 'settings', component: SettingsView, meta: { requiresAuth: true } },
     { path: '/users/:id', name: 'user-home', component: UserHomeView },
     { path: '/actor/:id', name: 'actor', component: ActorDetailView },

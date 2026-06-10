@@ -201,6 +201,12 @@ export const listMovieComments = (movieId, sort = 'newest', token) => {
 export const toggleCommentLike = (token, commentId) =>
   requestWithAuth(`/api/movies/comments/${commentId}/like`, token, { method: 'POST' })
 
+export const deleteMovieComment = (token, commentId) =>
+  requestWithAuth(`/api/movies/comments/${commentId}`, token, { method: 'DELETE' })
+
+export const listMyComments = (token) =>
+  requestWithAuth('/api/movies/comments/my', token, { method: 'GET' })
+
 export const listAnimeCharacters = (page = 1, size = 20, keyword = '') =>
   request(`/api/anime-characters?${buildQuery({ page, size, keyword })}`, { method: 'GET' })
 

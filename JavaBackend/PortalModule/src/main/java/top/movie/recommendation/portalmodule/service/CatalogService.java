@@ -186,6 +186,18 @@ public class CatalogService {
         }
     }
 
+    public void deleteOwnComment(Integer userId, Integer commentId) {
+        MovieComment comment = movieCommentMapper.findById(commentId);
+        if (comment == null || !comment.getUserId().equals(userId)) {
+            throw PortalExceptions.badRequest("只能删除自己的评论");
+        }
+        movieCommentMapper.deleteById(commentId);
+    }
+
+    public List<MovieComment> listMyComments(Integer userId) {
+        return movieCommentMapper.findByUserId(userId);
+    }
+
     private int normalizeSize(int size) {
         if (size <= 0) {
             throw PortalExceptions.badRequest("分页大小必须大于 0");

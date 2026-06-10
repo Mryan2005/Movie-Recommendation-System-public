@@ -168,7 +168,8 @@ const loadComments = async (movieId) => {
   try {
     const data = await listMovieComments(movieId, sortMode.value, auth.state.token)
     comments.value = (data || []).map((c) => ({
-      id: c.id, user: c.nickname || c.username || '匿名',
+      id: c.id,
+      userId: c.userId, user: c.nickname || c.username || '匿名',
       rating: c.rating, text: c.content, time: formatTime(c.createdAt),
       likesCount: c.likesCount || 0,
       liked: c.likedByCurrentUser || false,
@@ -202,6 +203,19 @@ const toggleLike = async (comment) => {
     const movieId = detailMovie.value?.id || movie.value?.id
     if (movieId) await loadComments(movieId)
   } catch { /* silently fail */ }
+}
+
+const deleteComment = async (comment) => {
+  const movieId = detailMovie.value?.id || movie.value?.id
+  if (!auth.state.token || !movieId) return
+  if (!confirm('确定删除该评论吗？')) return
+  try {
+    await deleteMovieComment(auth.state.token, comment.id)
+    if (movieId) await loadComments(movieId)
+  } catch { /* silently fail */ }
+}
+
+const currentUserId = computed(() => auth.state.user?.id)
 }
 
 const submitComment = async () => {
@@ -1552,12 +1566,14 @@ onBeforeUnmount(() => {
               <p v-else class="muted" style="margin-bottom:10px;"><RouterLink to="/login">登录</RouterLink> 后即可发表评论</p>
               <ul class="ad-comment-list">
                 <li v-for="(c, i) in comments" :key="i" class="ad-comment-item">
-                  <strong>{{ c.user }}</strong>
+                  <RouterLink v-if="c.userId" :to="`/users/${c.userId}`" class="ad-comment-user"><strong>{{ c.user }}</strong></RouterLink>
+                <strong v-else>{{ c.user }}</strong>
                   <span class="ad-star-rating">{{ '★'.repeat(Number(c.rating)) }}</span>
                   <span class="ad-comment-text">{{ c.text }}</span>
                 <button class="ad-like-btn" :class="{ liked: c.liked }" @click="toggleLike(c)" :title="c.liked ? '取消点赞' : '点赞'">
                   {{ c.liked ? '❤️' : '🤍' }} {{ c.likesCount || '' }}
                 </button>
+                <button v-if="currentUserId === c.userId" class="ad-delete-btn" @click="deleteComment(c)" title="删除评论">🗑</button>
                   <span class="ad-time">{{ c.time }}</span>
                 </li>
               </ul>
@@ -2480,4 +2496,8 @@ onBeforeUnmount(() => {
 }
 .ad-like-btn:hover { opacity: 1; }
 .ad-like-btn.liked { opacity: 1; }
+.ad-comment-user { color: inherit; text-decoration: none; }
+.ad-comment-user:hover { color: #2563eb; text-decoration: underline; }
+.ad-delete-btn { background: none; border: none; cursor: pointer; font-size: 12px; opacity: 0.4; transition: opacity 0.15s; padding: 2px; }
+.ad-delete-btn:hover { opacity: 1; }
 </style>
