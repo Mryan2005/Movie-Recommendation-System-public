@@ -275,24 +275,26 @@ watch(
         <div class="ad-left">
           <div class="ad-photo" :style="{ backgroundImage: `url(${actor.image})` }"></div>
           <h3 class="ad-name">{{ actor.name }}</h3>
-          <button
-            v-if="isFavorited"
-            class="ghost-btn tiny danger"
-            type="button"
-            :disabled="favoriteLoading"
-            @click="removeActorFromFavorites"
-          >
-            {{ favoriteLoading ? '处理中...' : '取消收藏' }}
-          </button>
-          <button
-            v-else
-            class="ghost-btn tiny"
-            type="button"
-            :disabled="favoriteLoading"
-            @click="addActorToFavorites"
-          >
-            {{ favoriteLoading ? '添加中...' : '添加到喜欢的演员' }}
-          </button>
+          <template v-if="auth.isLoggedIn.value">
+            <button
+              v-if="isFavorited"
+              class="ghost-btn tiny danger"
+              type="button"
+              :disabled="favoriteLoading"
+              @click="removeActorFromFavorites"
+            >
+              {{ favoriteLoading ? '处理中...' : '取消收藏' }}
+            </button>
+            <button
+              v-else
+              class="ghost-btn tiny"
+              type="button"
+              :disabled="favoriteLoading"
+              @click="addActorToFavorites"
+            >
+              {{ favoriteLoading ? '添加中...' : '添加到喜欢的演员' }}
+            </button>
+          </template>
           <p v-if="favoriteMessage" class="alert success">{{ favoriteMessage }}</p>
           <p v-if="favoriteError" class="alert error">{{ favoriteError }}</p>
           <p v-if="actor.enName" class="ad-en-name">{{ actor.enName }}</p>

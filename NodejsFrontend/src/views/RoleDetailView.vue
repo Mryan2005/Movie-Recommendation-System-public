@@ -227,24 +227,26 @@ const close = () => {
         <div class="rd-left">
           <div class="rd-image" :style="{ backgroundImage: `url(${role.image})` }"></div>
           <h3 class="rd-name">{{ role.name }}</h3>
-          <button
-            v-if="isFavorited"
-            class="ghost-btn tiny danger"
-            type="button"
-            :disabled="favoriteLoading"
-            @click="removeRoleFromFavorites"
-          >
-            {{ favoriteLoading ? '处理中...' : '取消收藏' }}
-          </button>
-          <button
-            v-else
-            class="ghost-btn tiny"
-            type="button"
-            :disabled="favoriteLoading"
-            @click="addRoleToFavorites"
-          >
-            {{ favoriteLoading ? '添加中...' : '添加到喜欢的角色' }}
-          </button>
+          <template v-if="auth.isLoggedIn.value">
+            <button
+              v-if="isFavorited"
+              class="ghost-btn tiny danger"
+              type="button"
+              :disabled="favoriteLoading"
+              @click="removeRoleFromFavorites"
+            >
+              {{ favoriteLoading ? '处理中...' : '取消收藏' }}
+            </button>
+            <button
+              v-else
+              class="ghost-btn tiny"
+              type="button"
+              :disabled="favoriteLoading"
+              @click="addRoleToFavorites"
+            >
+              {{ favoriteLoading ? '添加中...' : '添加到喜欢的角色' }}
+            </button>
+          </template>
           <p v-if="favoriteMessage" class="alert success">{{ favoriteMessage }}</p>
           <p v-if="favoriteError" class="alert error">{{ favoriteError }}</p>
           <p v-if="role.enName" class="rd-en-name">{{ role.enName }}</p>
