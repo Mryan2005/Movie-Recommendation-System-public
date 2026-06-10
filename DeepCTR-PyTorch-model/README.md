@@ -14,15 +14,24 @@
 | `UserFavoriteActor` | 用户偏好演员 | 演员偏好特征 |
 | `UserFavoriteAnimeCharacter` | 用户偏好角色 | 角色偏好特征 |
 | `MovieCommentLike` | 评论点赞 | 互动行为特征 |
+| `CommentEmotionTag` | 评论情感标签 | 用户偏好标签特征（三级标签体系） |
 
 ## 特征工程
 
 ### Sparse 特征（Embedding）
 - user_id, movie_id, genre, main_type, language, director, country_region
+- **user_top_emotion_tag** — 用户最高频的偏好标签（如"角色厨""剧情党""感动"）
+- **user_sentiment** — 用户主导情感倾向（positive/neutral/negative）
 
 ### Dense 特征（归一化）
-- 用户侧：user_avg_rating, user_comment_count, user_fav_actor_count, user_fav_role_count, user_fav_movie_count
+- 用户侧：user_avg_rating, user_comment_count, user_fav_actor_count, user_fav_role_count, user_fav_movie_count, **user_emotion_tag_count**
 - 电影侧：movie_avg_rating, movie_comment_count, movie_fav_count, runtime
+
+### 三级偏好标签（CommentEmotionTag）
+训练脚本自动从 `CommentEmotionTag` 表提取用户级特征：
+- `user_emotion_tag_count`（Dense）：用户累计偏好标签数
+- `user_top_emotion_tag`（Sparse）：该用户评论中最常被 DeepSeek 判定的标签
+- `user_sentiment`（Sparse）：用户评论情感倾向（positive/neutral/negative）
 
 ### 标签
 - 正样本 (label=1)：评分 >= 4 / 收藏 / 点赞
@@ -68,7 +77,7 @@ python test_model.py --model deepfm.onnx --onnx --samples 20000
 ### 3. 输出文件
 
 - `deepfm_model.pth` — PyTorch 模型权重
-- `deepfm.onnx` — ONNX 格式模型（供 Java 后端使用）
+- （ONNX 导出暂不支持：DeepCTR-Torch 的 OrderedDict/动态 Embedding 结构对 ONNX 不友好，Java 端建议用 DJL 加载 .pth 或部署 Python 推理服务）
 
 ### 4. Java 后端加载
 

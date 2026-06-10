@@ -432,3 +432,14 @@ model MovieCommentLike {
 
   @@id([user_id, comment_id])
 }
+
+model CommentEmotionTag {
+  id              Int      @id @default(autoincrement())
+  comment_id      Int
+  comment_type    String   @db.VarChar(20)
+  sentiment       String?  @db.VarChar(10)
+  emotion_category String  @db.VarChar(20)
+  confidence      Float
+  raw_response    String   @db.Text
+  created_at      DateTime @default(now())
+}

@@ -8,6 +8,7 @@ import top.movie.recommendation.portalmodule.exception.PortalExceptions;
 import top.movie.recommendation.portalmodule.mapper.ActorMapper;
 import top.movie.recommendation.portalmodule.mapper.AnimeCharacterMapper;
 import top.movie.recommendation.portalmodule.mapper.CharacterCommentMapper;
+import top.movie.recommendation.portalmodule.mapper.CommentEmotionTagMapper;
 import top.movie.recommendation.portalmodule.mapper.MovieCommentMapper;
 import top.movie.recommendation.portalmodule.mapper.MovieMapper;
 import top.movie.recommendation.portalmodule.mapper.UserMapper;
@@ -32,6 +33,8 @@ public class CatalogService {
     private final UserMapper userMapper;
     private final MovieCommentMapper movieCommentMapper;
     private final CharacterCommentMapper characterCommentMapper;
+    private final CommentEmotionTagMapper commentEmotionTagMapper;
+    private final EmotionClassificationService emotionClassificationService;
 
     public PageResponse<Movie> listMovies(int page, int size) {
         int limitedSize = normalizeSize(size);
@@ -131,6 +134,7 @@ public class CatalogService {
         CharacterComment c = new CharacterComment();
         c.setUserId(userId); c.setCharacterId(characterId); c.setRating(rating); c.setContent(content);
         characterCommentMapper.insert(c);
+        emotionClassificationService.classifyCharacter(c.getId(), content);
     }
     public List<CharacterComment> listCharacterComments(Integer characterId, String sort, Integer currentUserId) {
         return characterCommentMapper.findByCharacterId(characterId, "hottest".equals(sort) ? "hottest" : "newest", currentUserId);
@@ -189,6 +193,7 @@ public class CatalogService {
         comment.setRating(rating);
         comment.setContent(content);
         movieCommentMapper.insert(comment);
+        emotionClassificationService.classifyMovie(comment.getId(), content);
     }
 
     public List<MovieComment> listComments(Integer movieId, String sort, Integer currentUserId) {
@@ -211,7 +216,17 @@ public class CatalogService {
         if (comment == null || !comment.getUserId().equals(userId)) {
             throw PortalExceptions.badRequest("只能删除自己的评论");
         }
+        commentEmotionTagMapper.deleteByCommentId(commentId, "movie");
         movieCommentMapper.deleteById(commentId);
+    }
+
+    public void deleteOwnCharacterComment(Integer userId, Integer commentId) {
+        CharacterComment comment = characterCommentMapper.findById(commentId);
+        if (comment == null || !comment.getUserId().equals(userId)) {
+            throw PortalExceptions.badRequest("只能删除自己的评论");
+        }
+        commentEmotionTagMapper.deleteByCommentId(commentId, "character");
+        characterCommentMapper.deleteById(commentId);
     }
 
     public List<MovieComment> listMyComments(Integer userId) {

@@ -14,15 +14,14 @@
 
 import argparse
 import os
+import pickle
 import numpy as np
 import pandas as pd
 import torch
 from sklearn.metrics import roc_auc_score, accuracy_score, precision_score, recall_score, f1_score
-from sklearn.preprocessing import LabelEncoder, MinMaxScaler
 from deepctr_torch.models import DeepFM
-from deepctr_torch.inputs import SparseFeat, DenseFeat, get_feature_names
+from deepctr_torch.inputs import SparseFeat, DenseFeat
 import pymysql
-import onnxruntime as ort
 
 DB_CONFIG = {
     'host': os.getenv('DB_HOST', 'localhost'),
@@ -45,26 +44,50 @@ def get_connection():
 def export_test_data(conn, limit=20000) -> pd.DataFrame:
     """导出测试用样本：正样本 + 负样本"""
     pos_sql = """
-    SELECT user_id, movie_id, 1 AS label FROM MovieComment
-    WHERE rating >= 4 AND is_blocked = FALSE
-    UNION
-    SELECT user_id, movie_id, 1 AS label FROM UserRateMovie
-    WHERE rating >= 7 AND isBlocked = FALSE
-    UNION
-    SELECT user_id, movie_id, 1 AS label FROM UserFavoriteMovie
-    UNION
-    SELECT mcl.user_id, mc.movie_id, 1 AS label
-    FROM MovieCommentLike mcl JOIN MovieComment mc ON mc.id = mcl.comment_id
+    SELECT user_id, movie_id, 1 AS label FROM (
+        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
+        WHERE mc.rating >= 4 AND mc.is_blocked = FALSE
+          AND (mc.user_id, mc.movie_id) IN (
+            SELECT user_id, movie_id FROM UserFavoriteMovie
+          )
+        UNION
+        SELECT ufm.user_id, ufm.movie_id FROM UserFavoriteMovie ufm
+        WHERE (ufm.user_id, ufm.movie_id) NOT IN (
+          SELECT user_id, movie_id FROM movie_comment
+        )
+        UNION
+        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
+        WHERE mc.rating >= 4 AND mc.is_blocked = FALSE
+          AND (mc.user_id, mc.movie_id) NOT IN (
+            SELECT user_id, movie_id FROM UserFavoriteMovie
+          )
+    ) t
     LIMIT 10000
     """
     neg_sql = f"""
-    SELECT user_id, movie_id, 0 AS label FROM UserRateMovie
-    WHERE rating <= 3 AND isBlocked = FALSE
+    SELECT user_id, movie_id, 0 AS label FROM (
+        SELECT u.id AS user_id, m.id AS movie_id FROM User u
+        CROSS JOIN (SELECT id FROM Movie ORDER BY RAND() LIMIT 200) m
+        WHERE (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM movie_comment)
+          AND (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM UserFavoriteMovie)
+        UNION
+        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
+        WHERE mc.is_blocked = FALSE
+          AND (mc.user_id, mc.movie_id) NOT IN (
+            SELECT user_id, movie_id FROM UserFavoriteMovie
+          )
+        UNION
+        SELECT user_id, movie_id FROM UserRateMovie
+        WHERE rating <= 3 AND isBlocked = FALSE
+    ) t
     LIMIT 30000
     """
     pos = pd.read_sql(pos_sql, conn)
     neg = pd.read_sql(neg_sql, conn)
-    samples = pd.concat([pos, neg], ignore_index=True).drop_duplicates(subset=['user_id', 'movie_id'])
+    # 排除与正样本重叠的负样本
+    pos_pairs = set(zip(pos['user_id'], pos['movie_id']))
+    neg = neg[~neg.apply(lambda r: (r['user_id'], r['movie_id']) in pos_pairs, axis=1)]
+    samples = pd.concat([pos, neg], ignore_index=True)
     samples = samples.sample(n=min(limit, len(samples)), random_state=42)
 
     # 用户特征
@@ -76,7 +99,7 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
                COUNT(DISTINCT ufr.anime_character_id) AS user_fav_role_count,
                COUNT(DISTINCT ufm.movie_id) AS user_fav_movie_count
         FROM User u
-        LEFT JOIN MovieComment mc ON mc.user_id = u.id AND mc.is_blocked = FALSE
+        LEFT JOIN movie_comment mc ON mc.user_id = u.id AND mc.is_blocked = FALSE
         LEFT JOIN UserFavoriteActor ufa ON ufa.user_id = u.id
         LEFT JOIN UserFavoriteAnimeCharacter ufr ON ufr.user_id = u.id
         LEFT JOIN UserFavoriteMovie ufm ON ufm.user_id = u.id
@@ -91,19 +114,49 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
                COUNT(DISTINCT mc.id) AS movie_comment_count,
                COUNT(DISTINCT ufm.user_id) AS movie_fav_count
         FROM Movie m
-        LEFT JOIN MovieComment mc ON mc.movie_id = m.id AND mc.is_blocked = FALSE
+        LEFT JOIN movie_comment mc ON mc.movie_id = m.id AND mc.is_blocked = FALSE
         LEFT JOIN UserFavoriteMovie ufm ON ufm.movie_id = m.id
         GROUP BY m.id
     """, conn)
 
+    # 用户情感偏好标签特征（三级标签体系）
+    emotion_feat = pd.read_sql("""
+        SELECT mc.user_id,
+               COUNT(DISTINCT cet.id) AS user_emotion_tag_count,
+               COALESCE(
+                   (SELECT cet2.emotion_category
+                    FROM movie_comment mc2
+                    JOIN CommentEmotionTag cet2 ON cet2.comment_id = mc2.id
+                    WHERE mc2.user_id = mc.user_id AND cet2.comment_type = 'movie'
+                    GROUP BY cet2.emotion_category ORDER BY COUNT(*) DESC LIMIT 1),
+                   'unknown'
+               ) AS user_top_emotion_tag,
+               COALESCE(
+                   (SELECT cet3.sentiment
+                    FROM movie_comment mc3
+                    JOIN CommentEmotionTag cet3 ON cet3.comment_id = mc3.id
+                    WHERE mc3.user_id = mc.user_id AND cet3.sentiment IS NOT NULL
+                    GROUP BY cet3.sentiment ORDER BY COUNT(*) DESC LIMIT 1),
+                   'neutral'
+               ) AS user_sentiment
+        FROM movie_comment mc
+        JOIN CommentEmotionTag cet ON cet.comment_id = mc.id
+        GROUP BY mc.user_id
+    """, conn)
+
     df = samples.merge(user_feat, on='user_id', how='left')
     df = df.merge(movie_feat, on='movie_id', how='left')
+    df = df.merge(emotion_feat, on='user_id', how='left')
     df.fillna({'user_avg_rating': 3.0, 'movie_avg_rating': 3.0,
                'user_comment_count': 0, 'movie_comment_count': 0,
                'user_fav_actor_count': 0, 'user_fav_role_count': 0,
                'user_fav_movie_count': 0, 'movie_fav_count': 0,
                'runtime': 90, 'genre': '', 'main_type': '',
-               'language': '', 'director': '', 'country_region': ''}, inplace=True)
+               'language': '', 'director': '', 'country_region': '',
+               'user_emotion_tag_count': 0,
+               'user_top_emotion_tag': 'unknown',
+               'user_sentiment': 'neutral'}, inplace=True)
+    df['label'] = df['label'].astype(np.int64)
     return df
 
 
@@ -111,33 +164,42 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
 # 特征预处理
 # ============================================================
 
-def preprocess(df: pd.DataFrame):
-    sparse_cols = ['user_id', 'movie_id', 'genre', 'main_type', 'language', 'director', 'country_region']
-    dense_cols = ['user_avg_rating', 'user_comment_count', 'user_fav_actor_count',
-                  'user_fav_role_count', 'user_fav_movie_count',
-                  'movie_avg_rating', 'movie_comment_count', 'movie_fav_count', 'runtime']
+def preprocess(df: pd.DataFrame, spec_path='feature_spec.pkl'):
+    """加载训练时保存的编码器，transform 而非 re-fit"""
 
+    with open(spec_path, 'rb') as f:
+        spec = pickle.load(f)
+
+    label_encoders = spec['label_encoders']
+    scaler = spec['scaler']
+    sparse_cols = spec['sparse_cols']
+    dense_cols = spec['dense_cols']
+
+    # Sparse: 用训练时的 LabelEncoder transform，未见过的值映射为 0
     for col in sparse_cols:
-        df[col] = LabelEncoder().fit_transform(df[col].astype(str))
+        le = label_encoders[col]
+        known = set(le.classes_)
+        series = df[col].astype(str)
+        df[col] = series.apply(lambda x: le.transform([x])[0] if x in known else 0)
 
-    scaler = MinMaxScaler()
-    df[dense_cols] = scaler.fit_transform(df[dense_cols])
+    # Dense: 用训练时的 scaler transform
+    df[dense_cols] = scaler.transform(df[dense_cols].fillna(0))
 
+    # 用训练时的 vocab size 定义 SparseFeat（保持一致）
+    EMBED_DIM = 4
+    vocab_sizes = {col: len(le.classes_) + 1 for col, le in label_encoders.items()}
     sparse_features = [
-        SparseFeat('user_id', df['user_id'].nunique() + 1, 8),
-        SparseFeat('movie_id', df['movie_id'].nunique() + 1, 16),
-        SparseFeat('genre', df['genre'].nunique() + 1, 4),
-        SparseFeat('main_type', df['main_type'].nunique() + 1, 2),
-        SparseFeat('language', df['language'].nunique() + 1, 2),
-        SparseFeat('director', df['director'].nunique() + 1, 4),
-        SparseFeat('country_region', df['country_region'].nunique() + 1, 2),
+        SparseFeat(col, vocab_sizes[col], EMBED_DIM) for col in sparse_cols
     ]
     dense_features = [DenseFeat(col, 1) for col in dense_cols]
     feature_columns = sparse_features + dense_features
-    feature_names = get_feature_names(feature_columns)
 
-    X = {name: df[name].values for name in feature_names}
-    y = df['label'].values
+    X = {}
+    for feat in sparse_cols:
+        X[feat] = df[feat].astype(np.int64).values
+    for feat in dense_cols:
+        X[feat] = df[feat].astype(np.float32).values
+    y = df['label'].astype(np.float32).values
 
     return X, y, feature_columns, df
 
@@ -151,7 +213,7 @@ def test_pytorch(model_path, X, y, feature_columns):
     model = DeepFM(
         linear_feature_columns=feature_columns,
         dnn_feature_columns=feature_columns,
-        dnn_hidden_units=[256, 128, 64],
+        dnn_hidden_units=[64, 32],
         dnn_dropout=0.2,
         device='cuda' if torch.cuda.is_available() else 'cpu',
     )
@@ -172,6 +234,7 @@ def test_pytorch(model_path, X, y, feature_columns):
 
 def test_onnx(model_path, X, y):
     """加载 ONNX 模型并评估"""
+    import onnxruntime as ort
     session = ort.InferenceSession(model_path)
 
     # 构造 ONNX 输入（全部转为 float32 tensor）
@@ -235,6 +298,7 @@ def main():
     parser.add_argument('--onnx', action='store_true', help='使用 ONNX Runtime 推理')
     parser.add_argument('--samples', type=int, default=20000, help='测试样本数')
     parser.add_argument('--topk', type=int, default=20, help='Top-K 推荐评估')
+    parser.add_argument('--spec', default='feature_spec.pkl', help='特征编码器文件路径')
     args = parser.parse_args()
 
     print("=" * 60)
@@ -254,7 +318,7 @@ def main():
 
     # 2. 特征预处理
     print("\n[2/3] 特征预处理...")
-    X, y, feature_columns, df_processed = preprocess(df)
+    X, y, feature_columns, df_processed = preprocess(df, args.spec)
 
     # 3. 推理
     print("\n[3/3] 模型推理...")
