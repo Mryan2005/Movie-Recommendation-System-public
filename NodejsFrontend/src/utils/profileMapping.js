@@ -33,6 +33,7 @@ export const mapCharacter = (character) => ({
   id: character.id,
   name: character.name,
   from: character.attributes || '',
+  attributes: character.attributes || '',
   image: character.imageUrl ? proxyImage(character.imageUrl) : createThumb(character.name),
   summary: character.content || '',
   traits: parseTraits(character.attributes),

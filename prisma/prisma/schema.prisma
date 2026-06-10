@@ -66,6 +66,7 @@ model Movie {
   movieAndActors MovieAndActor[]
 
   userFavoriteMovies UserFavoriteMovie[]
+  movieComments MovieComment[]
 }
 
 // anime_characters
@@ -175,6 +176,8 @@ model User {
   userMovieLists UserMovieList[]
 
   userSearchHistories UserSearchHistory[]
+  movieComments MovieComment[]
+  movieCommentLikes MovieCommentLike[]
 }
 
 model UserRateMovie {
@@ -372,4 +375,31 @@ model AdminOperationLog {
   timestamp DateTime @default(now())
 
   admin Admin @relation(fields: [admin_id], references: [id])
+}
+
+/*
+用户对电影的评论
+*/
+model MovieComment {
+  id Int @id @default(autoincrement())
+  user_id Int
+  movie_id Int
+  rating Int
+  content String @db.Text
+  created_at DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id])
+  movie Movie @relation(fields: [movie_id], references: [id])
+  movieCommentLikes MovieCommentLike[]
+}
+
+model MovieCommentLike {
+  user_id Int
+  comment_id Int
+  created_at DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id])
+  comment MovieComment @relation(fields: [comment_id], references: [id])
+
+  @@id([user_id, comment_id])
 }

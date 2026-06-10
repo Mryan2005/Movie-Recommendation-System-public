@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { RouterLink, useRouter, useRoute } from 'vue-router'
 import { getMovie, getUserPreferences, updateFavoriteMovies, listMovieListItems, addMovieListItem } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
 import { proxyImage } from '../utils/profileMapping'
@@ -359,7 +359,10 @@ const close = () => {
         <!-- Right: details + cast + comments -->
         <div class="md-right">
           <div class="md-title-block">
-            <h2 class="md-title">{{ movie.title }}</h2>
+            <div class="md-title-row">
+              <h2 class="md-title">{{ movie.title }}</h2>
+              <RouterLink :to="`/movie-detail/${movie.id}`" class="md-fullpage-link" title="在独立页面查看">🔗</RouterLink>
+            </div>
             <p class="md-original-title">{{ movie.originalTitle }}</p>
             <div class="md-meta">
               <span>{{ movie.year }}</span>
@@ -526,11 +529,32 @@ const close = () => {
   scrollbar-color: rgba(15, 23, 42, 0.2) transparent;
 }
 
+.md-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .md-title {
   margin: 0 0 2px;
   font-size: 22px;
   font-weight: 800;
   color: #0f172a;
+}
+
+.md-fullpage-link {
+  flex-shrink: 0;
+  font-size: 16px;
+  text-decoration: none;
+  opacity: 0.5;
+  transition: opacity 0.15s;
+  line-height: 1;
+  padding: 2px;
+}
+
+.md-fullpage-link:hover {
+  opacity: 1;
 }
 
 .md-original-title {

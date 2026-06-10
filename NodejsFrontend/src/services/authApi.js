@@ -187,6 +187,20 @@ export const listLatestMovies = () => request('/api/movies/latest', { method: 'G
 
 export const getMovie = (id) => request(`/api/movies/${id}`, { method: 'GET' })
 
+export const createMovieComment = (token, movieId, payload) =>
+  requestWithAuth(`/api/movies/${movieId}/comments`, token, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+
+export const listMovieComments = (movieId, sort = 'newest', token) => {
+  const headers = token ? buildAuthHeader(token) : {}
+  return request(`/api/movies/${movieId}/comments?sort=${sort}`, { method: 'GET', headers })
+}
+
+export const toggleCommentLike = (token, commentId) =>
+  requestWithAuth(`/api/movies/comments/${commentId}/like`, token, { method: 'POST' })
+
 export const listAnimeCharacters = (page = 1, size = 20, keyword = '') =>
   request(`/api/anime-characters?${buildQuery({ page, size, keyword })}`, { method: 'GET' })
 
