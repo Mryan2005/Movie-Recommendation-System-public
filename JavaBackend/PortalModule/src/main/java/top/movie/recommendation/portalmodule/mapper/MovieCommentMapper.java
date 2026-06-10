@@ -43,6 +43,7 @@ public interface MovieCommentMapper {
             ) lc ON lc.comment_id = mc.id
             LEFT JOIN `MovieCommentLike` cul ON cul.comment_id = mc.id AND cul.user_id = #{currentUserId}
             WHERE mc.movie_id = #{movieId}
+            AND mc.is_blocked = FALSE
             <if test="sort == 'hottest'">
             ORDER BY likesCount DESC, mc.created_at DESC
             </if>
@@ -92,6 +93,7 @@ public interface MovieCommentMapper {
                 SELECT comment_id, COUNT(*) AS cnt FROM `MovieCommentLike` GROUP BY comment_id
             ) lc ON lc.comment_id = mc.id
             WHERE mc.user_id = #{userId}
+            AND mc.is_blocked = FALSE
             ORDER BY mc.created_at DESC
             """)
     List<MovieComment> findByUserId(@Param("userId") Integer userId);
