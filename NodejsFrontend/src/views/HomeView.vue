@@ -168,7 +168,6 @@ const deleteComment = async (comment) => {
 }
 
 const currentUserId = computed(() => auth.state.user?.id)
-}
 
 const submitComment = async () => {
   if (!newComment.value.text || !auth.state.token || !detailMovie.value) return

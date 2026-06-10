@@ -122,7 +122,6 @@ const deleteComment = async (comment) => {
 }
 
 const currentUserId = computed(() => auth.state.user?.id)
-}
 
 const formatTime = (dateStr) => {
   if (!dateStr) return ''
