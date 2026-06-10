@@ -57,8 +57,21 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
     LIMIT 10000
     """
     neg_sql = f"""
-    SELECT user_id, movie_id, 0 AS label FROM UserRateMovie
-    WHERE rating <= 3 AND isBlocked = FALSE
+    SELECT user_id, movie_id, 0 AS label FROM (
+        SELECT user_id, movie_id FROM UserRateMovie
+        WHERE rating <= 3 AND isBlocked = FALSE
+        UNION
+        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
+        WHERE mc.rating < 4 AND mc.is_blocked = FALSE
+          AND (mc.user_id, mc.movie_id) NOT IN (
+            SELECT user_id, movie_id FROM UserFavoriteMovie
+          )
+        UNION
+        SELECT ufm.user_id, ufm.movie_id FROM UserFavoriteMovie ufm
+        WHERE (ufm.user_id, ufm.movie_id) NOT IN (
+            SELECT user_id, movie_id FROM movie_comment WHERE rating >= 4
+        )
+    ) t
     LIMIT 30000
     """
     pos = pd.read_sql(pos_sql, conn)
