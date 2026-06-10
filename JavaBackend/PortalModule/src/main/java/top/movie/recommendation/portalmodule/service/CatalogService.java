@@ -7,11 +7,15 @@ import top.movie.recommendation.portalmodule.dto.PublicUserProfile;
 import top.movie.recommendation.portalmodule.exception.PortalExceptions;
 import top.movie.recommendation.portalmodule.mapper.ActorMapper;
 import top.movie.recommendation.portalmodule.mapper.AnimeCharacterMapper;
+import top.movie.recommendation.portalmodule.mapper.CharacterCommentMapper;
+import top.movie.recommendation.portalmodule.mapper.MovieCommentMapper;
 import top.movie.recommendation.portalmodule.mapper.MovieMapper;
 import top.movie.recommendation.portalmodule.mapper.UserMapper;
 import top.movie.recommendation.portalmodule.model.Actor;
 import top.movie.recommendation.portalmodule.model.AnimeCharacter;
+import top.movie.recommendation.portalmodule.model.CharacterComment;
 import top.movie.recommendation.portalmodule.model.Movie;
+import top.movie.recommendation.portalmodule.model.MovieComment;
 import top.movie.recommendation.portalmodule.model.User;
 
 import java.util.List;
@@ -26,6 +30,8 @@ public class CatalogService {
     private final AnimeCharacterMapper animeCharacterMapper;
     private final ActorMapper actorMapper;
     private final UserMapper userMapper;
+    private final MovieCommentMapper movieCommentMapper;
+    private final CharacterCommentMapper characterCommentMapper;
 
     public PageResponse<Movie> listMovies(int page, int size) {
         int limitedSize = normalizeSize(size);
@@ -45,6 +51,7 @@ public class CatalogService {
 
     public PageResponse<Movie> searchMovies(String keyword,
                                             String genre,
+                                            String genreExclude,
                                             String language,
                                             String mainType,
                                             String releaseYear,
@@ -55,6 +62,7 @@ public class CatalogService {
         List<Movie> items = movieMapper.searchWithFilters(
                 normalizeQuery(keyword),
                 normalizeQuery(genre),
+                normalizeQuery(genreExclude),
                 normalizeQuery(language),
                 normalizeQuery(mainType),
                 normalizeQuery(releaseYear),
@@ -64,6 +72,7 @@ public class CatalogService {
         long total = movieMapper.countWithFilters(
                 normalizeQuery(keyword),
                 normalizeQuery(genre),
+                normalizeQuery(genreExclude),
                 normalizeQuery(language),
                 normalizeQuery(mainType),
                 normalizeQuery(releaseYear)
@@ -81,6 +90,7 @@ public class CatalogService {
         if (movie == null) {
             throw PortalExceptions.badRequest("电影不存在");
         }
+        movie.setCastList(movieMapper.findCastByMovieId(id));
         return movie;
     }
 
@@ -105,7 +115,33 @@ public class CatalogService {
         if (character == null) {
             throw PortalExceptions.badRequest("角色不存在");
         }
+        Movie linkedMovie = animeCharacterMapper.findLinkedMovie(id);
+        if (linkedMovie != null) {
+            character.setMovieId(linkedMovie.getId());
+            character.setMovieTitle(linkedMovie.getTitle());
+        }
         return character;
+    }
+
+    public List<Movie> getLinkedMovies(Integer characterId) {
+        return animeCharacterMapper.findLinkedMovies(characterId);
+    }
+
+    public void createCharacterComment(Integer userId, Integer characterId, Integer rating, String content) {
+        CharacterComment c = new CharacterComment();
+        c.setUserId(userId); c.setCharacterId(characterId); c.setRating(rating); c.setContent(content);
+        characterCommentMapper.insert(c);
+    }
+    public List<CharacterComment> listCharacterComments(Integer characterId, String sort, Integer currentUserId) {
+        return characterCommentMapper.findByCharacterId(characterId, "hottest".equals(sort) ? "hottest" : "newest", currentUserId);
+    }
+    public boolean toggleCharacterCommentLike(Integer userId, Integer commentId) {
+        if (characterCommentMapper.existsLike(userId, commentId)) { characterCommentMapper.deleteLike(userId, commentId); return false; }
+        else { characterCommentMapper.insertLike(userId, commentId); return true; }
+    }
+
+    public List<AnimeCharacter> getCharactersByMovie(Integer movieId) {
+        return animeCharacterMapper.findByMovieId(movieId);
     }
 
     public PageResponse<Actor> listActors(int page, int size) {
@@ -138,7 +174,48 @@ public class CatalogService {
         if (actor == null) {
             throw PortalExceptions.badRequest("演员不存在");
         }
+        actor.setFilmList(actorMapper.findFilmsByActorId(id));
         return actor;
+    }
+
+    public void createComment(Integer userId, Integer movieId, Integer rating, String content) {
+        Movie movie = movieMapper.findById(movieId);
+        if (movie == null) {
+            throw PortalExceptions.badRequest("电影不存在");
+        }
+        MovieComment comment = new MovieComment();
+        comment.setUserId(userId);
+        comment.setMovieId(movieId);
+        comment.setRating(rating);
+        comment.setContent(content);
+        movieCommentMapper.insert(comment);
+    }
+
+    public List<MovieComment> listComments(Integer movieId, String sort, Integer currentUserId) {
+        String safeSort = "hottest".equals(sort) ? "hottest" : "newest";
+        return movieCommentMapper.findByMovieId(movieId, safeSort, currentUserId);
+    }
+
+    public boolean toggleCommentLike(Integer userId, Integer commentId) {
+        if (movieCommentMapper.existsLike(userId, commentId)) {
+            movieCommentMapper.deleteLike(userId, commentId);
+            return false;
+        } else {
+            movieCommentMapper.insertLike(userId, commentId);
+            return true;
+        }
+    }
+
+    public void deleteOwnComment(Integer userId, Integer commentId) {
+        MovieComment comment = movieCommentMapper.findById(commentId);
+        if (comment == null || !comment.getUserId().equals(userId)) {
+            throw PortalExceptions.badRequest("只能删除自己的评论");
+        }
+        movieCommentMapper.deleteById(commentId);
+    }
+
+    public List<MovieComment> listMyComments(Integer userId) {
+        return movieCommentMapper.findByUserId(userId);
     }
 
     private int normalizeSize(int size) {

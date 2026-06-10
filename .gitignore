@@ -33,6 +33,7 @@ build/
 .vscode/
 *.pyc
 /PythonBackend/.idea
+*/.claude/worktrees/*
 
 # Local secrets and runtime files
 .env

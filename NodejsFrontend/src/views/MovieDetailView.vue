@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { RouterLink, useRouter, useRoute } from 'vue-router'
 import { getMovie, getUserPreferences, updateFavoriteMovies, listMovieListItems, addMovieListItem } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
 import { proxyImage } from '../utils/profileMapping'
@@ -20,6 +20,7 @@ const error = ref('')
 const favoriteLoading = ref(false)
 const favoriteMessage = ref('')
 const favoriteError = ref('')
+const isFavorited = ref(false)
 
 const showPlaylistPicker = ref(false)
 const userMovieLists = ref([])
@@ -52,14 +53,6 @@ const starsForRating = (rating) => {
   return '★'.repeat(filled) + '☆'.repeat(5 - filled)
 }
 
-const parseList = (value) => {
-  if (!value) return []
-  return value
-    .split(/[、/,，]/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-}
-
 const buildMovie = (data) => ({
   id: data.id,
   title: data.title,
@@ -71,7 +64,18 @@ const buildMovie = (data) => ({
   rating: null,
   ratingCount: '',
   summary: data.synopsis || '暂无简介。',
-  cast: parseList(data.cast).map((name) => ({ name, role: '', image: createThumb(name, '#1e3a8a') })),
+  cast: (data.castList && data.castList.length
+    ? data.castList.map((c) => ({
+        id: c.actorId,
+        name: c.name,
+        role: c.role || '',
+        image: c.imageUrl ? proxyImage(c.imageUrl) : createThumb(c.name, '#1e3a8a'),
+      }))
+    : (data.cast || '').split(/[、/,，]/).map((name) => {
+        name = name.trim()
+        return name ? { id: null, name, role: '', image: createThumb(name, '#1e3a8a') } : null
+      }).filter(Boolean)
+  ),
   image: data.posterImageUrl ? proxyImage(data.posterImageUrl) : createThumb(data.title),
   country: data.countryRegion || '',
   language: data.language || '',
@@ -100,6 +104,17 @@ const fetchMovie = async () => {
   }
 }
 
+const checkFavoriteStatus = async () => {
+  if (!movie.value?.id || !auth.state.token) return
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
+    isFavorited.value = existingIds.includes(movie.value.id)
+  } catch (e) {
+    // silently fail — button defaults to "add" state
+  }
+}
+
 const addMovieToFavorites = async () => {
   if (!movie.value?.id) return
   if (!auth.state.token) {
@@ -114,9 +129,33 @@ const addMovieToFavorites = async () => {
     const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
     const ids = Array.from(new Set([...existingIds, movie.value.id]))
     await updateFavoriteMovies(auth.state.token, ids, auth.state.tokenType)
+    isFavorited.value = true
     favoriteMessage.value = '已标记为看过且喜欢'
   } catch (err) {
     favoriteError.value = err.message || '收藏失败，请稍后重试'
+  } finally {
+    favoriteLoading.value = false
+  }
+}
+
+const removeMovieFromFavorites = async () => {
+  if (!movie.value?.id) return
+  if (!auth.state.token) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  favoriteLoading.value = true
+  favoriteError.value = ''
+  favoriteMessage.value = ''
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
+    const ids = existingIds.filter((id) => id !== movie.value.id)
+    await updateFavoriteMovies(auth.state.token, ids, auth.state.tokenType)
+    isFavorited.value = false
+    favoriteMessage.value = '已取消喜欢'
+  } catch (err) {
+    favoriteError.value = err.message || '取消收藏失败，请稍后重试'
   } finally {
     favoriteLoading.value = false
   }
@@ -150,6 +189,11 @@ const addToPlaylist = async (listId, listName) => {
       { listId, movieId: movie.value.id, note: '' },
       auth.state.tokenType
     )
+    const targetList = userMovieLists.value.find((l) => l.id === listId)
+    if (targetList) {
+      if (!targetList.items) targetList.items = []
+      targetList.items.push({ movieId: movie.value.id })
+    }
     playlistMessage.value = `已添加到「${listName}」`
     showPlaylistPicker.value = false
     if (playlistTimeout.value) clearTimeout(playlistTimeout.value)
@@ -215,10 +259,11 @@ const modalStyle = computed(() => ({
   height: `${modalSize.value.height}px`,
 }))
 
-onMounted(() => {
+onMounted(async () => {
   modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
-  fetchMovie()
+  await fetchMovie()
   loadUserMovieLists()
+  checkFavoriteStatus()
 })
 
 onBeforeUnmount(() => {
@@ -260,8 +305,23 @@ const close = () => {
               <div class="md-stars">暂无评分</div>
             </template>
           </div>
-          <div class="detail-actions">
-            <button class="ghost-btn tiny" type="button" :disabled="favoriteLoading" @click="addMovieToFavorites">
+          <div v-if="auth.isLoggedIn.value" class="detail-actions">
+            <button
+              v-if="isFavorited"
+              class="ghost-btn tiny danger"
+              type="button"
+              :disabled="favoriteLoading"
+              @click="removeMovieFromFavorites"
+            >
+              {{ favoriteLoading ? '处理中...' : '取消喜欢' }}
+            </button>
+            <button
+              v-else
+              class="ghost-btn tiny"
+              type="button"
+              :disabled="favoriteLoading"
+              @click="addMovieToFavorites"
+            >
               {{ favoriteLoading ? '处理中...' : '看过且喜欢' }}
             </button>
             <div class="playlist-picker-wrapper">
@@ -299,7 +359,10 @@ const close = () => {
         <!-- Right: details + cast + comments -->
         <div class="md-right">
           <div class="md-title-block">
-            <h2 class="md-title">{{ movie.title }}</h2>
+            <div class="md-title-row">
+              <h2 class="md-title">{{ movie.title }}</h2>
+              <RouterLink :to="`/movie-detail/${movie.id}`" class="md-fullpage-link" title="在独立页面查看">🔗</RouterLink>
+            </div>
             <p class="md-original-title">{{ movie.originalTitle }}</p>
             <div class="md-meta">
               <span>{{ movie.year }}</span>
@@ -319,7 +382,8 @@ const close = () => {
             <h4 class="md-section-head">主演</h4>
             <div class="md-cast-list">
               <div v-for="actor in movie.cast" :key="actor.name" class="md-cast-item">
-                <div class="md-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></div>
+                <RouterLink v-if="actor.id" :to="`/actor-detail/${actor.id}`" class="md-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></RouterLink>
+                <div v-else class="md-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></div>
                 <div class="md-cast-name">{{ actor.name }}</div>
                 <div class="md-cast-role">{{ actor.role }}</div>
               </div>
@@ -465,11 +529,32 @@ const close = () => {
   scrollbar-color: rgba(15, 23, 42, 0.2) transparent;
 }
 
+.md-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .md-title {
   margin: 0 0 2px;
   font-size: 22px;
   font-weight: 800;
   color: #0f172a;
+}
+
+.md-fullpage-link {
+  flex-shrink: 0;
+  font-size: 16px;
+  text-decoration: none;
+  opacity: 0.5;
+  transition: opacity 0.15s;
+  line-height: 1;
+  padding: 2px;
+}
+
+.md-fullpage-link:hover {
+  opacity: 1;
 }
 
 .md-original-title {

@@ -1,67 +1,114 @@
-# DeepCTR-PyTorch 模型训练说明
+# DeepCTR-PyTorch 影视推荐模型
 
-本目录用于训练 RecommendationModule 依赖的 DeepCTR-PyTorch 模型。
+基于 [DeepCTR-PyTorch](https://github.com/shenweichen/DeepCTR-PyTorch) 的 DeepFM 推荐模型，使用 MySQL 数据库中的用户行为数据训练，导出 ONNX 格式供 Java 后端加载推理。
+
+## 数据来源
+
+训练数据从 MySQL 数据库（`movie_demo`）的以下 6 类表中提取：
+
+| 数据表 | 用途 | 提取内容 |
+|--------|------|---------|
+| `MovieComment` | 用户影视评论 | 评分(1-5)、评论内容 |
+| `UserRateMovie` | 用户影视评分 | 评分(1-10)、评价理由 |
+| `UserFavoriteMovie` | 用户收藏影视 | 正样本标签 |
+| `UserFavoriteActor` | 用户偏好演员 | 演员偏好特征 |
+| `UserFavoriteAnimeCharacter` | 用户偏好角色 | 角色偏好特征 |
+| `MovieCommentLike` | 评论点赞 | 互动行为特征 |
+
+## 特征工程
+
+### Sparse 特征（Embedding）
+- user_id, movie_id, genre, main_type, language, director, country_region
+
+### Dense 特征（归一化）
+- 用户侧：user_avg_rating, user_comment_count, user_fav_actor_count, user_fav_role_count, user_fav_movie_count
+- 电影侧：movie_avg_rating, movie_comment_count, movie_fav_count, runtime
+
+### 标签
+- 正样本 (label=1)：评分 >= 4 / 收藏 / 点赞
+- 负样本 (label=0)：评分 <= 2 / 随机采样未交互电影
+- 正负比例 1:3
 
 ## 环境要求
 
-- Python 3.9+
-- PyTorch（CPU/GPU 均可）
-- deepctr-torch
-- pandas、scikit-learn
+```bash
+pip install torch deepctr-torch pandas scikit-learn pymysql onnx onnxruntime
+```
 
-安装示例：
+## 使用方法
+
+### 1. 训练模型并导出 ONNX
 
 ```bash
-pip install torch deepctr-torch pandas scikit-learn
+# 先在运行环境中设置 DB_USER 和 DB_PASSWORD，或沿用 Spring 的账号和密码。
+# 可通过 DB_HOST、DB_PORT 和 DB_NAME 指定数据库。
+python export_and_train.py --epochs 20
+
+# 指定数据库连接
+python export_and_train.py \
+    --db-host localhost \
+    --db-port 3306 \
+    --db-name movie_demo \
+    --epochs 20 \
+    --output deepfm.onnx
 ```
 
-## 推荐目录结构
-
-```
-DeepCTR-PyTorch-model/
-  README.md
-  train.py
-  data/
-    train.csv
-    valid.csv (可选)
-  output/
-    model.pth
-    feature_spec.json
-```
-
-## 数据格式
-
-使用 CSV 文件，第一行表头，至少包含以下字段：
-
-- `user_id`：用户 ID（类别特征）
-- `movie_id`：电影 ID（类别特征）
-- `rating`：标签（显式评分可直接使用；隐式反馈请转换为 0/1）
-
-可选字段示例：`age`、`gender`、`genres`、`year`、`timestamp` 等。
-
-## 训练步骤（示例流程）
-
-1. 准备数据：将自定义数据整理为上述格式并保存到 `data/train.csv`。
-2. 使用本目录自带的 `train.py` 训练模型（默认 DeepFM）：
+### 2. 测试模型
 
 ```bash
-python train.py \
-  --train_csv data/train.csv \
-  --valid_csv data/valid.csv \
-  --output_dir output \
-  --sparse_features user_id,movie_id \
-  --dense_features "" \
-  --label rating
+# 测试 PyTorch 模型
+python test_model.py --model deepfm_model.pth --samples 20000 --topk 20
+
+# 测试 ONNX 模型
+python test_model.py --model deepfm.onnx --onnx --samples 20000
 ```
 
-3. 输出结果：
-   - 模型权重：`output/model.pth`
-   - 特征配置：`output/feature_spec.json`
+评估指标：AUC、Accuracy、Precision、Recall、F1、Precision@K、Recall@K、HitRate@K
 
-## 使用自定义数据
+### 3. 输出文件
 
-- 将你的字段映射为必需字段，保证 `user_id` 与 `movie_id` 唯一且稳定
-- 新增特征时，务必同步更新训练脚本中的特征列表
-- 若标签列不是 `rating`，在训练脚本中指定真实列名或重命名
-- 保持训练与推理阶段的特征处理一致（编码方式、缺失值处理等）
-- RecommendationModule 只考虑使用 DeepCTR-PyTorch 训练得到的模型权重
+- `deepfm_model.pth` — PyTorch 模型权重
+- `deepfm.onnx` — ONNX 格式模型（供 Java 后端使用）
+
+### 4. Java 后端加载
+
+将 `deepfm.onnx` 放入 `JavaBackend/PortalModule/src/main/resources/models/` 目录，Java 端使用 ONNX Runtime 加载推理：
+
+```java
+OrtEnvironment env = OrtEnvironment.getEnvironment();
+OrtSession session = env.createSession("models/deepfm.onnx");
+OrtSession.Result result = session.run(inputs);
+```
+
+## 模型架构
+
+```
+DeepFM = FM (低阶特征交叉) + DNN (高阶特征交互) -> Sigmoid -> CTR Prediction
+
+参数:
+  - Embedding 总维度: ~50
+  - DNN 隐藏层: [256, 128, 64]
+  - Dropout: 0.2, BatchNorm
+  - 优化器: Adam (lr=1e-3, weight_decay=1e-5)
+  - 损失函数: Binary Cross Entropy
+  - Batch Size: 512
+  - EarlyStopping: patience=3
+```
+
+## 推荐流程
+
+```
+MySQL 数据库
+  |
+  v
+export_and_train.py (数据导出 + 特征工程 + 训练)
+  |
+  v
+deepfm.onnx
+  |
+  v
+Java ONNX Runtime (在线推理)
+  |
+  v
+GET /api/recommendations -> 前端首页展示
+```

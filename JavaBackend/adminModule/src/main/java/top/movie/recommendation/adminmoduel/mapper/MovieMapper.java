@@ -32,7 +32,7 @@ public interface MovieMapper {
     @Select("SELECT * FROM Movie WHERE id = #{id}")
     Movie findById(@Param("id") Integer id);
 
-    @Insert("INSERT INTO Movie (url, title, poster_image_url, main_type, synopsis, celebrities, director, writer, `cast`, " +
+    @Insert("INSERT IGNORE INTO Movie (url, title, poster_image_url, main_type, synopsis, celebrities, director, writer, `cast`, " +
             "genre, country_region, language, seasons, episodes, runtime, aka, imdb, release_premiere) " +
             "VALUES (#{url}, #{title}, #{posterImageUrl}, #{mainType}, #{synopsis}, #{celebrities}, #{director}, #{writer}, " +
             "#{cast}, #{genre}, #{countryRegion}, #{language}, #{seasons}, #{episodes}, #{runtime}, #{aka}, #{imdb}, #{releasePremiere})")

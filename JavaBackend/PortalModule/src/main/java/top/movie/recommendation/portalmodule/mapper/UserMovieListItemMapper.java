@@ -46,6 +46,9 @@ public interface UserMovieListItemMapper {
             """)
     int backfillListIdFromLegacyUserId();
 
+    @Update("ALTER TABLE `UserMovieListItem` MODIFY COLUMN `user_id` INTEGER NULL DEFAULT NULL")
+    int makeLegacyUserIdColumnNullable();
+
     @Update("CREATE UNIQUE INDEX `UserMovieListItem_list_id_movie_id_key` ON `UserMovieListItem`(`list_id`, `movie_id`)")
     int createListMovieUniqueIndex();
 
@@ -62,8 +65,8 @@ public interface UserMovieListItemMapper {
     int countByListAndMovie(@Param("listId") Integer listId, @Param("movieId") Integer movieId);
 
     @Insert("""
-            INSERT INTO `UserMovieListItem` (list_id, movie_id, note)
-            VALUES (#{listId}, #{movieId}, #{note})
+            INSERT INTO `UserMovieListItem` (list_id, movie_id, note, createdAt, updatedAt)
+            VALUES (#{listId}, #{movieId}, #{note}, NOW(3), NOW(3))
             """)
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(UserMovieListItem item);

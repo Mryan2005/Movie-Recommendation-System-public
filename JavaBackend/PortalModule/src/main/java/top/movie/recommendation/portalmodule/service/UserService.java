@@ -608,6 +608,7 @@ public class UserService {
             if (userMovieListItemMapper.hasLegacyUserIdColumn() > 0) {
                 userMovieListItemMapper.seedDefaultListsFromLegacyItems();
                 userMovieListItemMapper.backfillListIdFromLegacyUserId();
+                userMovieListItemMapper.makeLegacyUserIdColumnNullable();
             }
             if (userMovieListItemMapper.hasListMovieUniqueIndex() == 0) {
                 userMovieListItemMapper.createListMovieUniqueIndex();

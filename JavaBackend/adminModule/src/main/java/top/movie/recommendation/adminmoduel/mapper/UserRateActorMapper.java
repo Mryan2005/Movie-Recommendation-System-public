@@ -38,4 +38,10 @@ public interface UserRateActorMapper {
     int updateBlocked(@Param("userId") Integer userId,
                       @Param("actorId") Integer actorId,
                       @Param("isBlocked") Boolean isBlocked);
+
+    @Select("<script>SELECT ura.user_id, u.username, u.nickname, ura.actor_id, a.name AS actorName, ura.rating, ura.rationale, ura.isBlocked FROM UserRateActor ura INNER JOIN User u ON u.id = ura.user_id INNER JOIN Actor a ON a.id = ura.actor_id <where><if test='keyword != null and keyword != \"\"'>AND (u.username LIKE CONCAT('%',#{keyword},'%') OR u.nickname LIKE CONCAT('%',#{keyword},'%') OR a.name LIKE CONCAT('%',#{keyword},'%'))</if><if test='ratingMin != null'>AND ura.rating &gt;= #{ratingMin}</if><if test='ratingMax != null'>AND ura.rating &lt;= #{ratingMax}</if><if test='isBlocked != null'>AND ura.isBlocked = #{isBlocked}</if></where>ORDER BY ura.actor_id DESC LIMIT #{offset}, #{size}</script>")
+    List<AdminActorRatingRecord> searchPage(@Param("keyword") String keyword, @Param("ratingMin") Integer ratingMin, @Param("ratingMax") Integer ratingMax, @Param("isBlocked") Boolean isBlocked, @Param("offset") int offset, @Param("size") int size);
+
+    @Select("<script>SELECT COUNT(*) FROM UserRateActor ura INNER JOIN User u ON u.id = ura.user_id INNER JOIN Actor a ON a.id = ura.actor_id <where><if test='keyword != null and keyword != \"\"'>AND (u.username LIKE CONCAT('%',#{keyword},'%') OR u.nickname LIKE CONCAT('%',#{keyword},'%') OR a.name LIKE CONCAT('%',#{keyword},'%'))</if><if test='ratingMin != null'>AND ura.rating &gt;= #{ratingMin}</if><if test='ratingMax != null'>AND ura.rating &lt;= #{ratingMax}</if><if test='isBlocked != null'>AND ura.isBlocked = #{isBlocked}</if></where></script>")
+    int countSearch(@Param("keyword") String keyword, @Param("ratingMin") Integer ratingMin, @Param("ratingMax") Integer ratingMax, @Param("isBlocked") Boolean isBlocked);
 }

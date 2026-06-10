@@ -4,6 +4,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import top.movie.recommendation.portalmodule.model.Actor;
+import top.movie.recommendation.portalmodule.model.FilmEntry;
 
 import java.util.List;
 
@@ -43,4 +44,16 @@ public interface ActorMapper {
             ORDER BY ufa.actor_id DESC
             """)
     List<Actor> findFavoritesByUserId(@Param("userId") Integer userId);
+
+    @Select("""
+            SELECT m.id AS movieId, m.title,
+                   m.poster_image_url AS posterImageUrl,
+                   COALESCE(NULLIF(ma.role, ''), ma.type) AS role,
+                   LEFT(m.release_premiere, 4) AS year
+            FROM `MovieAndActor` ma
+            JOIN `Movie` m ON m.id = ma.movie_id
+            WHERE ma.actor_id = #{actorId}
+            ORDER BY m.release_premiere DESC, m.id DESC
+            """)
+    List<FilmEntry> findFilmsByActorId(@Param("actorId") Integer actorId);
 }

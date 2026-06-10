@@ -199,7 +199,7 @@ watch(
         <header><span>演员结果</span><span class="pill-blue">{{ actors.length }}</span></header>
         <ul class="list">
           <li v-for="item in actors" :key="item.id" class="list-item">
-            <RouterLink :to="`/actor/${item.id}`">{{ item.name }}</RouterLink>
+            <RouterLink :to="`/actor-detail/${item.id}`">{{ item.name }}</RouterLink>
           </li>
         </ul>
         <p v-if="!actors.length" class="muted">无匹配演员</p>

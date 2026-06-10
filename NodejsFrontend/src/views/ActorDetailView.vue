@@ -33,6 +33,7 @@ const error = ref('')
 const favoriteLoading = ref(false)
 const favoriteMessage = ref('')
 const favoriteError = ref('')
+const isFavorited = ref(false)
 
 const buildActor = (data) => ({
   id: data.id,
@@ -45,7 +46,12 @@ const buildActor = (data) => ({
   birthplace: '',
   occupation: '',
   highlights: [],
-  films: [],
+  films: (data.filmList || []).map((f) => ({
+    movieId: f.movieId,
+    title: f.title,
+    year: f.year || '',
+    role: f.role || '',
+  })),
 })
 
 const fetchActor = async () => {
@@ -67,6 +73,17 @@ const fetchActor = async () => {
   }
 }
 
+const checkFavoriteStatus = async () => {
+  if (!actor.value?.id || !auth.state.token) return
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteActors || []).map((item) => item.id).filter(Boolean)
+    isFavorited.value = existingIds.includes(actor.value.id)
+  } catch (e) {
+    // silently fail
+  }
+}
+
 const addActorToFavorites = async () => {
   if (!actor.value?.id) return
   if (!auth.state.token) {
@@ -81,9 +98,33 @@ const addActorToFavorites = async () => {
     const existingIds = (prefs?.favoriteActors || []).map((item) => item.id).filter(Boolean)
     const ids = Array.from(new Set([...existingIds, actor.value.id]))
     await updateFavoriteActors(auth.state.token, ids, auth.state.tokenType)
+    isFavorited.value = true
     favoriteMessage.value = '已添加到喜欢的演员'
   } catch (err) {
     favoriteError.value = err.message || '收藏失败，请稍后重试'
+  } finally {
+    favoriteLoading.value = false
+  }
+}
+
+const removeActorFromFavorites = async () => {
+  if (!actor.value?.id) return
+  if (!auth.state.token) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  favoriteLoading.value = true
+  favoriteError.value = ''
+  favoriteMessage.value = ''
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteActors || []).map((item) => item.id).filter(Boolean)
+    const ids = existingIds.filter((id) => id !== actor.value.id)
+    await updateFavoriteActors(auth.state.token, ids, auth.state.tokenType)
+    isFavorited.value = false
+    favoriteMessage.value = '已从喜欢的演员中移除'
+  } catch (err) {
+    favoriteError.value = err.message || '移除失败，请稍后重试'
   } finally {
     favoriteLoading.value = false
   }
@@ -161,10 +202,11 @@ const modalStyle = computed(() => ({
   height: `${modalSize.value.height}px`,
 }))
 
-onMounted(() => {
+onMounted(async () => {
   modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
-  fetchActor()
+  await fetchActor()
   focusModal()
+  checkFavoriteStatus()
 })
 
 onBeforeUnmount(() => {
@@ -233,13 +275,30 @@ watch(
         <div class="ad-left">
           <div class="ad-photo" :style="{ backgroundImage: `url(${actor.image})` }"></div>
           <h3 class="ad-name">{{ actor.name }}</h3>
-          <button class="ghost-btn tiny" type="button" :disabled="favoriteLoading" @click="addActorToFavorites">
-            {{ favoriteLoading ? '添加中...' : '添加到喜欢的演员' }}
-          </button>
+          <template v-if="auth.isLoggedIn.value">
+            <button
+              v-if="isFavorited"
+              class="ghost-btn tiny danger"
+              type="button"
+              :disabled="favoriteLoading"
+              @click="removeActorFromFavorites"
+            >
+              {{ favoriteLoading ? '处理中...' : '取消收藏' }}
+            </button>
+            <button
+              v-else
+              class="ghost-btn tiny"
+              type="button"
+              :disabled="favoriteLoading"
+              @click="addActorToFavorites"
+            >
+              {{ favoriteLoading ? '添加中...' : '添加到喜欢的演员' }}
+            </button>
+          </template>
           <p v-if="favoriteMessage" class="alert success">{{ favoriteMessage }}</p>
           <p v-if="favoriteError" class="alert error">{{ favoriteError }}</p>
           <p v-if="actor.enName" class="ad-en-name">{{ actor.enName }}</p>
-          <div class="ad-info-list">
+          <div v-if="actor.nationality || actor.birthdate || actor.birthplace || actor.occupation" class="ad-info-list">
             <div v-if="actor.nationality" class="ad-info-row">
               <span class="ad-info-label">国籍</span>
               <span>{{ actor.nationality }}</span>
@@ -274,8 +333,9 @@ watch(
             <ul v-if="actor.films?.length" class="ad-film-list">
               <li v-for="film in actor.films" :key="film.title" class="ad-film-item">
                 <span class="ad-film-year">{{ film.year }}</span>
-                <span class="ad-film-title">{{ film.title }}</span>
-                <span class="ad-film-role">饰 {{ film.role }}</span>
+                <RouterLink v-if="film.movieId" :to="`/movie/${film.movieId}`" class="ad-film-title">{{ film.title }}</RouterLink>
+                <span v-else class="ad-film-title">{{ film.title }}</span>
+                <span v-if="film.role" class="ad-film-role">{{ ['配音','导演','演员','编剧','自己','制片人','编剧','摄影','剪辑','音乐','作曲','监制','摄影指导','原著作者','联合执导','总导演','联合导演','演出','Co-director'].includes(film.role) ? film.role : `饰 ${film.role}` }}</span>
               </li>
             </ul>
             <p v-else class="muted">暂无作品信息</p>
@@ -495,6 +555,11 @@ watch(
   font-weight: 600;
   flex: 1;
   color: #1e293b;
+  text-decoration: none;
+}
+a.ad-film-title:hover {
+  color: #2563eb;
+  text-decoration: underline;
 }
 
 .ad-film-role {

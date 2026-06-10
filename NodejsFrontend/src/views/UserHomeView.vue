@@ -1,10 +1,12 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { getUserPublicProfile } from '../services/authApi'
+import { RouterLink, useRoute } from 'vue-router'
+import { getUserPublicProfile, getAnimeCharacterMovies, getMovie, createMovieComment, listMovieComments, toggleCommentLike, deleteMovieComment } from '../services/authApi'
+import { useAuthStore } from '../stores/authStore'
 import { createThumb, mapActor, mapCharacter, mapCustomMovie, mapCustomRole, mapMovie, proxyImage } from '../utils/profileMapping'
 
 const route = useRoute()
+const auth = useAuthStore()
 
 const profile = ref(null)
 const favoriteActors = ref([])
@@ -34,14 +36,57 @@ const visibleMovieLists = computed(() => movieLists.value.slice(0, 3))
 const listModal = ref(null)
 const listSearch = ref('')
 const detailModal = ref(null)
+const detailRoleMovies = ref([])
+const detailMovie = ref(null)
+const detailMovieLoading = ref(false)
+const selectedPlaylistId = ref(null)
+
+const createMovieThumb = (label, color = '#1e3a8a') =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='200'><rect width='100%' height='100%' rx='10' fill='${color}'/><text x='50%' y='52%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='16' font-family='Inter, sans-serif'>${label}</text></svg>`
+  )}`
+
+const buildMovieDetail = (data) => ({
+  id: data.id,
+  title: data.title,
+  originalTitle: data.aka || '',
+  year: data.releasePremiere?.slice(0, 4) || '',
+  duration: data.runtime ? `${data.runtime} 分钟` : '',
+  genres: [data.genre, data.mainType].filter(Boolean),
+  director: data.director || '',
+  summary: data.synopsis || '暂无简介。',
+  cast: (data.castList && data.castList.length
+    ? data.castList.map((c) => ({
+        id: c.actorId,
+        name: c.name,
+        role: c.role || '',
+        image: c.imageUrl ? proxyImage(c.imageUrl) : createMovieThumb(c.name, '#1e3a8a'),
+      }))
+    : (data.cast || '').split(/[、/,，]/).map((name) => {
+        name = name.trim()
+        return name ? { id: null, name, role: '', image: createMovieThumb(name, '#1e3a8a') } : null
+      }).filter(Boolean)
+  ),
+  image: data.posterImageUrl ? proxyImage(data.posterImageUrl) : createMovieThumb(data.title),
+  country: data.countryRegion || '',
+  language: data.language || '',
+  releaseDate: data.releasePremiere || '',
+})
 
 const openList = (type) => {
   resetModalSize()
   listModal.value = type
 }
 
+const openPlaylistDetail = (listId) => {
+  resetModalSize()
+  selectedPlaylistId.value = listId
+  listModal.value = 'movieList'
+}
+
 const closeList = () => {
   listModal.value = null
+  selectedPlaylistId.value = null
 }
 
 const DEFAULT_MODAL_SIZE = { width: 911, height: 568 }
@@ -94,13 +139,107 @@ const startResize = (event) => {
   window.addEventListener('mouseup', stopResize)
 }
 
+const comments = ref([])
+const commentsLoading = ref(false)
+const newComment = ref({ rating: 5, text: '' })
+const sortMode = ref('newest')
+
+const loadComments = async (movieId) => {
+  commentsLoading.value = true
+  try {
+    const data = await listMovieComments(movieId, sortMode.value, auth.state.token)
+    comments.value = (data || []).map((c) => ({
+      id: c.id,
+      userId: c.userId, user: c.nickname || c.username || '匿名',
+      rating: c.rating, text: c.content, time: formatTime(c.createdAt),
+      likesCount: c.likesCount || 0,
+      liked: c.likedByCurrentUser || false,
+    }))
+  } catch { comments.value = [] } finally { commentsLoading.value = false }
+}
+
+const formatTime = (dateStr) => {
+  if (!dateStr) return ''
+  const d = new Date(dateStr), now = new Date(), diff = now - d
+  const minutes = Math.floor(diff / 60000)
+  if (minutes < 1) return '刚刚'
+  if (minutes < 60) return `${minutes} 分钟前`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} 小时前`
+  const days = Math.floor(hours / 24)
+  if (days < 30) return `${days} 天前`
+  return d.toLocaleDateString('zh-CN')
+}
+
+const setSort = (mode) => {
+  sortMode.value = mode
+  const movieId = detailMovie.value?.id || movie.value?.id
+  if (movieId) loadComments(movieId)
+}
+
+const toggleLike = async (comment) => {
+  if (!auth.state.token) return
+  try {
+    await toggleCommentLike(auth.state.token, comment.id)
+    const movieId = detailMovie.value?.id || movie.value?.id
+    if (movieId) await loadComments(movieId)
+  } catch { /* silently fail */ }
+}
+
+const deleteComment = async (comment) => {
+  const movieId = detailMovie.value?.id || movie.value?.id
+  if (!auth.state.token || !movieId) return
+  if (!confirm('确定删除该评论吗？')) return
+  try {
+    await deleteMovieComment(auth.state.token, comment.id)
+    if (movieId) await loadComments(movieId)
+  } catch { /* silently fail */ }
+}
+
+const currentUserId = computed(() => auth.state.user?.id)
+
+const submitComment = async () => {
+  if (!newComment.value.text || !auth.state.token || !detailMovie.value) return
+  try {
+    await createMovieComment(auth.state.token, detailMovie.value.id, {
+      rating: newComment.value.rating, content: newComment.value.text,
+    })
+    newComment.value = { rating: 5, text: '' }
+    await loadComments(detailMovie.value.id)
+  } catch { /* silently fail */ }
+}
+
 const openDetail = (type, item) => {
   resetModalSize()
+  detailRoleMovies.value = []
+  detailMovie.value = null
+  detailMovieLoading.value = false
   detailModal.value = { type, item }
+  if ((type === 'role' || type === 'cos') && item.id) {
+    getAnimeCharacterMovies(item.id).then((movies) => {
+      detailRoleMovies.value = movies || []
+    }).catch(() => {
+      detailRoleMovies.value = []
+    })
+  }
+  if (type === 'movie' && item.id) {
+    detailMovieLoading.value = true
+    getMovie(item.id).then((data) => {
+      detailMovie.value = buildMovieDetail(data)
+      loadComments(item.id)
+    }).catch(() => {
+      detailMovie.value = null
+    }).finally(() => {
+      detailMovieLoading.value = false
+    })
+  }
 }
 
 const closeDetail = () => {
   detailModal.value = null
+  detailRoleMovies.value = []
+  detailMovie.value = null
+  detailMovieLoading.value = false
 }
 
 const listModalData = computed(() => {
@@ -120,6 +259,11 @@ const listModalData = computed(() => {
     }
   }
   return null
+})
+
+const selectedPlaylist = computed(() => {
+  if (!selectedPlaylistId.value) return null
+  return movieLists.value.find((list) => list.id === selectedPlaylistId.value) || null
 })
 
 const filteredListItems = computed(() => {
@@ -142,8 +286,9 @@ const filteredListItems = computed(() => {
   })
 })
 
-watch(listModal, () => {
+watch(listModal, (val) => {
   listSearch.value = ''
+  if (!val) selectedPlaylistId.value = null
 })
 
 const loadProfile = async () => {
@@ -255,11 +400,10 @@ onBeforeUnmount(() => {
           <h4>喜欢的角色</h4>
         </div>
         <div class="avatar-grid">
-          <div v-for="role in visibleRoles" :key="role.item.name" class="pill-card">
+          <div v-for="role in visibleRoles" :key="role.item.name" class="pill-card" role="button" tabindex="0" @click="openDetail('role', role.item)">
             <div class="thumb small" :style="{ backgroundImage: `url(${role.item.image})` }"></div>
             <div>
               <div>{{ role.item.name }}</div>
-              <p class="muted">{{ role.item.from }}</p>
             </div>
           </div>
         </div>
@@ -270,11 +414,10 @@ onBeforeUnmount(() => {
           <h4>想 cos 的角色</h4>
         </div>
         <div class="avatar-grid">
-          <div v-for="role in visibleCos" :key="role.item.name" class="pill-card">
+          <div v-for="role in visibleCos" :key="role.item.name" class="pill-card" role="button" tabindex="0" @click="openDetail('cos', role.item)">
             <div class="thumb small" :style="{ backgroundImage: `url(${role.item.image})` }"></div>
             <div>
               <div>{{ role.item.name }}</div>
-              <p class="muted">{{ role.item.from }}</p>
             </div>
           </div>
         </div>
@@ -311,13 +454,13 @@ onBeforeUnmount(() => {
           <p>默认显示前 3 个片单</p>
         </div>
         <div class="section-actions">
-          <button v-if="movieLists.length > 3" class="ghost-btn tiny" type="button" @click="openList('movieList')">
+          <button class="ghost-btn tiny" type="button" @click="openList('movieList')">
             查看全部
           </button>
         </div>
       </div>
       <ul class="list">
-        <li v-for="list in visibleMovieLists" :key="list.id" class="list-item" role="button" tabindex="0" @click="openList('movieList')">
+        <li v-for="list in visibleMovieLists" :key="list.id" class="list-item" role="button" tabindex="0" @click="openPlaylistDetail(list.id)">
           <div style="flex:1;">
             <strong>{{ list.name }}</strong>
             <p class="muted">{{ (list.items || []).length }} 部影视</p>
@@ -335,10 +478,15 @@ onBeforeUnmount(() => {
         <span aria-hidden="true">×</span>
       </button>
       <div class="list-modal-head">
-        <h3>{{ listModalData.title }}</h3>
-        <p class="muted">共 {{ listModalData.items.length }} 部</p>
+        <template v-if="selectedPlaylist">
+          <button class="ghost-btn tiny" type="button" @click="selectedPlaylistId = null">← 返回片单列表</button>
+        </template>
+        <template v-else>
+          <h3>{{ listModalData.title }}</h3>
+          <p class="muted">共 {{ listModalData.items.length }} 部</p>
+        </template>
       </div>
-      <div class="list-search">
+      <div v-if="!selectedPlaylist" class="list-search">
         <input
           v-model="listSearch"
           type="search"
@@ -366,11 +514,15 @@ onBeforeUnmount(() => {
             <span class="status-dot success"></span>
           </li>
         </ul>
-        <ul v-else class="list">
+        <!-- 我的片单 → 片单列表 -->
+        <ul v-else-if="!selectedPlaylistId" class="list">
           <li
             v-for="entry in filteredListItems"
             :key="entry.item.id"
             class="list-item"
+            role="button"
+            tabindex="0"
+            @click="selectedPlaylistId = entry.item.id"
           >
             <div>
               <strong>{{ entry.item.name }}</strong>
@@ -388,8 +540,38 @@ onBeforeUnmount(() => {
             <span class="status-dot success"></span>
           </li>
         </ul>
-        <p v-if="!filteredListItems.length" class="muted">
-          {{ listModalData.type === 'movieList' ? '没有匹配的片单' : '没有匹配的项目' }}
+
+        <!-- 我的片单 → 选中片单的影视列表 -->
+        <template v-else-if="selectedPlaylist">
+          <div class="list-modal-head">
+            <h3>{{ selectedPlaylist.name }}</h3>
+            <p class="muted">共 {{ (selectedPlaylist.items || []).length }} 部</p>
+          </div>
+          <ul class="list">
+            <li
+              v-for="(entry, idx) in selectedPlaylist.items"
+              :key="idx"
+              class="list-item"
+              role="button"
+              tabindex="0"
+              @click="openDetail('movie', mapMovie(entry.movie))"
+            >
+              <div class="row">
+                <div class="thumb large" :style="{ backgroundImage: `url(${mapMovie(entry.movie).image})` }"></div>
+                <div>
+                  <strong>{{ entry.movie?.title || '未知影视' }}</strong>
+                  <p class="muted">{{ entry.movie?.genre || '' }} · {{ entry.movie?.language || '' }} · {{ entry.movie?.mainType || '' }}</p>
+                  <p v-if="entry.note" class="muted">📝 {{ entry.note }}</p>
+                </div>
+              </div>
+              <span class="status-dot success"></span>
+            </li>
+          </ul>
+          <p v-if="!(selectedPlaylist.items || []).length" class="muted">该片单暂无影视</p>
+        </template>
+
+        <p v-if="!filteredListItems.length && !selectedPlaylistId" class="muted">
+          没有匹配的片单
         </p>
       </div>
       <div class="resize-handle" @mousedown="startResize"></div>
@@ -403,28 +585,100 @@ onBeforeUnmount(() => {
       </button>
 
       <!-- ── Movie ── -->
-      <div v-if="detailModal.type === 'movie'" class="pd-inner">
+      <div v-if="detailModal.type === 'movie'" class="md-inner">
+        <div v-if="detailMovieLoading" class="md-loading">加载中...</div>
+        <template v-else-if="detailMovie">
+          <div class="md-left">
+            <div class="md-poster" :style="{ backgroundImage: `url(${detailMovie.image})` }"></div>
+            <div class="md-genre-tags">
+              <span v-for="g in detailMovie.genres" :key="g" class="md-tag">{{ g }}</span>
+            </div>
+          </div>
+          <div class="md-right">
+            <div class="md-title-block">
+              <div class="md-title-row">
+                <h2 class="md-title">{{ detailMovie.title }}</h2>
+                <a :href="`/movie-detail/${detailMovie.id}`" target="_blank" class="md-fullpage-link" title="在独立页面查看">🔗</a>
+              </div>
+              <p v-if="detailMovie.originalTitle" class="md-original-title">{{ detailMovie.originalTitle }}</p>
+              <div class="md-meta">
+                <span v-if="detailMovie.year">{{ detailMovie.year }}</span>
+                <span v-if="detailMovie.duration">{{ detailMovie.duration }}</span>
+                <span v-if="detailMovie.country">{{ detailMovie.country }}</span>
+                <span v-if="detailMovie.language">{{ detailMovie.language }}</span>
+              </div>
+            </div>
+            <div class="md-info">
+              <p v-if="detailMovie.director"><span class="info-label">导演</span>{{ detailMovie.director }}</p>
+              <p v-if="detailMovie.releaseDate"><span class="info-label">上映</span>{{ detailMovie.releaseDate }}</p>
+              <p class="md-synopsis">{{ detailMovie.summary }}</p>
+            </div>
+            <div v-if="detailMovie.cast?.length" class="md-cast">
+              <h4 class="md-section-head">主演</h4>
+              <div class="md-cast-list">
+                <div v-for="actor in detailMovie.cast" :key="actor.name" class="md-cast-item">
+                  <RouterLink v-if="actor.id" :to="`/actor-detail/${actor.id}`" class="md-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></RouterLink>
+                  <div v-else class="md-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></div>
+                  <div class="md-cast-name">{{ actor.name }}</div>
+                  <div class="md-cast-role">{{ actor.role }}</div>
+                </div>
+              </div>
+            </div>
+            <div class="ad-comments">
+              <h4 class="md-section-head">观众评论 <span class="ad-count-badge">{{ comments.length }}</span></h4>
+              <span class="ad-sort-tabs">
+                <button :class="['ad-sort-tab', { active: sortMode === 'newest' }]" @click="setSort('newest')">最新</button>
+                <button :class="['ad-sort-tab', { active: sortMode === 'hottest' }]" @click="setSort('hottest')">最热</button>
+              </span>
+              <div v-if="auth.isLoggedIn.value" class="ad-comment-form">
+                <input v-model.number="newComment.rating" type="number" min="1" max="5" placeholder="1-5" class="ad-input ad-input-sm" />
+                <input v-model="newComment.text" placeholder="写下你的想法…" class="ad-input ad-input-flex" @keyup.enter="submitComment" />
+                <button class="ad-submit-btn" type="button" @click="submitComment">发布</button>
+              </div>
+              <p v-else class="muted" style="margin-bottom:10px;"><RouterLink to="/login">登录</RouterLink> 后即可发表评论</p>
+              <ul class="ad-comment-list">
+                <li v-for="(c, i) in comments" :key="i" class="ad-comment-item">
+                  <RouterLink v-if="c.userId" :to="`/users/${c.userId}`" class="ad-comment-user"><strong>{{ c.user }}</strong></RouterLink>
+                <strong v-else>{{ c.user }}</strong>
+                  <span class="ad-star-rating">{{ '★'.repeat(Number(c.rating)) }}</span>
+                  <span class="ad-comment-text">{{ c.text }}</span>
+                <button class="ad-like-btn" :class="{ liked: c.liked }" @click="toggleLike(c)" :title="c.liked ? '取消点赞' : '点赞'">
+                  {{ c.liked ? '❤️' : '🤍' }} {{ c.likesCount || '' }}
+                </button>
+                <button v-if="currentUserId === c.userId" class="ad-delete-btn" @click="deleteComment(c)" title="删除评论">🗑</button>
+                  <span class="ad-time">{{ c.time }}</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </template>
+        <p v-else class="md-loading">暂无电影详情</p>
+      </div>
+
+      <!-- ── Role / Cos ── -->
+      <div v-else-if="detailModal.type === 'role' || detailModal.type === 'cos'" class="pd-inner">
         <div class="pd-left">
-          <div class="pd-poster" :style="{ backgroundImage: `url(${detailModal.item.image})` }"></div>
-          <div class="pd-tags">
-            <span
-              v-for="tag in [detailModal.item.genre, detailModal.item.language, detailModal.item.type].filter(Boolean)"
-              :key="tag"
-              class="pd-tag"
-            >{{ tag }}</span>
+          <div class="pd-photo" :style="{ backgroundImage: `url(${detailModal.item.image})` }"></div>
+          <h3 class="pd-name">{{ detailModal.item.name }}</h3>
+          <div class="pd-identity">
+            <div v-if="detailRoleMovies.length" class="pd-id-row">
+              <span class="pd-id-label">来源</span>
+              <span>
+                <template v-for="(m, i) in detailRoleMovies" :key="m.id">
+                  <RouterLink :to="`/movie/${m.id}`" class="pd-link">{{ m.title }}</RouterLink
+                   >
+                </template>
+              </span>
+            </div>
           </div>
         </div>
         <div class="pd-right">
-          <div class="pd-section pd-section-sep">
-            <h2 class="pd-title">{{ detailModal.item.title }}</h2>
-            <p class="pd-meta">{{ [detailModal.item.genre, detailModal.item.language, detailModal.item.type].filter(Boolean).join(' · ') }}</p>
-            <div class="pd-movie-meta-row">
-              <span v-if="detailModal.item.year" class="pd-meta-tag">{{ detailModal.item.year }}</span>
-              <span v-if="detailModal.item.director" class="pd-meta-tag">导演：{{ detailModal.item.director }}</span>
-            </div>
+          <div v-if="detailModal.item.attributes" class="pd-section pd-section-sep">
+            <h4 class="pd-section-head">角色属性</h4>
+            <p class="pd-body-text">{{ detailModal.item.attributes }}</p>
           </div>
-          <div class="pd-section">
-            <h4 class="pd-section-head">剧情简介</h4>
+          <div class="pd-section pd-section-sep">
+            <h4 class="pd-section-head">角色简介</h4>
             <p class="pd-body-text">{{ detailModal.item.summary || '暂无简介。' }}</p>
           </div>
         </div>
@@ -474,6 +728,17 @@ onBeforeUnmount(() => {
   scrollbar-color: rgba(15, 23, 42, 0.2) transparent;
 }
 
+.pd-photo {
+  width: 130px;
+  height: 170px;
+  border-radius: 12px;
+  background-size: cover;
+  background-position: center;
+  background-color: rgba(15, 23, 42, 0.06);
+  border: 2px solid rgba(15, 23, 42, 0.12);
+  flex-shrink: 0;
+}
+
 .pd-poster {
   width: 130px;
   height: 185px;
@@ -483,6 +748,37 @@ onBeforeUnmount(() => {
   background-color: rgba(15, 23, 42, 0.06);
   border: 2px solid rgba(15, 23, 42, 0.12);
   flex-shrink: 0;
+}
+
+.pd-identity {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border-top: 1px solid rgba(15, 23, 42, 0.10);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.10);
+  padding: 8px 0;
+}
+
+.pd-id-row {
+  display: flex;
+  gap: 6px;
+  font-size: 12px;
+  color: rgba(15, 23, 42, 0.80);
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.pd-id-label {
+  color: rgba(15, 23, 42, 0.45);
+  flex-shrink: 0;
+}
+
+.pd-link {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-size: 12px;
 }
 
 .pd-name {
@@ -554,6 +850,7 @@ onBeforeUnmount(() => {
   font-size: 13px;
   line-height: 1.7;
   color: rgba(15, 23, 42, 0.60);
+  white-space: pre-wrap;
 }
 
 .pd-movie-meta-row {
@@ -571,4 +868,259 @@ onBeforeUnmount(() => {
   font-size: 12px;
   color: #334155;
 }
+
+/* ── Movie-detail layout (matching /movie/{id}) ── */
+.md-inner {
+  display: flex;
+  gap: 16px;
+  height: 100%;
+  padding-top: 8px;
+  overflow: hidden;
+}
+
+.md-left {
+  width: 190px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.md-poster {
+  width: 130px;
+  height: 185px;
+  border-radius: 10px;
+  background-size: cover;
+  background-position: center;
+  background-color: rgba(15, 23, 42, 0.06);
+  border: 2px solid rgba(15, 23, 42, 0.12);
+  flex-shrink: 0;
+}
+
+.md-genre-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+
+.md-tag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.07);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  font-size: 12px;
+  color: #334155;
+}
+
+.md-right {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 23, 42, 0.2) transparent;
+}
+
+.md-title-block {
+  /* spacer */
+}
+
+.md-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.md-title {
+  margin: 0 0 2px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.md-fullpage-link {
+  flex-shrink: 0;
+  font-size: 16px;
+  text-decoration: none;
+  opacity: 0.5;
+  transition: opacity 0.15s;
+  line-height: 1;
+  padding: 2px;
+}
+
+.md-fullpage-link:hover {
+  opacity: 1;
+}
+
+.md-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: rgba(15, 23, 42, 0.65);
+}
+
+.md-meta span::after {
+  content: '·';
+  margin-left: 8px;
+  opacity: 0.5;
+}
+
+.md-meta span:last-child::after {
+  content: '';
+}
+
+.md-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: rgba(15, 23, 42, 0.80);
+  border-top: 1px solid rgba(15, 23, 42, 0.10);
+  padding-top: 10px;
+}
+
+.md-info p {
+  margin: 0;
+}
+
+.info-label {
+  display: inline-block;
+  width: 32px;
+  color: rgba(15, 23, 42, 0.45);
+  margin-right: 6px;
+}
+
+.md-synopsis {
+  margin-top: 4px !important;
+  line-height: 1.6;
+  color: rgba(15, 23, 42, 0.70) !important;
+}
+
+.md-loading {
+  padding: 16px;
+  font-weight: 600;
+  color: rgba(15, 23, 42, 0.7);
+}
+
+.md-original-title {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: rgba(15, 23, 42, 0.5);
+}
+
+.md-section-head {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── Cast ── */
+.md-cast {
+  border-top: 1px solid rgba(15, 23, 42, 0.10);
+  padding-top: 10px;
+}
+
+.md-cast-list {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.md-cast-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 68px;
+  text-align: center;
+}
+
+.md-cast-thumb {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  background-size: cover;
+  background-position: center;
+  background-color: rgba(15, 23, 42, 0.06);
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  display: block;
+}
+
+.md-cast-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 68px;
+}
+
+.md-cast-role {
+  font-size: 10px;
+  color: rgba(15, 23, 42, 0.50);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 68px;
+}
+
+/* ── Comments ── */
+.ad-comments { padding-top: 10px; }
+.ad-count-badge {
+  background: rgba(15, 23, 42, 0.08); border-radius: 999px; padding: 1px 7px;
+  font-size: 12px; font-weight: 600; color: #334155;
+}
+.ad-comment-form { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.ad-input {
+  padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(15, 23, 42, 0.15);
+  background: rgba(15, 23, 42, 0.04); color: #1e293b; font-size: 13px; outline: none; min-width: 0;
+}
+.ad-input::placeholder { color: rgba(15, 23, 42, 0.38); }
+.ad-input-sm { width: 52px; }
+.ad-input-flex { flex: 1; min-width: 120px; }
+.ad-submit-btn {
+  padding: 6px 14px; border-radius: 8px; border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(15, 23, 42, 0.08); color: #1e293b; font-weight: 700; font-size: 13px;
+  cursor: pointer; transition: background 0.15s ease;
+}
+.ad-submit-btn:hover { background: rgba(15, 23, 42, 0.14); }
+.ad-comment-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.ad-comment-item {
+  background: rgba(15, 23, 42, 0.04); border-radius: 8px; padding: 8px 10px;
+  font-size: 13px; color: rgba(15, 23, 42, 0.80); display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+}
+.ad-star-rating { color: #f59e0b; font-size: 12px; }
+.ad-comment-text { flex: 1; min-width: 0; }
+.ad-time { font-size: 11px; color: rgba(15, 23, 42, 0.38); white-space: nowrap; }
+.ad-sort-tabs { display: flex; gap: 2px; margin-left: auto; }
+.ad-sort-tab {
+  padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(15, 23, 42, 0.12);
+  background: transparent; color: rgba(15, 23, 42, 0.55); font-size: 12px; cursor: pointer;
+  transition: all 0.15s;
+}
+.ad-sort-tab.active { background: rgba(15, 23, 42, 0.08); color: #0f172a; font-weight: 600;
+  border-color: rgba(15, 23, 42, 0.2); }
+.ad-sort-tab:hover:not(.active) { background: rgba(15, 23, 42, 0.04); }
+.ad-like-btn {
+  background: none; border: none; cursor: pointer; font-size: 13px; padding: 2px 4px;
+  opacity: 0.7; transition: opacity 0.15s;
+}
+.ad-like-btn:hover { opacity: 1; }
+.ad-like-btn.liked { opacity: 1; }
+.ad-comment-user { color: inherit; text-decoration: none; }
+.ad-comment-user:hover { color: #2563eb; text-decoration: underline; }
+.ad-delete-btn { background: none; border: none; cursor: pointer; font-size: 12px; opacity: 0.4; transition: opacity 0.15s; padding: 2px; }
+.ad-delete-btn:hover { opacity: 1; }
 </style>

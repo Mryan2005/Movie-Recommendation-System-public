@@ -744,6 +744,14 @@ a {
   border-radius: 10px;
 }
 
+.ghost-btn.danger {
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.3);
+}
+.ghost-btn.danger:hover {
+  background: rgba(239, 68, 68, 0.08);
+}
+
 .stats-grid {
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   margin-top: 8px;

@@ -66,6 +66,7 @@ model Movie {
   movieAndActors MovieAndActor[]
 
   userFavoriteMovies UserFavoriteMovie[]
+  movieComments MovieComment[]
 }
 
 // anime_characters
@@ -93,6 +94,7 @@ model AnimeCharacter {
   movieAndActors MovieAndActor[]
 
   userFavoriteAnimeCharacters UserFavoriteAnimeCharacter[]
+  characterComments CharacterComment[]
 }
 
 model Actor {
@@ -175,6 +177,10 @@ model User {
   userMovieLists UserMovieList[]
 
   userSearchHistories UserSearchHistory[]
+  movieComments MovieComment[]
+  movieCommentLikes MovieCommentLike[]
+  characterComments CharacterComment[]
+  characterCommentLikes CharacterCommentLike[]
 }
 
 model UserRateMovie {
@@ -372,4 +378,57 @@ model AdminOperationLog {
   timestamp DateTime @default(now())
 
   admin Admin @relation(fields: [admin_id], references: [id])
+}
+
+/*
+用户对电影的评论
+*/
+model MovieComment {
+  id Int @id @default(autoincrement())
+  user_id Int
+  movie_id Int
+  rating Int
+  content String @db.Text
+  created_at DateTime @default(now())
+  is_blocked Boolean @default(false)
+
+  user User @relation(fields: [user_id], references: [id])
+  movie Movie @relation(fields: [movie_id], references: [id])
+  movieCommentLikes MovieCommentLike[]
+}
+
+model CharacterComment {
+  id Int @id @default(autoincrement())
+  user_id Int
+  character_id Int
+  rating Int
+  content String @db.Text
+  created_at DateTime @default(now())
+  is_blocked Boolean @default(false)
+
+  user User @relation(fields: [user_id], references: [id])
+  character AnimeCharacter @relation(fields: [character_id], references: [id])
+  characterCommentLikes CharacterCommentLike[]
+}
+
+model CharacterCommentLike {
+  user_id Int
+  comment_id Int
+  created_at DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id])
+  comment CharacterComment @relation(fields: [comment_id], references: [id])
+
+  @@id([user_id, comment_id])
+}
+
+model MovieCommentLike {
+  user_id Int
+  comment_id Int
+  created_at DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id])
+  comment MovieComment @relation(fields: [comment_id], references: [id])
+
+  @@id([user_id, comment_id])
 }

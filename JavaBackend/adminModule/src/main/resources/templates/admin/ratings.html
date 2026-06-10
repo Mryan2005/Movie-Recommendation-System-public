@@ -29,71 +29,48 @@
 
         <!-- 影视评分 -->
         <div class="layui-card admin-card">
-          <div class="layui-card-header">影视评分</div>
+          <div class="layui-card-header">影视评论 <span class="layui-badge" th:text="${movieTotalCount + commentTotalCount}">0</span> 条 <a th:href="@{/admin/movie-reviews}" class="layui-btn layui-btn-sm layui-btn-normal" style="float:right;">查看详情 →</a></div>
           <div class="layui-card-body">
             <table class="layui-table">
               <thead>
                 <tr>
-                  <th><input type="checkbox" onclick="toggleGroup(this, 'moviePair')" /></th>
-                  <th>用户ID</th>
-                  <th>用户名</th>
-                  <th>影视ID</th>
-                  <th>影视名称</th>
-                  <th>评分</th>
-                  <th>评论</th>
-                  <th>状态</th>
-                  <th>操作</th>
+                  <th>用户</th><th>电影</th><th>评分</th><th>内容</th><th>附加</th><th>时间</th><th>操作</th>
                 </tr>
               </thead>
               <tbody>
                 <tr th:each="rating : ${movieRatings}">
-                  <td><input type="checkbox" name="moviePairs" th:value="${rating.userId + '_' + rating.movieId}" /></td>
-                  <td th:text="${rating.userId}">1</td>
-                  <td th:text="${rating.username}">user</td>
-                  <td th:text="${rating.movieId}">1</td>
-                  <td th:text="${rating.movieTitle}">title</td>
+                  <td th:text="${rating.nickname != null ? rating.nickname : rating.username}">用户</td>
+                  <td th:text="${rating.movieTitle}">电影</td>
                   <td th:text="${rating.rating}">5</td>
-                  <td th:text="${rating.rationale}">comment</td>
-                  <td th:text="${rating.isBlocked} ? '已屏蔽' : '正常'">正常</td>
+                  <td th:text="${#strings.length(rating.rationale) > 50 ? #strings.substring(rating.rationale, 0, 50) + '...' : rating.rationale}">评价</td>
+                  <td><span th:class="${rating.isBlocked} ? 'layui-badge layui-bg-red' : 'layui-badge layui-bg-green'" th:text="${rating.isBlocked} ? '已屏蔽' : '正常'"></span></td>
+                  <td>—</td>
                   <td>
                     <form th:action="@{/admin/ratings/movies/{userId}/{movieId}(userId=${rating.userId}, movieId=${rating.movieId})}" method="post" style="display:inline;">
                       <input type="hidden" name="blocked" th:value="${rating.isBlocked} ? 'false' : 'true'" />
-                      <button class="layui-btn layui-btn-xs"
-                              th:classappend="${rating.isBlocked} ? 'layui-btn-normal' : 'layui-btn-danger'"
-                              type="submit"
-                              th:text="${rating.isBlocked} ? '恢复' : '屏蔽'">屏蔽</button>
+                      <button class="layui-btn layui-btn-xs" th:classappend="${rating.isBlocked} ? 'layui-btn-normal' : 'layui-btn-danger'" type="submit" th:text="${rating.isBlocked} ? '恢复' : '屏蔽'">屏蔽</button>
                     </form>
                   </td>
                 </tr>
-                <tr th:if="${#lists.isEmpty(movieRatings)}">
-                  <td colspan="9" style="text-align: center;">暂无影视评分数据</td>
+                <tr th:each="c : ${comments}">
+                  <td th:text="${c.nickname != null ? c.nickname : c.username}">用户</td>
+                  <td th:text="${c.movieTitle}">电影</td>
+                  <td th:text="${c.rating}">5</td>
+                  <td th:text="${#strings.length(c.content) > 50 ? #strings.substring(c.content, 0, 50) + '...' : c.content}">内容</td>
+                  <td>❤️ <span th:text="${c.likesCount}">0</span></td>
+                  <td th:text="${#temporals.format(c.createdAt, 'yyyy-MM-dd HH:mm')}">时间</td>
+                  <td>—</td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(movieRatings) and #lists.isEmpty(comments)}">
+                  <td colspan="7" style="text-align: center;">暂无影视评论</td>
                 </tr>
               </tbody>
             </table>
-            <div th:if="${movieTotalPages > 1}" style="text-align:center; margin-top:8px;">
-              <div class="layui-box layui-laypage layui-laypage-default">
-                <a th:href="@{/admin/ratings(moviePage=1, actorPage=${actorPage}, charPage=${charPage}, size=${pageSize})}"
-                   th:classappend="${moviePage == 1} ? 'layui-disabled' : ''">首页</a>
-                <a th:href="@{/admin/ratings(moviePage=${moviePage - 1}, actorPage=${actorPage}, charPage=${charPage}, size=${pageSize})}"
-                   th:classappend="${moviePage == 1} ? 'layui-disabled' : ''">上一页</a>
-                <span th:each="p : ${#numbers.sequence(1, movieTotalPages)}">
-                  <a th:if="${p >= moviePage - 2 and p <= moviePage + 2}"
-                     th:href="@{/admin/ratings(moviePage=${p}, actorPage=${actorPage}, charPage=${charPage}, size=${pageSize})}"
-                     th:text="${p}" th:classappend="${p == moviePage} ? 'layui-laypage-curr' : ''"></a>
-                </span>
-                <a th:href="@{/admin/ratings(moviePage=${moviePage + 1}, actorPage=${actorPage}, charPage=${charPage}, size=${pageSize})}"
-                   th:classappend="${moviePage == movieTotalPages} ? 'layui-disabled' : ''">下一页</a>
-                <a th:href="@{/admin/ratings(moviePage=${movieTotalPages}, actorPage=${actorPage}, charPage=${charPage}, size=${pageSize})}"
-                   th:classappend="${moviePage == movieTotalPages} ? 'layui-disabled' : ''">末页</a>
-                <span class="layui-laypage-count">共 <span th:text="${movieTotalCount}">0</span> 条</span>
-              </div>
-            </div>
           </div>
-        </div>
 
         <!-- 演员评分 -->
         <div class="layui-card admin-card">
-          <div class="layui-card-header">演员评分</div>
+          <div class="layui-card-header">演员评分 <span class="layui-badge" th:text="${actorTotalCount}">0</span> 条 <a th:href="@{/admin/actor-reviews}" class="layui-btn layui-btn-sm layui-btn-normal" style="float:right;">查看详情 →</a></div>
           <div class="layui-card-body">
             <table class="layui-table">
               <thead>
@@ -157,7 +134,7 @@
 
         <!-- 漫画角色评分 -->
         <div class="layui-card admin-card">
-          <div class="layui-card-header">漫画角色评分</div>
+          <div class="layui-card-header">漫画角色评分 <span class="layui-badge" th:text="${charTotalCount}">0</span> 条 <a th:href="@{/admin/character-reviews}" class="layui-btn layui-btn-sm layui-btn-normal" style="float:right;">查看详情 →</a></div>
           <div class="layui-card-body">
             <table class="layui-table">
               <thead>
@@ -218,7 +195,6 @@
             </div>
           </div>
         </div>
-      </div>
     </div>
 
     <div th:replace="~{admin/fragments :: footer}"></div>
