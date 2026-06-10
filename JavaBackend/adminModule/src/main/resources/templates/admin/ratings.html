@@ -29,17 +29,16 @@
 
         <!-- 影视评分 -->
         <div class="layui-card admin-card">
-          <div class="layui-card-header">影视评分与评论 <span class="layui-badge" th:text="${movieTotalCount}">0</span> 条评分 · <span class="layui-badge" th:text="${commentTotalCount}">0</span> 条评论 <a th:href="@{/admin/movie-reviews}" class="layui-btn layui-btn-sm layui-btn-normal" style="float:right;">查看详情 →</a></div>
+          <div class="layui-card-header">影视评论 <span class="layui-badge" th:text="${movieTotalCount + commentTotalCount}">0</span> 条 <a th:href="@{/admin/movie-reviews}" class="layui-btn layui-btn-sm layui-btn-normal" style="float:right;">查看详情 →</a></div>
           <div class="layui-card-body">
             <table class="layui-table">
               <thead>
                 <tr>
-                  <th>类型</th><th>用户</th><th>电影</th><th>评分</th><th>内容</th><th>附加</th><th>时间</th><th>操作</th>
+                  <th>用户</th><th>电影</th><th>评分</th><th>内容</th><th>附加</th><th>时间</th><th>操作</th>
                 </tr>
               </thead>
               <tbody>
                 <tr th:each="rating : ${movieRatings}">
-                  <td><span class="layui-badge layui-bg-blue">评分</span></td>
                   <td th:text="${rating.nickname != null ? rating.nickname : rating.username}">用户</td>
                   <td th:text="${rating.movieTitle}">电影</td>
                   <td th:text="${rating.rating}">5</td>
@@ -54,7 +53,6 @@
                   </td>
                 </tr>
                 <tr th:each="c : ${comments}">
-                  <td><span class="layui-badge">评论</span></td>
                   <td th:text="${c.nickname != null ? c.nickname : c.username}">用户</td>
                   <td th:text="${c.movieTitle}">电影</td>
                   <td th:text="${c.rating}">5</td>
@@ -64,10 +62,11 @@
                   <td>—</td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(movieRatings) and #lists.isEmpty(comments)}">
-                  <td colspan="8" style="text-align: center;">暂无影视评分和评论</td>
+                  <td colspan="7" style="text-align: center;">暂无影视评论</td>
                 </tr>
               </tbody>
             </table>
+          </div>
 
         <!-- 演员评分 -->
         <div class="layui-card admin-card">
@@ -196,8 +195,6 @@
             </div>
           </div>
         </div>
-
-      </div>
     </div>
 
     <div th:replace="~{admin/fragments :: footer}"></div>
