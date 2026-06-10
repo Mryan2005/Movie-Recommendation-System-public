@@ -359,7 +359,7 @@ onMounted(async () => {
             <h4 class="ad-section-head">主演</h4>
             <div class="ad-cast-list">
               <div v-for="actor in detailMovie.cast" :key="actor.name" class="ad-cast-item">
-                <RouterLink v-if="actor.id" :to="`/actor/${actor.id}`" class="ad-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></RouterLink>
+                <RouterLink v-if="actor.id" :to="`/actor-detail/${actor.id}`" class="ad-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></RouterLink>
                 <div v-else class="ad-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></div>
                 <div class="ad-cast-name">{{ actor.name }}</div>
                 <div class="ad-cast-role">{{ actor.role }}</div>

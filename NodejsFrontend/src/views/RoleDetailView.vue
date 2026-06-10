@@ -257,7 +257,7 @@ const close = () => {
             </div>
             <div v-if="role.actor" class="rd-id-row">
               <span class="rd-id-label">扮演者</span>
-              <RouterLink :to="`/actor/${role.actorId}`" class="rd-link">{{ role.actor }}</RouterLink>
+              <RouterLink :to="`/actor-detail/${role.actorId}`" class="rd-link">{{ role.actor }}</RouterLink>
             </div>
           </div>
           <!-- <div v-if="role.traits?.length" class="rd-trait-tags">
@@ -265,7 +265,7 @@ const close = () => {
           </div> -->
           <div v-if="role.movieId || role.actorId" class="rd-actions">
             <RouterLink v-if="role.movieId" :to="`/movie/${role.movieId}`" class="rd-action-btn">查看电影</RouterLink>
-            <RouterLink v-if="role.actorId" :to="`/actor/${role.actorId}`" class="rd-action-btn">查看演员</RouterLink>
+            <RouterLink v-if="role.actorId" :to="`/actor-detail/${role.actorId}`" class="rd-action-btn">查看演员</RouterLink>
           </div>
         </div>
 

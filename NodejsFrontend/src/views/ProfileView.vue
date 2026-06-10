@@ -1544,7 +1544,7 @@ onBeforeUnmount(() => {
               <h4 class="md-section-head">主演</h4>
               <div class="md-cast-list">
                 <div v-for="actor in detailMovie.cast" :key="actor.name" class="md-cast-item">
-                  <RouterLink v-if="actor.id" :to="`/actor/${actor.id}`" class="md-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></RouterLink>
+                  <RouterLink v-if="actor.id" :to="`/actor-detail/${actor.id}`" class="md-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></RouterLink>
                   <div v-else class="md-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></div>
                   <div class="md-cast-name">{{ actor.name }}</div>
                   <div class="md-cast-role">{{ actor.role }}</div>
