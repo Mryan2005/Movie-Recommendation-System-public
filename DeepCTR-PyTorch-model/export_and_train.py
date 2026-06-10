@@ -68,21 +68,38 @@ def export_like_samples(conn) -> pd.DataFrame:
 
 def export_neutral_samples(conn) -> pd.DataFrame:
     """一般(label=1)：未评论未收藏 + 评论未收藏"""
-    sql = """
-    SELECT user_id, movie_id, 1 AS label FROM (
-        SELECT u.id AS user_id, m.id AS movie_id FROM User u
-        CROSS JOIN (SELECT id FROM Movie ORDER BY RAND() LIMIT 200) m
-        WHERE (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM movie_comment)
-          AND (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM UserFavoriteMovie)
-        UNION
-        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
-        WHERE mc.is_blocked = FALSE
-          AND (mc.user_id, mc.movie_id) NOT IN (
-            SELECT user_id, movie_id FROM UserFavoriteMovie
-          )
-    ) t
+    # 1. 评论未收藏
+    sql1 = """
+    SELECT mc.user_id, mc.movie_id, 1 AS label FROM movie_comment mc
+    WHERE mc.is_blocked = FALSE
+      AND (mc.user_id, mc.movie_id) NOT IN (
+        SELECT user_id, movie_id FROM UserFavoriteMovie
+      )
     """
-    return pd.read_sql(sql, conn)
+    commented = pd.read_sql(sql1, conn)
+
+    # 2. 未评论未收藏（手动补全：对每个活跃用户随机分配未交互的电影）
+    users = pd.read_sql("SELECT DISTINCT user_id FROM movie_comment", conn)
+    movies = pd.read_sql("SELECT id AS movie_id FROM Movie", conn)
+    interacted = pd.read_sql("SELECT user_id, movie_id FROM movie_comment UNION SELECT user_id, movie_id FROM UserFavoriteMovie", conn)
+    interacted_set = set(zip(interacted['user_id'], interacted['movie_id']))
+
+    rows = []
+    np.random.seed(42)
+    for _, u in users.iterrows():
+        uid = u['user_id']
+        candidates = movies[~movies['movie_id'].isin(
+            [mid for (iud, mid) in interacted_set if iud == uid]
+        )]
+        n = min(len(candidates), 10)  # 每个用户最多补 10 条
+        if n > 0:
+            sampled = candidates.sample(n, random_state=42)
+            for _, m in sampled.iterrows():
+                rows.append({'user_id': uid, 'movie_id': m['movie_id'], 'label': 1})
+
+    random_unseen = pd.DataFrame(rows)
+    neutral = pd.concat([commented, random_unseen], ignore_index=True)
+    return neutral
 
 
 def export_dislike_samples(conn) -> pd.DataFrame:
