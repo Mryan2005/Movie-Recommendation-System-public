@@ -19,5 +19,4 @@ public class MovieComment {
     private String nickname;
     private String movieTitle;
     private Integer likesCount;
-    private Boolean isBlocked;
 }
