@@ -53,12 +53,24 @@ python export_and_train.py \
     --output deepfm.onnx
 ```
 
-### 2. 输出文件
+### 2. 测试模型
+
+```bash
+# 测试 PyTorch 模型
+python test_model.py --model deepfm_model.pth --samples 20000 --topk 20
+
+# 测试 ONNX 模型
+python test_model.py --model deepfm.onnx --onnx --samples 20000
+```
+
+评估指标：AUC、Accuracy、Precision、Recall、F1、Precision@K、Recall@K、HitRate@K
+
+### 3. 输出文件
 
 - `deepfm_model.pth` — PyTorch 模型权重
 - `deepfm.onnx` — ONNX 格式模型（供 Java 后端使用）
 
-### 3. Java 后端加载
+### 4. Java 后端加载
 
 将 `deepfm.onnx` 放入 `JavaBackend/PortalModule/src/main/resources/models/` 目录，Java 端使用 ONNX Runtime 加载推理：
 
