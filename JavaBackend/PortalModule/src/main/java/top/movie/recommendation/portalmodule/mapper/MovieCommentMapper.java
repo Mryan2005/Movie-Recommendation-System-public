@@ -34,13 +34,13 @@ public interface MovieCommentMapper {
                 COALESCE(lc.cnt, 0) AS likesCount,
                 IF(cul.user_id IS NOT NULL, TRUE, FALSE) AS likedByCurrentUser
             FROM `movie_comment` mc
-            JOIN `user` u ON u.id = mc.user_id
+            JOIN `User` u ON u.id = mc.user_id
             LEFT JOIN (
                 SELECT comment_id, COUNT(*) AS cnt
-                FROM `movie_comment_like`
+                FROM `MovieCommentLike`
                 GROUP BY comment_id
             ) lc ON lc.comment_id = mc.id
-            LEFT JOIN `movie_comment_like` cul ON cul.comment_id = mc.id AND cul.user_id = #{currentUserId}
+            LEFT JOIN `MovieCommentLike` cul ON cul.comment_id = mc.id AND cul.user_id = #{currentUserId}
             WHERE mc.movie_id = #{movieId}
             <if test="sort == 'hottest'">
             ORDER BY likesCount DESC, mc.created_at DESC
@@ -55,20 +55,20 @@ public interface MovieCommentMapper {
                                      @Param("currentUserId") Integer currentUserId);
 
     @Insert("""
-            INSERT IGNORE INTO `movie_comment_like` (user_id, comment_id, created_at)
+            INSERT IGNORE INTO `MovieCommentLike` (user_id, comment_id, created_at)
             VALUES (#{userId}, #{commentId}, NOW(3))
             """)
     int insertLike(@Param("userId") Integer userId, @Param("commentId") Integer commentId);
 
     @Delete("""
-            DELETE FROM `movie_comment_like`
+            DELETE FROM `MovieCommentLike`
             WHERE user_id = #{userId} AND comment_id = #{commentId}
             """)
     int deleteLike(@Param("userId") Integer userId, @Param("commentId") Integer commentId);
 
     @Select("""
             SELECT COUNT(*) > 0
-            FROM `movie_comment_like`
+            FROM `MovieCommentLike`
             WHERE user_id = #{userId} AND comment_id = #{commentId}
             """)
     boolean existsLike(@Param("userId") Integer userId, @Param("commentId") Integer commentId);
