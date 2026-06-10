@@ -236,17 +236,18 @@ def preprocess_features(df: pd.DataFrame):
     scaler = MinMaxScaler()
     df[dense_cols] = scaler.fit_transform(df[dense_cols])
 
-    # DeepCTR 特征定义
+    # DeepCTR 特征定义（FM 需要统一 embedding 维度）
+    EMBED_DIM = 4
     sparse_features = [
-        SparseFeat('user_id', df['user_id'].nunique() + 1, 8),
-        SparseFeat('movie_id', df['movie_id'].nunique() + 1, 16),
-        SparseFeat('genre', df['genre'].nunique() + 1, 4),
-        SparseFeat('main_type', df['main_type'].nunique() + 1, 2),
-        SparseFeat('language', df['language'].nunique() + 1, 2),
-        SparseFeat('director', df['director'].nunique() + 1, 4),
-        SparseFeat('country_region', df['country_region'].nunique() + 1, 2),
-        SparseFeat('user_top_emotion_tag', df['user_top_emotion_tag'].nunique() + 1, 4),
-        SparseFeat('user_sentiment', df['user_sentiment'].nunique() + 1, 2),
+        SparseFeat('user_id', df['user_id'].nunique() + 1, EMBED_DIM),
+        SparseFeat('movie_id', df['movie_id'].nunique() + 1, EMBED_DIM),
+        SparseFeat('genre', df['genre'].nunique() + 1, EMBED_DIM),
+        SparseFeat('main_type', df['main_type'].nunique() + 1, EMBED_DIM),
+        SparseFeat('language', df['language'].nunique() + 1, EMBED_DIM),
+        SparseFeat('director', df['director'].nunique() + 1, EMBED_DIM),
+        SparseFeat('country_region', df['country_region'].nunique() + 1, EMBED_DIM),
+        SparseFeat('user_top_emotion_tag', df['user_top_emotion_tag'].nunique() + 1, EMBED_DIM),
+        SparseFeat('user_sentiment', df['user_sentiment'].nunique() + 1, EMBED_DIM),
     ]
     dense_features = [DenseFeat(col, 1) for col in dense_cols]
 

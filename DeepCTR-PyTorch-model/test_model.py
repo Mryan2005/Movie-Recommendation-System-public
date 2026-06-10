@@ -154,16 +154,17 @@ def preprocess(df: pd.DataFrame):
     scaler = MinMaxScaler()
     df[dense_cols] = scaler.fit_transform(df[dense_cols])
 
+    EMBED_DIM = 4
     sparse_features = [
-        SparseFeat('user_id', df['user_id'].nunique() + 1, 8),
-        SparseFeat('movie_id', df['movie_id'].nunique() + 1, 16),
-        SparseFeat('genre', df['genre'].nunique() + 1, 4),
-        SparseFeat('main_type', df['main_type'].nunique() + 1, 2),
-        SparseFeat('language', df['language'].nunique() + 1, 2),
-        SparseFeat('director', df['director'].nunique() + 1, 4),
-        SparseFeat('country_region', df['country_region'].nunique() + 1, 2),
-        SparseFeat('user_top_emotion_tag', df['user_top_emotion_tag'].nunique() + 1, 4),
-        SparseFeat('user_sentiment', df['user_sentiment'].nunique() + 1, 2),
+        SparseFeat('user_id', df['user_id'].nunique() + 1, EMBED_DIM),
+        SparseFeat('movie_id', df['movie_id'].nunique() + 1, EMBED_DIM),
+        SparseFeat('genre', df['genre'].nunique() + 1, EMBED_DIM),
+        SparseFeat('main_type', df['main_type'].nunique() + 1, EMBED_DIM),
+        SparseFeat('language', df['language'].nunique() + 1, EMBED_DIM),
+        SparseFeat('director', df['director'].nunique() + 1, EMBED_DIM),
+        SparseFeat('country_region', df['country_region'].nunique() + 1, EMBED_DIM),
+        SparseFeat('user_top_emotion_tag', df['user_top_emotion_tag'].nunique() + 1, EMBED_DIM),
+        SparseFeat('user_sentiment', df['user_sentiment'].nunique() + 1, EMBED_DIM),
     ]
     dense_features = [DenseFeat(col, 1) for col in dense_cols]
     feature_columns = sparse_features + dense_features
@@ -184,7 +185,7 @@ def test_pytorch(model_path, X, y, feature_columns):
     model = DeepFM(
         linear_feature_columns=feature_columns,
         dnn_feature_columns=feature_columns,
-        dnn_hidden_units=[256, 128, 64],
+        dnn_hidden_units=[64, 32],
         dnn_dropout=0.2,
         device='cuda' if torch.cuda.is_available() else 'cpu',
     )
