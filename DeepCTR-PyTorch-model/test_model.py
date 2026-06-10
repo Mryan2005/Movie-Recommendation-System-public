@@ -18,7 +18,7 @@ import pickle
 import numpy as np
 import pandas as pd
 import torch
-from sklearn.metrics import roc_auc_score, accuracy_score, precision_score, recall_score, f1_score
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
 from deepctr_torch.models import DeepFM
 from deepctr_torch.inputs import SparseFeat, DenseFeat
 import pymysql
@@ -42,9 +42,9 @@ def get_connection():
 # ============================================================
 
 def export_test_data(conn, limit=20000) -> pd.DataFrame:
-    """导出测试用样本：正样本 + 负样本"""
-    pos_sql = """
-    SELECT user_id, movie_id, 1 AS label FROM (
+    """导出测试样本：喜欢(2) + 一般(1) + 讨厌(0)"""
+    like_sql = """
+    SELECT user_id, movie_id, 2 AS label FROM (
         SELECT mc.user_id, mc.movie_id FROM movie_comment mc
         WHERE mc.rating >= 4 AND mc.is_blocked = FALSE
           AND (mc.user_id, mc.movie_id) IN (
@@ -61,33 +61,36 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
           AND (mc.user_id, mc.movie_id) NOT IN (
             SELECT user_id, movie_id FROM UserFavoriteMovie
           )
-    ) t
-    LIMIT 10000
+    ) t LIMIT 10000
     """
-    neg_sql = f"""
+    neutral_sql = """
+    SELECT user_id, movie_id, 1 AS label
+    FROM movie_comment mc
+    WHERE mc.is_blocked = FALSE
+      AND (mc.user_id, mc.movie_id) NOT IN (
+        SELECT user_id, movie_id FROM UserFavoriteMovie
+      ) LIMIT 10000
+    """
+    dislike_sql = """
     SELECT user_id, movie_id, 0 AS label FROM (
         SELECT u.id AS user_id, m.id AS movie_id FROM User u
         CROSS JOIN (SELECT id FROM Movie ORDER BY RAND() LIMIT 200) m
         WHERE (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM movie_comment)
           AND (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM UserFavoriteMovie)
         UNION
-        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
-        WHERE mc.is_blocked = FALSE
-          AND (mc.user_id, mc.movie_id) NOT IN (
-            SELECT user_id, movie_id FROM UserFavoriteMovie
-          )
-        UNION
         SELECT user_id, movie_id FROM UserRateMovie
         WHERE rating <= 3 AND isBlocked = FALSE
-    ) t
-    LIMIT 30000
+    ) t LIMIT 10000
     """
-    pos = pd.read_sql(pos_sql, conn)
-    neg = pd.read_sql(neg_sql, conn)
-    # 排除与正样本重叠的负样本
-    pos_pairs = set(zip(pos['user_id'], pos['movie_id']))
-    neg = neg[~neg.apply(lambda r: (r['user_id'], r['movie_id']) in pos_pairs, axis=1)]
-    samples = pd.concat([pos, neg], ignore_index=True)
+    like = pd.read_sql(like_sql, conn)
+    neutral = pd.read_sql(neutral_sql, conn)
+    dislike = pd.read_sql(dislike_sql, conn)
+    # 排除重叠
+    like_pairs = set(zip(like['user_id'], like['movie_id']))
+    neutral = neutral[~neutral.apply(lambda r: (r['user_id'], r['movie_id']) in like_pairs, axis=1)]
+    neutral_pairs = set(zip(neutral['user_id'], neutral['movie_id']))
+    dislike = dislike[~dislike.apply(lambda r: (r['user_id'], r['movie_id']) in (like_pairs | neutral_pairs), axis=1)]
+    samples = pd.concat([like, neutral, dislike], ignore_index=True)
     samples = samples.sample(n=min(limit, len(samples)), random_state=42)
 
     # 用户特征
@@ -199,7 +202,7 @@ def preprocess(df: pd.DataFrame, spec_path='feature_spec.pkl'):
         X[feat] = df[feat].astype(np.int64).values
     for feat in dense_cols:
         X[feat] = df[feat].astype(np.float32).values
-    y = df['label'].astype(np.float32).values
+    y = df['label'].astype(np.int64).values
 
     return X, y, feature_columns, df
 
@@ -209,23 +212,24 @@ def preprocess(df: pd.DataFrame, spec_path='feature_spec.pkl'):
 # ============================================================
 
 def test_pytorch(model_path, X, y, feature_columns):
-    """加载 PyTorch 模型并评估"""
+    """加载 PyTorch 模型并评估（3 分类）"""
     model = DeepFM(
         linear_feature_columns=feature_columns,
         dnn_feature_columns=feature_columns,
         dnn_hidden_units=[64, 32],
         dnn_dropout=0.2,
+        task='multiclass',
         device='cuda' if torch.cuda.is_available() else 'cpu',
     )
-    model.compile('adam', 'binary_crossentropy', metrics=['auc'])
+    model.compile('adam', 'sparse_categorical_crossentropy', metrics=['accuracy'])
     model.load_state_dict(torch.load(model_path, map_location='cpu'))
     model.eval()
 
-    pred = model.predict(X, batch_size=1024)
-    y_pred = pred.flatten()
-    y_pred_binary = (y_pred >= 0.5).astype(int)
+    pred = model.predict(X, batch_size=1024)  # shape (N, 3) — softmax probabilities
+    y_pred_class = pred.argmax(axis=1)         # predicted class 0/1/2
+    y_pred_like = pred[:, 2]                   # P(喜欢) 用于 Top-K
 
-    return y_pred, y_pred_binary
+    return y_pred_class, y_pred_like, pred
 
 
 # ============================================================
@@ -233,57 +237,56 @@ def test_pytorch(model_path, X, y, feature_columns):
 # ============================================================
 
 def test_onnx(model_path, X, y):
-    """加载 ONNX 模型并评估"""
+    """加载 ONNX 模型并评估（3 分类）"""
     import onnxruntime as ort
     session = ort.InferenceSession(model_path)
 
-    # 构造 ONNX 输入（全部转为 float32 tensor）
     inputs = {}
     for k, v in X.items():
         inputs[k] = np.array(v, dtype=np.float32).reshape(-1, 1)
 
     outputs = session.run(None, inputs)
-    y_pred = outputs[0].flatten()
-    y_pred_binary = (y_pred >= 0.5).astype(int)
+    pred = outputs[0]  # shape (N, 3)
+    y_pred_class = pred.argmax(axis=1)
+    y_pred_like = pred[:, 2]
 
-    return y_pred, y_pred_binary
+    return y_pred_class, y_pred_like, pred
 
 
 # ============================================================
 # 评估指标
 # ============================================================
 
-def compute_metrics(y_true, y_pred, y_pred_binary):
-    """计算分类指标"""
+def compute_metrics(y_true, y_pred_class):
+    """计算 3 分类指标"""
     return {
-        'AUC': roc_auc_score(y_true, y_pred),
-        'Accuracy': accuracy_score(y_true, y_pred_binary),
-        'Precision': precision_score(y_true, y_pred_binary, zero_division=0),
-        'Recall': recall_score(y_true, y_pred_binary, zero_division=0),
-        'F1': f1_score(y_true, y_pred_binary, zero_division=0),
+        'Accuracy': accuracy_score(y_true, y_pred_class),
+        'Precision(macro)': precision_score(y_true, y_pred_class, average='macro', zero_division=0),
+        'Recall(macro)': recall_score(y_true, y_pred_class, average='macro', zero_division=0),
+        'F1(macro)': f1_score(y_true, y_pred_class, average='macro', zero_division=0),
     }
 
 
-def compute_topk_metrics(df: pd.DataFrame, y_pred, k=20):
+def compute_topk_metrics(df: pd.DataFrame, y_pred_like, k=20):
     """
-    计算 Top-K 推荐准确率
-    模拟：对每个用户，模型预测分数最高的 K 部电影中包含多少实际正样本
+    Top-K 推荐：用 P(喜欢) 排序，统计 topK 中实际喜欢(label=2) 的命中率
     """
-    df['pred'] = y_pred
+    df['pred'] = y_pred_like
     user_hits = 0
     user_total = 0
     total_hits = 0
+    total_like = (df['label'] == 2).sum()
 
     for user_id, group in df.groupby('user_id'):
         topk = group.nlargest(k, 'pred')
-        hits = topk['label'].sum()
+        hits = (topk['label'] == 2).sum()
         total_hits += hits
         user_hits += 1 if hits > 0 else 0
         user_total += 1
 
     return {
         f'Precision@{k}': total_hits / (user_total * k) if user_total > 0 else 0,
-        f'Recall@{k}': total_hits / df['label'].sum() if df['label'].sum() > 0 else 0,
+        f'Recall@{k}': total_hits / total_like if total_like > 0 else 0,
         f'HitRate@{k}': user_hits / user_total if user_total > 0 else 0,
     }
 
@@ -312,7 +315,10 @@ def main():
     conn = get_connection()
     try:
         df = export_test_data(conn, limit=args.samples)
-        print(f"  测试样本: {len(df)} 条, 正样本: {df['label'].sum()} 条")
+        labels = ['讨厌(0)', '一般(1)', '喜欢(2)']
+        vc = df['label'].value_counts().sort_index()
+        dist = ', '.join(f'{labels[i]}={vc.get(i, 0)}' for i in range(3))
+        print(f"  测试样本: {len(df)} 条 ({dist})")
     finally:
         conn.close()
 
@@ -323,13 +329,13 @@ def main():
     # 3. 推理
     print("\n[3/3] 模型推理...")
     if args.onnx:
-        y_pred, y_pred_binary = test_onnx(args.model, X, y)
+        y_pred_class, y_pred_like, _ = test_onnx(args.model, X, y)
     else:
-        y_pred, y_pred_binary = test_pytorch(args.model, X, y, feature_columns)
+        y_pred_class, y_pred_like, _ = test_pytorch(args.model, X, y, feature_columns)
 
     # 4. 评估
-    metrics = compute_metrics(y, y_pred, y_pred_binary)
-    topk = compute_topk_metrics(df_processed, y_pred, k=args.topk)
+    metrics = compute_metrics(y, y_pred_class)
+    topk = compute_topk_metrics(df_processed, y_pred_like, k=args.topk)
 
     print("\n" + "=" * 60)
     print("  分类指标")

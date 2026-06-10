@@ -20,7 +20,7 @@ import torch
 from sklearn.preprocessing import LabelEncoder, MinMaxScaler
 from sklearn.model_selection import train_test_split
 from deepctr_torch.models import DeepFM
-from deepctr_torch.inputs import SparseFeat, DenseFeat, get_feature_names
+from deepctr_torch.inputs import SparseFeat, DenseFeat
 import pymysql
 
 # ============================================================
@@ -41,24 +41,21 @@ def get_connection():
     return pymysql.connect(**DB_CONFIG)
 
 
-def export_positive_samples(conn) -> pd.DataFrame:
-    """正样本：高评论收藏 + 收藏未评论 + 高评分但未收藏"""
+def export_like_samples(conn) -> pd.DataFrame:
+    """喜欢(label=2)：高评论收藏 + 收藏未评论 + 高评分但未收藏"""
     sql = """
-    SELECT user_id, movie_id, 1 AS label FROM (
-        -- 1. 高评论收藏：评分 ≥ 4 且已收藏
+    SELECT user_id, movie_id, 2 AS label FROM (
         SELECT mc.user_id, mc.movie_id FROM movie_comment mc
         WHERE mc.rating >= 4 AND mc.is_blocked = FALSE
           AND (mc.user_id, mc.movie_id) IN (
             SELECT user_id, movie_id FROM UserFavoriteMovie
           )
         UNION
-        -- 2. 收藏未评论：收藏了但没评论过
         SELECT ufm.user_id, ufm.movie_id FROM UserFavoriteMovie ufm
         WHERE (ufm.user_id, ufm.movie_id) NOT IN (
           SELECT user_id, movie_id FROM movie_comment
         )
         UNION
-        -- 3. 高评分但未收藏：评分 ≥ 4 但没收藏
         SELECT mc.user_id, mc.movie_id FROM movie_comment mc
         WHERE mc.rating >= 4 AND mc.is_blocked = FALSE
           AND (mc.user_id, mc.movie_id) NOT IN (
@@ -69,28 +66,31 @@ def export_positive_samples(conn) -> pd.DataFrame:
     return pd.read_sql(sql, conn)
 
 
-def export_negative_samples(conn, limit=50000) -> pd.DataFrame:
-    """负样本：未收藏未评论 + 评论未收藏 + 低评分"""
-    sql = f"""
+def export_neutral_samples(conn) -> pd.DataFrame:
+    """一般(label=1)：评论未收藏（评论过但没收藏）"""
+    sql = """
+    SELECT user_id, movie_id, 1 AS label
+    FROM movie_comment mc
+    WHERE mc.is_blocked = FALSE
+      AND (mc.user_id, mc.movie_id) NOT IN (
+        SELECT user_id, movie_id FROM UserFavoriteMovie
+      )
+    """
+    return pd.read_sql(sql, conn)
+
+
+def export_dislike_samples(conn) -> pd.DataFrame:
+    """讨厌(label=0)：不评论不收藏 + 低评分"""
+    sql = """
     SELECT user_id, movie_id, 0 AS label FROM (
-        -- 1. 未收藏未评论：用户完全没有交互过的影视（随机采样）
         SELECT u.id AS user_id, m.id AS movie_id FROM User u
         CROSS JOIN (SELECT id FROM Movie ORDER BY RAND() LIMIT 200) m
         WHERE (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM movie_comment)
           AND (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM UserFavoriteMovie)
         UNION
-        -- 2. 评论未收藏：评论过但没收藏
-        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
-        WHERE mc.is_blocked = FALSE
-          AND (mc.user_id, mc.movie_id) NOT IN (
-            SELECT user_id, movie_id FROM UserFavoriteMovie
-          )
-        UNION
-        -- 3. 低评分
         SELECT user_id, movie_id FROM UserRateMovie
         WHERE rating <= 3 AND isBlocked = FALSE
     ) t
-    LIMIT {limit}
     """
     return pd.read_sql(sql, conn)
 
@@ -194,21 +194,27 @@ def export_genre_match(user_fav_genres, movie_genre) -> int:
 
 def build_dataset(conn) -> pd.DataFrame:
     """合并正负样本，拼接用户/电影/交叉特征"""
-    print("[1/5] 导出正样本...")
-    pos = export_positive_samples(conn)
-    print(f"  正样本: {len(pos)} 条")
+    print("[1/3] 导出喜欢样本(label=2)...")
+    like = export_like_samples(conn)
+    print(f"  喜欢: {len(like)} 条")
 
-    print("[2/5] 导出负样本...")
-    neg = export_negative_samples(conn, limit=len(pos) * 3)
-    print(f"  负样本: {len(neg)} 条")
+    print("[2/3] 导出一半样本(label=1)...")
+    neutral = export_neutral_samples(conn)
+    print(f"  一般: {len(neutral)} 条")
 
-    # 从负样本中排除与正样本重叠的 (user_id, movie_id) 对，避免 drop_duplicates 时正样本覆盖负样本
-    pos_pairs = set(zip(pos['user_id'], pos['movie_id']))
-    neg = neg[~neg.apply(lambda r: (r['user_id'], r['movie_id']) in pos_pairs, axis=1)]
-    print(f"  负样本(去重后): {len(neg)} 条")
+    print("[3/3] 导出讨厌样本(label=0)...")
+    dislike = export_dislike_samples(conn)
+    print(f"  讨厌: {len(dislike)} 条")
 
-    samples = pd.concat([pos, neg], ignore_index=True)
-    print(f"  总样本: {len(samples)} 条  pos={len(pos)} neg={len(neg)}")
+    # 排除样本间重叠（优先级：讨厌 > 一般 > 喜欢 各自独立）
+    like_pairs  = set(zip(like['user_id'], like['movie_id']))
+    neutral = neutral[~neutral.apply(lambda r: (r['user_id'], r['movie_id']) in like_pairs, axis=1)]
+    neutral_pairs = set(zip(neutral['user_id'], neutral['movie_id']))
+    dislike = dislike[~dislike.apply(lambda r: (r['user_id'], r['movie_id']) in (like_pairs | neutral_pairs), axis=1)]
+
+    samples = pd.concat([like, neutral, dislike], ignore_index=True)
+    print(f"  总样本: {len(samples)} 条  like={len(like)} neutral={len(neutral)} dislike={len(dislike)}")
+    print(f"  标签分布:\n{samples['label'].value_counts().to_string()}")
 
     print("[3/5] 导出用户特征...")
     user_feat = export_user_features(conn)
@@ -288,7 +294,6 @@ def preprocess_features(df: pd.DataFrame):
     dense_features = [DenseFeat(col, 1) for col in dense_cols]
 
     feature_columns = sparse_features + dense_features
-    feature_names = get_feature_names(feature_columns)
 
     # 拆分特征和标签（统一类型，避免 object dtype）
     X = {}
@@ -296,7 +301,7 @@ def preprocess_features(df: pd.DataFrame):
         X[feat] = df[feat].astype(np.int64).values
     for feat in dense_cols:
         X[feat] = df[feat].astype(np.float32).values
-    y = df['label'].astype(np.float32).values
+    y = df['label'].astype(np.int64).values
 
     return X, y, feature_columns, sparse_features, dense_features
 
@@ -314,8 +319,8 @@ def train_model(X, y, feature_columns, args):
     y_train = y[train_idx]
     y_val   = y[val_idx]
 
-    print(f"Train: {len(y_train)} samples, pos={int(y_train.sum())}, neg={int(len(y_train)-y_train.sum())}")
-    print(f"Val:   {len(y_val)} samples, pos={int(y_val.sum())}, neg={int(len(y_val)-y_val.sum())}")
+    print(f"Train: {len(y_train)} samples")
+    print(f"  label distribution: 讨厌(0)={int((y_train==0).sum())}, 一般(1)={int((y_train==1).sum())}, 喜欢(2)={int((y_train==2).sum())}")
 
     model = DeepFM(
         linear_feature_columns=feature_columns,
@@ -324,9 +329,10 @@ def train_model(X, y, feature_columns, args):
         dnn_dropout=0.2,
         l2_reg_linear=1e-5,
         l2_reg_embedding=1e-5,
+        task='multiclass',
         device='cuda' if torch.cuda.is_available() else 'cpu',
     )
-    model.compile('adam', 'binary_crossentropy', metrics=['auc'])
+    model.compile('adam', 'sparse_categorical_crossentropy', metrics=['accuracy'])
 
     history = model.fit(
         X_train, y_train,
