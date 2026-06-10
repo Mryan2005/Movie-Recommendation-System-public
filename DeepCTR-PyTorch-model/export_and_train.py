@@ -272,11 +272,14 @@ def preprocess_features(df: pd.DataFrame):
 def train_model(X, y, feature_columns, args):
     """DeepFM 训练 + ONNX 导出"""
     # 按索引切分，避免 train_test_split 返回顺序错位
-    train_idx, val_idx = train_test_split(np.arange(len(y)), test_size=0.2, random_state=42)
+    train_idx, val_idx = train_test_split(np.arange(len(y)), test_size=0.2, random_state=42, stratify=y)
     X_train = {k: v[train_idx] for k, v in X.items()}
     X_val   = {k: v[val_idx]   for k, v in X.items()}
     y_train = y[train_idx]
     y_val   = y[val_idx]
+
+    print(f"Train: {len(y_train)} samples, pos={int(y_train.sum())}, neg={int(len(y_train)-y_train.sum())}")
+    print(f"Val:   {len(y_val)} samples, pos={int(y_val.sum())}, neg={int(len(y_val)-y_val.sum())}")
 
     model = DeepFM(
         linear_feature_columns=feature_columns,

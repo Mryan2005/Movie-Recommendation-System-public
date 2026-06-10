@@ -20,9 +20,8 @@ import torch
 from sklearn.metrics import roc_auc_score, accuracy_score, precision_score, recall_score, f1_score
 from sklearn.preprocessing import LabelEncoder, MinMaxScaler
 from deepctr_torch.models import DeepFM
-from deepctr_torch.inputs import SparseFeat, DenseFeat, get_feature_names
+from deepctr_torch.inputs import SparseFeat, DenseFeat
 import pymysql
-import onnxruntime as ort
 
 DB_CONFIG = {
     'host': os.getenv('DB_HOST', 'localhost'),
@@ -133,6 +132,7 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
                'user_emotion_tag_count': 0,
                'user_top_emotion_tag': 'unknown',
                'user_sentiment': 'neutral'}, inplace=True)
+    df['label'] = df['label'].astype(np.int64)
     return df
 
 
@@ -168,10 +168,13 @@ def preprocess(df: pd.DataFrame):
     ]
     dense_features = [DenseFeat(col, 1) for col in dense_cols]
     feature_columns = sparse_features + dense_features
-    feature_names = get_feature_names(feature_columns)
 
-    X = {name: df[name].values for name in feature_names}
-    y = df['label'].values
+    X = {}
+    for feat in sparse_cols:
+        X[feat] = df[feat].astype(np.int64).values
+    for feat in dense_cols:
+        X[feat] = df[feat].astype(np.float32).values
+    y = df['label'].astype(np.float32).values
 
     return X, y, feature_columns, df
 
@@ -206,6 +209,7 @@ def test_pytorch(model_path, X, y, feature_columns):
 
 def test_onnx(model_path, X, y):
     """加载 ONNX 模型并评估"""
+    import onnxruntime as ort
     session = ort.InferenceSession(model_path)
 
     # 构造 ONNX 输入（全部转为 float32 tensor）
