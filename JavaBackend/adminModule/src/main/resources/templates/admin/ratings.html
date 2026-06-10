@@ -88,6 +88,47 @@
                 <span class="layui-laypage-count">共 <span th:text="${movieTotalCount}">0</span> 条</span>
               </div>
             </div>
+
+            <!-- 电影评论（同卡片内） -->
+            <div th:if="${!#lists.isEmpty(comments)}" style="margin-top:16px; border-top:1px solid #e6e6e6; padding-top:12px;">
+              <h4 style="margin:0 0 8px;">电影评论</h4>
+              <table class="layui-table">
+                <thead>
+                  <tr>
+                    <th>ID</th><th>用户</th><th>电影</th><th>评分</th><th>内容</th><th>点赞</th><th>时间</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr th:each="c : ${comments}">
+                    <td th:text="${c.id}">1</td>
+                    <td th:text="${c.nickname != null ? c.nickname : c.username}">用户</td>
+                    <td th:text="${c.movieTitle}">电影</td>
+                    <td th:text="${c.rating}">5</td>
+                    <td th:text="${#strings.length(c.content) > 60 ? #strings.substring(c.content, 0, 60) + '...' : c.content}">内容</td>
+                    <td th:text="${c.likesCount}">0</td>
+                    <td th:text="${#temporals.format(c.createdAt, 'yyyy-MM-dd HH:mm')}">时间</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div th:if="${commentTotalPages > 1}" style="text-align:center; margin-top:8px;">
+                <div class="layui-box layui-laypage layui-laypage-default">
+                  <a th:href="@{/admin/ratings(moviePage=${moviePage}, actorPage=${actorPage}, charPage=${charPage}, commentPage=1, size=${pageSize})}"
+                     th:classappend="${commentPage == 1} ? 'layui-disabled' : ''">首页</a>
+                  <a th:href="@{/admin/ratings(moviePage=${moviePage}, actorPage=${actorPage}, charPage=${charPage}, commentPage=${commentPage - 1}, size=${pageSize})}"
+                     th:classappend="${commentPage == 1} ? 'layui-disabled' : ''">上一页</a>
+                  <span th:each="p : ${#numbers.sequence(1, commentTotalPages)}">
+                    <a th:if="${p >= commentPage - 2 and p <= commentPage + 2}"
+                       th:href="@{/admin/ratings(moviePage=${moviePage}, actorPage=${actorPage}, charPage=${charPage}, commentPage=${p}, size=${pageSize})}"
+                       th:text="${p}" th:classappend="${p == commentPage} ? 'layui-laypage-curr' : ''"></a>
+                  </span>
+                  <a th:href="@{/admin/ratings(moviePage=${moviePage}, actorPage=${actorPage}, charPage=${charPage}, commentPage=${commentPage + 1}, size=${pageSize})}"
+                     th:classappend="${commentPage == commentTotalPages} ? 'layui-disabled' : ''">下一页</a>
+                  <a th:href="@{/admin/ratings(moviePage=${moviePage}, actorPage=${actorPage}, charPage=${charPage}, commentPage=${commentTotalPages}, size=${pageSize})}"
+                     th:classappend="${commentPage == commentTotalPages} ? 'layui-disabled' : ''">末页</a>
+                  <span class="layui-laypage-count">共 <span th:text="${commentTotalCount}">0</span> 条</span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
