@@ -28,6 +28,7 @@ public interface MovieCommentMapper {
                 mc.movie_id AS movieId,
                 mc.rating,
                 mc.content,
+                mc.is_blocked AS isBlocked,
                 mc.created_at AS createdAt,
                 u.username,
                 u.nickname,
@@ -82,7 +83,7 @@ public interface MovieCommentMapper {
     @Select("""
             SELECT
                 mc.id, mc.user_id AS userId, mc.movie_id AS movieId,
-                mc.rating, mc.content, mc.created_at AS createdAt,
+                mc.rating, mc.content, mc.is_blocked AS isBlocked, mc.created_at AS createdAt,
                 m.title AS movieTitle,
                 COALESCE(lc.cnt, 0) AS likesCount
             FROM `movie_comment` mc
