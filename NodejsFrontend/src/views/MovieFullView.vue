@@ -111,6 +111,7 @@ const actorModalStyle = { width: '911px', height: '568px' }
 const closeActorModal = () => { actorModal.value = null }
 
 const goToMovie = (movieId) => {
+  if (!movieId) return
   actorModal.value = null
   router.push(`/movie/${movieId}`)
 }
@@ -493,7 +494,7 @@ onBeforeUnmount(() => {
             <div v-if="actorModal.films?.length" class="md-cast">
               <h4 class="md-section-head">主要作品</h4>
               <div class="md-cast-list">
-                <div v-for="film in actorModal.films" :key="film.title" class="md-cast-item" :role="film.movieId ? 'button' : undefined" :tabindex="film.movieId ? '0' : undefined" @click="film.movieId && goToMovie(film.movieId)">
+                <div v-for="film in actorModal.films" :key="film.title" class="md-cast-item" role="button" tabindex="0" @click="goToMovie(film.movieId)">
                   <div class="md-cast-thumb" :style="{ backgroundImage: `url(${film.poster})` }"></div>
                   <div class="md-cast-name">{{ film.title }}</div>
                   <div v-if="film.role" class="md-cast-role">{{ film.role === '演员' || film.role === '配音' || film.role === '导演' ? film.role : `饰 ${film.role}` }}</div>
@@ -892,6 +893,7 @@ onBeforeUnmount(() => {
 .md-cast { border-top: 1px solid rgba(15,23,42,0.10); padding-top: 10px; }
 .md-cast-list { display: flex; gap: 10px; flex-wrap: wrap; }
 .md-cast-item { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 68px; text-align: center; }
+.md-cast-item[role="button"] { cursor: pointer; }
 .md-cast-thumb { width: 52px; height: 52px; border-radius: 8px; background-size: cover; background-position: center; background-color: rgba(15,23,42,0.06); border: 1px solid rgba(15,23,42,0.10); display: block; }
 .md-cast-name { font-size: 11px; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 68px; }
 a.md-cast-name { text-decoration: none; }
