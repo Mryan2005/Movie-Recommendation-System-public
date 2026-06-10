@@ -96,14 +96,43 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
         GROUP BY m.id
     """, conn)
 
+    # 用户情感偏好标签特征（三级标签体系）
+    emotion_feat = pd.read_sql("""
+        SELECT mc.user_id,
+               COUNT(DISTINCT cet.id) AS user_emotion_tag_count,
+               COALESCE(
+                   (SELECT cet2.emotion_category
+                    FROM movie_comment mc2
+                    JOIN CommentEmotionTag cet2 ON cet2.comment_id = mc2.id
+                    WHERE mc2.user_id = mc.user_id AND cet2.comment_type = 'movie'
+                    GROUP BY cet2.emotion_category ORDER BY COUNT(*) DESC LIMIT 1),
+                   'unknown'
+               ) AS user_top_emotion_tag,
+               COALESCE(
+                   (SELECT cet3.sentiment
+                    FROM movie_comment mc3
+                    JOIN CommentEmotionTag cet3 ON cet3.comment_id = mc3.id
+                    WHERE mc3.user_id = mc.user_id AND cet3.sentiment IS NOT NULL
+                    GROUP BY cet3.sentiment ORDER BY COUNT(*) DESC LIMIT 1),
+                   'neutral'
+               ) AS user_sentiment
+        FROM movie_comment mc
+        JOIN CommentEmotionTag cet ON cet.comment_id = mc.id
+        GROUP BY mc.user_id
+    """, conn)
+
     df = samples.merge(user_feat, on='user_id', how='left')
     df = df.merge(movie_feat, on='movie_id', how='left')
+    df = df.merge(emotion_feat, on='user_id', how='left')
     df.fillna({'user_avg_rating': 3.0, 'movie_avg_rating': 3.0,
                'user_comment_count': 0, 'movie_comment_count': 0,
                'user_fav_actor_count': 0, 'user_fav_role_count': 0,
                'user_fav_movie_count': 0, 'movie_fav_count': 0,
                'runtime': 90, 'genre': '', 'main_type': '',
-               'language': '', 'director': '', 'country_region': ''}, inplace=True)
+               'language': '', 'director': '', 'country_region': '',
+               'user_emotion_tag_count': 0,
+               'user_top_emotion_tag': 'unknown',
+               'user_sentiment': 'neutral'}, inplace=True)
     return df
 
 
@@ -112,10 +141,12 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
 # ============================================================
 
 def preprocess(df: pd.DataFrame):
-    sparse_cols = ['user_id', 'movie_id', 'genre', 'main_type', 'language', 'director', 'country_region']
+    sparse_cols = ['user_id', 'movie_id', 'genre', 'main_type', 'language', 'director', 'country_region',
+                   'user_top_emotion_tag', 'user_sentiment']
     dense_cols = ['user_avg_rating', 'user_comment_count', 'user_fav_actor_count',
                   'user_fav_role_count', 'user_fav_movie_count',
-                  'movie_avg_rating', 'movie_comment_count', 'movie_fav_count', 'runtime']
+                  'movie_avg_rating', 'movie_comment_count', 'movie_fav_count', 'runtime',
+                  'user_emotion_tag_count']
 
     for col in sparse_cols:
         df[col] = LabelEncoder().fit_transform(df[col].astype(str))
@@ -131,6 +162,8 @@ def preprocess(df: pd.DataFrame):
         SparseFeat('language', df['language'].nunique() + 1, 2),
         SparseFeat('director', df['director'].nunique() + 1, 4),
         SparseFeat('country_region', df['country_region'].nunique() + 1, 2),
+        SparseFeat('user_top_emotion_tag', df['user_top_emotion_tag'].nunique() + 1, 4),
+        SparseFeat('user_sentiment', df['user_sentiment'].nunique() + 1, 2),
     ]
     dense_features = [DenseFeat(col, 1) for col in dense_cols]
     feature_columns = sparse_features + dense_features

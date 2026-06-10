@@ -317,6 +317,8 @@ const close = () => {
               <li v-for="(c, i) in comments" :key="i" class="rd-comment-item">
                 <strong>{{ c.user }}</strong>
                 <span class="rd-star-rating">{{ '★'.repeat(Number(c.rating)) }}</span>
+                <span v-if="c.sentiment" class="sentiment-dot">{{ c.sentiment === 'positive' ? '😊' : c.sentiment === 'negative' ? '😞' : '😐' }}</span>
+                <span v-if="c.emotionTag" class="emotion-tag">{{ c.emotionTag }}</span>
                 <span class="rd-comment-text">{{ c.text }}</span>
                 <span class="rd-time">{{ c.time }}</span>
               </li>

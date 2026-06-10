@@ -22,4 +22,8 @@ public class MovieComment {
     private Integer likesCount;
     private Boolean likedByCurrentUser;
     private String movieTitle;
+
+    // transient: populated from CommentEmotionTag
+    private String emotionTag;
+    private String sentiment;
 }

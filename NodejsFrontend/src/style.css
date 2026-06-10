@@ -397,6 +397,23 @@ a {
   font-weight: 600;
 }
 
+/* 评论情感标签 */
+.emotion-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  color: #475569;
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.sentiment-dot {
+  font-size: 13px;
+  line-height: 1;
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));

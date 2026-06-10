@@ -227,6 +227,9 @@ export const listCharacterComments = (characterId, sort = 'newest', token) => {
 export const toggleCharacterCommentLike = (token, commentId) =>
   requestWithAuth(`/api/anime-characters/comments/${commentId}/like`, token, { method: 'POST' })
 
+export const deleteCharacterComment = (token, commentId) =>
+  requestWithAuth(`/api/anime-characters/comments/${commentId}`, token, { method: 'DELETE' })
+
 export const listActors = (page = 1, size = 20, keyword = '') =>
   request(`/api/actors?${buildQuery({ page, size, keyword })}`, { method: 'GET' })
 

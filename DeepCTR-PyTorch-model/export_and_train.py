@@ -114,6 +114,37 @@ def export_movie_features(conn) -> pd.DataFrame:
     return pd.read_sql(sql, conn)
 
 
+def export_user_emotion_features(conn) -> pd.DataFrame:
+    """从 CommentEmotionTag 提取用户偏好标签特征（三级标签体系）"""
+    sql = """
+    SELECT
+        mc.user_id,
+        COUNT(DISTINCT cet.id) AS user_emotion_tag_count,
+        COALESCE(
+            (SELECT cet2.emotion_category
+             FROM movie_comment mc2
+             JOIN CommentEmotionTag cet2 ON cet2.comment_id = mc2.id
+             WHERE mc2.user_id = mc.user_id AND cet2.comment_type = 'movie'
+             GROUP BY cet2.emotion_category
+             ORDER BY COUNT(*) DESC LIMIT 1),
+            'unknown'
+        ) AS user_top_emotion_tag,
+        COALESCE(
+            (SELECT cet3.sentiment
+             FROM movie_comment mc3
+             JOIN CommentEmotionTag cet3 ON cet3.comment_id = mc3.id
+             WHERE mc3.user_id = mc.user_id AND cet3.sentiment IS NOT NULL
+             GROUP BY cet3.sentiment
+             ORDER BY COUNT(*) DESC LIMIT 1),
+            'neutral'
+        ) AS user_sentiment
+    FROM movie_comment mc
+    JOIN CommentEmotionTag cet ON cet.comment_id = mc.id
+    GROUP BY mc.user_id
+    """
+    return pd.read_sql(sql, conn)
+
+
 def export_actor_match(conn, user_id, movie_id) -> int:
     """用户偏好演员与电影演员的重合数"""
     sql = """
@@ -159,9 +190,14 @@ def build_dataset(conn) -> pd.DataFrame:
     movie_feat = export_movie_features(conn)
     print(f"  电影特征: {len(movie_feat)} 行")
 
-    print("[5/5] 拼接特征...")
+    print("[5/5] 导出用户情感偏好特征...")
+    emotion_feat = export_user_emotion_features(conn)
+    print(f"  情感标签特征: {len(emotion_feat)} 行")
+
+    print("[6/6] 拼接特征...")
     df = samples.merge(user_feat, on='user_id', how='left')
     df = df.merge(movie_feat, on='movie_id', how='left')
+    df = df.merge(emotion_feat, on='user_id', how='left')
 
     # 填充缺失值
     df.fillna({'user_avg_rating': 3.0, 'movie_avg_rating': 3.0,
@@ -169,7 +205,10 @@ def build_dataset(conn) -> pd.DataFrame:
                'user_fav_actor_count': 0, 'user_fav_role_count': 0,
                'user_fav_movie_count': 0, 'movie_fav_count': 0,
                'runtime': 90, 'genre': '', 'main_type': '',
-               'language': '', 'director': '', 'country_region': ''}, inplace=True)
+               'language': '', 'director': '', 'country_region': '',
+               'user_emotion_tag_count': 0,
+               'user_top_emotion_tag': 'unknown',
+               'user_sentiment': 'neutral'}, inplace=True)
 
     return df
 
@@ -180,10 +219,12 @@ def build_dataset(conn) -> pd.DataFrame:
 
 def preprocess_features(df: pd.DataFrame):
     """Sparse LabelEncoder + Dense MinMaxScaler"""
-    sparse_cols = ['user_id', 'movie_id', 'genre', 'main_type', 'language', 'director', 'country_region']
+    sparse_cols = ['user_id', 'movie_id', 'genre', 'main_type', 'language', 'director', 'country_region',
+                   'user_top_emotion_tag', 'user_sentiment']
     dense_cols = ['user_avg_rating', 'user_comment_count', 'user_fav_actor_count',
                   'user_fav_role_count', 'user_fav_movie_count',
-                  'movie_avg_rating', 'movie_comment_count', 'movie_fav_count', 'runtime']
+                  'movie_avg_rating', 'movie_comment_count', 'movie_fav_count', 'runtime',
+                  'user_emotion_tag_count']
 
     # Sparse Encoding
     for col in sparse_cols:
@@ -203,6 +244,8 @@ def preprocess_features(df: pd.DataFrame):
         SparseFeat('language', df['language'].nunique() + 1, 2),
         SparseFeat('director', df['director'].nunique() + 1, 4),
         SparseFeat('country_region', df['country_region'].nunique() + 1, 2),
+        SparseFeat('user_top_emotion_tag', df['user_top_emotion_tag'].nunique() + 1, 4),
+        SparseFeat('user_sentiment', df['user_sentiment'].nunique() + 1, 2),
     ]
     dense_features = [DenseFeat(col, 1) for col in dense_cols]
 

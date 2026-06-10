@@ -24,6 +24,8 @@ const loadComments = async () => {
       text: c.content,
       time: formatTime(c.createdAt),
       likesCount: c.likesCount || 0,
+      emotionTag: c.emotionTag || '',
+      sentiment: c.sentiment || '',
     }))
   } catch (e) {
     error.value = e.message || '加载评论失败'
@@ -74,6 +76,8 @@ onMounted(() => {
           <div class="mr-movie">
             <RouterLink :to="`/movie/${c.movieId}`" class="mr-movie-link">{{ c.movieTitle }}</RouterLink>
             <span class="mr-rating">{{ '★'.repeat(c.rating) }}</span>
+            <span v-if="c.sentiment" class="sentiment-dot">{{ c.sentiment === 'positive' ? '😊' : c.sentiment === 'negative' ? '😞' : '😐' }}</span>
+          <span v-if="c.emotionTag" class="emotion-tag">{{ c.emotionTag }}</span>
           </div>
           <p class="mr-text">{{ c.text }}</p>
           <div class="mr-meta">

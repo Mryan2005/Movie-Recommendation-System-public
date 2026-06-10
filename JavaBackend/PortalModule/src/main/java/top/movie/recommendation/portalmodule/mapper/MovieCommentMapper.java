@@ -33,7 +33,9 @@ public interface MovieCommentMapper {
                 u.username,
                 u.nickname,
                 COALESCE(lc.cnt, 0) AS likesCount,
-                IF(cul.user_id IS NOT NULL, TRUE, FALSE) AS likedByCurrentUser
+                IF(cul.user_id IS NOT NULL, TRUE, FALSE) AS likedByCurrentUser,
+                ect.emotion_category AS emotionTag,
+                ect.sentiment AS sentiment
             FROM `movie_comment` mc
             JOIN `User` u ON u.id = mc.user_id
             LEFT JOIN (
@@ -42,6 +44,12 @@ public interface MovieCommentMapper {
                 GROUP BY comment_id
             ) lc ON lc.comment_id = mc.id
             LEFT JOIN `MovieCommentLike` cul ON cul.comment_id = mc.id AND cul.user_id = #{currentUserId}
+            LEFT JOIN `CommentEmotionTag` ect ON ect.comment_id = mc.id
+                AND ect.comment_type = 'movie'
+                AND ect.id = (
+                    SELECT MAX(id) FROM `CommentEmotionTag`
+                    WHERE comment_id = mc.id AND comment_type = 'movie'
+                )
             WHERE mc.movie_id = #{movieId}
             AND mc.is_blocked = FALSE
             <if test="sort == 'hottest'">
@@ -86,12 +94,20 @@ public interface MovieCommentMapper {
                 mc.id, mc.user_id AS userId, mc.movie_id AS movieId,
                 mc.rating, mc.content, mc.is_blocked AS isBlocked, mc.created_at AS createdAt,
                 m.title AS movieTitle,
-                COALESCE(lc.cnt, 0) AS likesCount
+                COALESCE(lc.cnt, 0) AS likesCount,
+                ect.emotion_category AS emotionTag,
+                ect.sentiment AS sentiment
             FROM `movie_comment` mc
             JOIN `Movie` m ON m.id = mc.movie_id
             LEFT JOIN (
                 SELECT comment_id, COUNT(*) AS cnt FROM `MovieCommentLike` GROUP BY comment_id
             ) lc ON lc.comment_id = mc.id
+            LEFT JOIN `CommentEmotionTag` ect ON ect.comment_id = mc.id
+                AND ect.comment_type = 'movie'
+                AND ect.id = (
+                    SELECT MAX(id) FROM `CommentEmotionTag`
+                    WHERE comment_id = mc.id AND comment_type = 'movie'
+                )
             WHERE mc.user_id = #{userId}
             AND mc.is_blocked = FALSE
             ORDER BY mc.created_at DESC

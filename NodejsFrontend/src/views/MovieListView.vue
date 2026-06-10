@@ -140,6 +140,8 @@ const loadComments = async (movieId) => {
       rating: c.rating, text: c.content, time: formatTime(c.createdAt),
       likesCount: c.likesCount || 0,
       liked: c.likedByCurrentUser || false,
+      emotionTag: c.emotionTag || '',
+      sentiment: c.sentiment || '',
     }))
   } catch { comments.value = [] } finally { commentsLoading.value = false }
 }
@@ -556,6 +558,8 @@ onBeforeUnmount(() => {
                   <RouterLink v-if="c.userId" :to="`/users/${c.userId}`" class="ad-comment-user"><strong>{{ c.user }}</strong></RouterLink>
                 <strong v-else>{{ c.user }}</strong>
                   <span class="ad-star-rating">{{ '★'.repeat(Number(c.rating)) }}</span>
+                  <span v-if="c.sentiment" class="sentiment-dot">{{ c.sentiment === 'positive' ? '😊' : c.sentiment === 'negative' ? '😞' : '😐' }}</span>
+                  <span v-if="c.emotionTag" class="emotion-tag">{{ c.emotionTag }}</span>
                   <span class="ad-comment-text">{{ c.text }}</span>
                 <button class="ad-like-btn" :class="{ liked: c.liked }" @click="toggleLike(c)" :title="c.liked ? '取消点赞' : '点赞'">
                   {{ c.liked ? '❤️' : '🤍' }} {{ c.likesCount || '' }}

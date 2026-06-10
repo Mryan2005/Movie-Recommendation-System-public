@@ -16,4 +16,8 @@ public class CharacterComment {
     private String nickname;
     private Integer likesCount;
     private Boolean likedByCurrentUser;
+
+    // transient: populated from CommentEmotionTag
+    private String emotionTag;
+    private String sentiment;
 }

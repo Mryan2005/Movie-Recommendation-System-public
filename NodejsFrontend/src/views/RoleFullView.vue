@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
-import { getAnimeCharacter, getAnimeCharacterMovies, getUserPreferences, updateFavoriteAnimeCharacters, createCharacterComment, listCharacterComments, toggleCharacterCommentLike } from '../services/authApi'
+import { getAnimeCharacter, getAnimeCharacterMovies, getUserPreferences, updateFavoriteAnimeCharacters, createCharacterComment, listCharacterComments, toggleCharacterCommentLike, deleteCharacterComment } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
 import { proxyImage } from '../utils/profileMapping'
 
@@ -91,7 +91,7 @@ const loadComments = async (characterId) => {
   commentsLoading.value = true
   try {
     const data = await listCharacterComments(characterId, sortMode.value, auth.state.token)
-    comments.value = (data || []).map((c) => ({ id: c.id, userId: c.userId, user: c.nickname || c.username || '匿名', rating: c.rating, text: c.content, time: formatTime(c.createdAt), likesCount: c.likesCount || 0, liked: c.likedByCurrentUser || false }))
+    comments.value = (data || []).map((c) => ({ id: c.id, userId: c.userId, user: c.nickname || c.username || '匿名', rating: c.rating, text: c.content, time: formatTime(c.createdAt), likesCount: c.likesCount || 0, liked: c.likedByCurrentUser || false, emotionTag: c.emotionTag || '', sentiment: c.sentiment || '' }))
   } catch { comments.value = [] } finally { commentsLoading.value = false }
 }
 
@@ -114,14 +114,23 @@ const submitComment = async () => {
   catch { /* silent */ }
 }
 
+const currentUserId = computed(() => auth.state.user?.id)
+
+const deleteComment = async (comment) => {
+  if (!auth.state.token || !role.value) return
+  if (!confirm('确定删除该评论吗？')) return
+  try {
+    await deleteCharacterComment(auth.state.token, comment.id)
+    await loadComments(role.value.id)
+  } catch { /* silent */ }
+}
+
 const toggleLike = async (c) => {
   if (!auth.state.token || !role.value) return
   try { await toggleCharacterCommentLike(auth.state.token, c.id); await loadComments(role.value.id) } catch { /* silent */ }
 }
 
 const setSort = (mode) => { sortMode.value = mode; if (role.value) loadComments(role.value.id) }
-
-const currentUserId = computed(() => auth.state.user?.id)
 
 const goBack = () => {
   if (window.history.length > 1) router.back()
@@ -180,8 +189,11 @@ onMounted(() => fetchRole())
               <RouterLink v-if="c.userId" :to="`/users/${c.userId}`" class="rf-comment-user"><strong>{{ c.user }}</strong></RouterLink>
               <strong v-else>{{ c.user }}</strong>
               <span class="rf-star-rating">{{ '★'.repeat(Number(c.rating)) }}</span>
+              <span v-if="c.sentiment" class="sentiment-dot">{{ c.sentiment === 'positive' ? '😊' : c.sentiment === 'negative' ? '😞' : '😐' }}</span>
+              <span v-if="c.emotionTag" class="emotion-tag">{{ c.emotionTag }}</span>
               <span class="rf-comment-text">{{ c.text }}</span>
               <button class="rf-like-btn" :class="{ liked: c.liked }" @click="toggleLike(c)">{{ c.liked ? '❤️' : '🤍' }} {{ c.likesCount || '' }}</button>
+              <button v-if="currentUserId === c.userId" class="rf-delete-btn" @click="deleteComment(c)" title="删除评论">🗑</button>
               <span class="rf-time">{{ c.time }}</span>
             </li>
           </ul>
@@ -233,5 +245,7 @@ onMounted(() => fetchRole())
 .rf-like-btn { background: none; border: none; cursor: pointer; font-size: 13px; opacity: 0.7; }
 .rf-like-btn:hover { opacity: 1; }
 .rf-like-btn.liked { opacity: 1; }
+.rf-delete-btn { background: none; border: none; cursor: pointer; font-size: 12px; opacity: 0.4; padding: 0 4px; }
+.rf-delete-btn:hover { opacity: 1; }
 .rf-time { font-size: 11px; color: rgba(15,23,42,0.38); white-space: nowrap; }
 </style>
