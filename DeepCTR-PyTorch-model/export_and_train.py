@@ -69,26 +69,25 @@ def export_positive_samples(conn) -> pd.DataFrame:
 
 
 def export_negative_samples(conn, limit=50000) -> pd.DataFrame:
-    """负样本：低评分 + 未收藏未高评 + 评论未收藏"""
+    """负样本：未收藏未评论 + 评论未收藏 + 低评分"""
     sql = f"""
     SELECT user_id, movie_id, 0 AS label FROM (
-        -- 1. 低评分
-        SELECT user_id, movie_id FROM UserRateMovie
-        WHERE rating <= 3 AND isBlocked = FALSE
+        -- 1. 未收藏未评论：用户完全没有交互过的影视（随机采样）
+        SELECT u.id AS user_id, m.id AS movie_id FROM User u
+        CROSS JOIN (SELECT id FROM Movie ORDER BY RAND() LIMIT 200) m
+        WHERE (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM movie_comment)
+          AND (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM UserFavoriteMovie)
         UNION
-        -- 2. 未收藏未高评：评论过但没收藏且评分 < 4
-        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
-        WHERE mc.rating < 4 AND mc.is_blocked = FALSE
-          AND (mc.user_id, mc.movie_id) NOT IN (
-            SELECT user_id, movie_id FROM UserFavoriteMovie
-          )
-        UNION
-        -- 3. 评论未收藏：评论过但没收藏（任何评分）
+        -- 2. 评论未收藏：评论过但没收藏
         SELECT mc.user_id, mc.movie_id FROM movie_comment mc
         WHERE mc.is_blocked = FALSE
           AND (mc.user_id, mc.movie_id) NOT IN (
             SELECT user_id, movie_id FROM UserFavoriteMovie
           )
+        UNION
+        -- 3. 低评分
+        SELECT user_id, movie_id FROM UserRateMovie
+        WHERE rating <= 3 AND isBlocked = FALSE
     ) t
     LIMIT {limit}
     """
