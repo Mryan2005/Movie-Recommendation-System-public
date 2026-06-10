@@ -189,6 +189,7 @@ onMounted(() => fetchRole())
       </div>
     </div>
   </div>
+</div>
 </template>
 
 <style scoped>
