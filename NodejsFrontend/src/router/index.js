@@ -10,7 +10,6 @@ const SettingsView = () => import('../views/SettingsView.vue')
 const ActorDetailView = () => import('../views/ActorDetailView.vue')
 const ActorFullView = () => import('../views/ActorFullView.vue')
 const MovieFullView = () => import('../views/MovieFullView.vue')
-const RoleDetailView = () => import('../views/RoleDetailView.vue')
 const RoleFullView = () => import('../views/RoleFullView.vue')
 const MovieListView = () => import('../views/MovieListView.vue')
 const PlaylistDetailView = () => import('../views/PlaylistDetailView.vue')
@@ -39,8 +38,7 @@ const router = createRouter({
     { path: '/actor-detail/:id', name: 'actor-detail', component: ActorFullView },
     { path: '/movie/:id', name: 'movie', component: MovieFullView },
     { path: '/movie-detail/:id', name: 'movie-full', component: MovieFullView },
-    { path: '/role/:id', name: 'role', component: RoleDetailView },
-    { path: '/role-detail/:id', name: 'role-detail', component: RoleFullView },
+    { path: '/role/:id', name: 'role', component: RoleFullView },
     { path: '/playlist/:id', name: 'playlist', component: PlaylistDetailView },
   ],
 })

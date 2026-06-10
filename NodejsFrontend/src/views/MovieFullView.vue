@@ -445,8 +445,8 @@ onBeforeUnmount(() => {
             <h4 class="mf-section-head">动漫角色</h4>
             <div class="mf-cast-list">
               <div v-for="c in animeCharacters" :key="c.id" class="mf-cast-item">
-                <RouterLink :to="`/role-detail/${c.id}`" class="mf-cast-thumb" :style="{ backgroundImage: `url(${proxyImage(c.imageUrl) || createThumb(c.name, '#1e3a8a')})` }"></RouterLink>
-                <RouterLink :to="`/role-detail/${c.id}`" class="mf-cast-name">{{ c.name }}</RouterLink>
+                <RouterLink :to="`/role/${c.id}`" class="mf-cast-thumb" :style="{ backgroundImage: `url(${proxyImage(c.imageUrl) || createThumb(c.name, '#1e3a8a')})` }"></RouterLink>
+                <RouterLink :to="`/role/${c.id}`" class="mf-cast-name">{{ c.name }}</RouterLink>
                 <div class="mf-cast-role">{{ c.attributes?.split('\n')[0] || '' }}</div>
               </div>
             </div>
