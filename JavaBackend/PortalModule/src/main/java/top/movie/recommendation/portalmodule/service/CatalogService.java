@@ -84,6 +84,7 @@ public class CatalogService {
         if (movie == null) {
             throw PortalExceptions.badRequest("电影不存在");
         }
+        movie.setCastList(movieMapper.findCastByMovieId(id));
         return movie;
     }
 
@@ -150,6 +151,7 @@ public class CatalogService {
         if (actor == null) {
             throw PortalExceptions.badRequest("演员不存在");
         }
+        actor.setFilmList(actorMapper.findFilmsByActorId(id));
         return actor;
     }
 

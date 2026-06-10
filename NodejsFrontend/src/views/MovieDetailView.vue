@@ -53,14 +53,6 @@ const starsForRating = (rating) => {
   return '★'.repeat(filled) + '☆'.repeat(5 - filled)
 }
 
-const parseList = (value) => {
-  if (!value) return []
-  return value
-    .split(/[、/,，]/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-}
-
 const buildMovie = (data) => ({
   id: data.id,
   title: data.title,
@@ -72,7 +64,18 @@ const buildMovie = (data) => ({
   rating: null,
   ratingCount: '',
   summary: data.synopsis || '暂无简介。',
-  cast: parseList(data.cast).map((name) => ({ name, role: '', image: createThumb(name, '#1e3a8a') })),
+  cast: (data.castList && data.castList.length
+    ? data.castList.map((c) => ({
+        id: c.actorId,
+        name: c.name,
+        role: c.role || '',
+        image: c.imageUrl ? proxyImage(c.imageUrl) : createThumb(c.name, '#1e3a8a'),
+      }))
+    : (data.cast || '').split(/[、/,，]/).map((name) => {
+        name = name.trim()
+        return name ? { id: null, name, role: '', image: createThumb(name, '#1e3a8a') } : null
+      }).filter(Boolean)
+  ),
   image: data.posterImageUrl ? proxyImage(data.posterImageUrl) : createThumb(data.title),
   country: data.countryRegion || '',
   language: data.language || '',
@@ -302,7 +305,7 @@ const close = () => {
               <div class="md-stars">暂无评分</div>
             </template>
           </div>
-          <div class="detail-actions">
+          <div v-if="auth.isLoggedIn.value" class="detail-actions">
             <button
               v-if="isFavorited"
               class="ghost-btn tiny danger"
@@ -376,7 +379,8 @@ const close = () => {
             <h4 class="md-section-head">主演</h4>
             <div class="md-cast-list">
               <div v-for="actor in movie.cast" :key="actor.name" class="md-cast-item">
-                <div class="md-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></div>
+                <RouterLink v-if="actor.id" :to="`/actor/${actor.id}`" class="md-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></RouterLink>
+                <div v-else class="md-cast-thumb" :style="{ backgroundImage: `url(${actor.image})` }"></div>
                 <div class="md-cast-name">{{ actor.name }}</div>
                 <div class="md-cast-role">{{ actor.role }}</div>
               </div>

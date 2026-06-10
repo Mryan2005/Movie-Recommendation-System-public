@@ -2,6 +2,8 @@ package top.movie.recommendation.portalmodule.model;
 
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 public class Movie {
     private Integer id;
@@ -23,4 +25,7 @@ public class Movie {
     private String aka;
     private String imdb;
     private String releasePremiere;
+
+    // transient: populated from MovieAndActor + Actor join
+    private List<CastMember> castList;
 }

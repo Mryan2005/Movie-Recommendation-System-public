@@ -46,7 +46,12 @@ const buildActor = (data) => ({
   birthplace: '',
   occupation: '',
   highlights: [],
-  films: [],
+  films: (data.filmList || []).map((f) => ({
+    movieId: f.movieId,
+    title: f.title,
+    year: f.year || '',
+    role: f.role || '',
+  })),
 })
 
 const fetchActor = async () => {
@@ -326,8 +331,9 @@ watch(
             <ul v-if="actor.films?.length" class="ad-film-list">
               <li v-for="film in actor.films" :key="film.title" class="ad-film-item">
                 <span class="ad-film-year">{{ film.year }}</span>
-                <span class="ad-film-title">{{ film.title }}</span>
-                <span class="ad-film-role">饰 {{ film.role }}</span>
+                <RouterLink v-if="film.movieId" :to="`/movie/${film.movieId}`" class="ad-film-title">{{ film.title }}</RouterLink>
+                <span v-else class="ad-film-title">{{ film.title }}</span>
+                <span v-if="film.role" class="ad-film-role">{{ ['配音','导演','演员','编剧','自己','制片人','编剧','摄影','剪辑','音乐','作曲','监制','摄影指导','原著作者','联合执导','总导演','联合导演','演出','Co-director'].includes(film.role) ? film.role : `饰 ${film.role}` }}</span>
               </li>
             </ul>
             <p v-else class="muted">暂无作品信息</p>
@@ -547,6 +553,11 @@ watch(
   font-weight: 600;
   flex: 1;
   color: #1e293b;
+  text-decoration: none;
+}
+a.ad-film-title:hover {
+  color: #2563eb;
+  text-decoration: underline;
 }
 
 .ad-film-role {

@@ -3,6 +3,7 @@ package top.movie.recommendation.portalmodule.mapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import top.movie.recommendation.portalmodule.model.CastMember;
 import top.movie.recommendation.portalmodule.model.Movie;
 
 import java.util.List;
@@ -145,4 +146,13 @@ public interface MovieMapper {
             LIMIT #{limit}
             """)
     List<Movie> findLatestReleased(@Param("limit") int limit);
+
+    @Select("""
+            SELECT a.id AS actorId, a.name, ma.role, a.image_url AS imageUrl
+            FROM `MovieAndActor` ma
+            JOIN `Actor` a ON a.id = ma.actor_id
+            WHERE ma.movie_id = #{movieId}
+            ORDER BY a.id
+            """)
+    List<CastMember> findCastByMovieId(@Param("movieId") Integer movieId);
 }
