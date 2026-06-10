@@ -67,39 +67,24 @@ def export_like_samples(conn) -> pd.DataFrame:
 
 
 def export_neutral_samples(conn) -> pd.DataFrame:
-    """一般(label=1)：未评论未收藏 + 评论未收藏"""
-    # 1. 评论未收藏
-    sql1 = """
-    SELECT mc.user_id, mc.movie_id, 1 AS label FROM movie_comment mc
-    WHERE mc.is_blocked = FALSE
-      AND (mc.user_id, mc.movie_id) NOT IN (
-        SELECT user_id, movie_id FROM UserFavoriteMovie
-      )
+    """一般(label=1)：未评论未收藏(缺省) + 评论未收藏"""
+    sql = """
+    SELECT user_id, movie_id, 1 AS label FROM (
+        -- 未评论未收藏：随机分配未交互电影，特征拼接时 fillna 自动补缺省值
+        SELECT u.id AS user_id, m.id AS movie_id FROM User u
+        CROSS JOIN (SELECT id FROM Movie ORDER BY RAND() LIMIT 200) m
+        WHERE (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM movie_comment)
+          AND (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM UserFavoriteMovie)
+        UNION
+        -- 评论未收藏
+        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
+        WHERE mc.is_blocked = FALSE
+          AND (mc.user_id, mc.movie_id) NOT IN (
+            SELECT user_id, movie_id FROM UserFavoriteMovie
+          )
+    ) t
     """
-    commented = pd.read_sql(sql1, conn)
-
-    # 2. 未评论未收藏（手动补全：对每个活跃用户随机分配未交互的电影）
-    users = pd.read_sql("SELECT DISTINCT user_id FROM movie_comment", conn)
-    movies = pd.read_sql("SELECT id AS movie_id FROM Movie", conn)
-    interacted = pd.read_sql("SELECT user_id, movie_id FROM movie_comment UNION SELECT user_id, movie_id FROM UserFavoriteMovie", conn)
-    interacted_set = set(zip(interacted['user_id'], interacted['movie_id']))
-
-    rows = []
-    np.random.seed(42)
-    for _, u in users.iterrows():
-        uid = u['user_id']
-        candidates = movies[~movies['movie_id'].isin(
-            [mid for (iud, mid) in interacted_set if iud == uid]
-        )]
-        n = min(len(candidates), 10)  # 每个用户最多补 10 条
-        if n > 0:
-            sampled = candidates.sample(n, random_state=42)
-            for _, m in sampled.iterrows():
-                rows.append({'user_id': uid, 'movie_id': m['movie_id'], 'label': 1})
-
-    random_unseen = pd.DataFrame(rows)
-    neutral = pd.concat([commented, random_unseen], ignore_index=True)
-    return neutral
+    return pd.read_sql(sql, conn)
 
 
 def export_dislike_samples(conn) -> pd.DataFrame:
@@ -230,8 +215,12 @@ def build_dataset(conn) -> pd.DataFrame:
     dislike = dislike[~dislike.apply(lambda r: (r['user_id'], r['movie_id']) in (like_pairs | neutral_pairs), axis=1)]
 
     samples = pd.concat([like, neutral, dislike], ignore_index=True)
-    print(f"  总样本: {len(samples)} 条  like={len(like)} neutral={len(neutral)} dislike={len(dislike)}")
-    print(f"  标签分布:\n{samples['label'].value_counts().to_string()}")
+    # deepctr_torch 只支持 binary：喜欢(原label=2)→1，一般/讨厌→0
+    samples['label_binary'] = (samples['label'] == 2).astype(int)
+    samples['label'] = samples['label_binary']
+    samples.drop(columns=['label_binary'], inplace=True)
+    print(f"  总样本: {len(samples)} 条  like(原)={len(like)} neutral={len(neutral)} dislike(原)={len(dislike)}")
+    print(f"  标签分布(binary):\n{samples['label'].value_counts().to_string()}")
 
     print("[3/5] 导出用户特征...")
     user_feat = export_user_features(conn)
@@ -318,7 +307,7 @@ def preprocess_features(df: pd.DataFrame):
         X[feat] = df[feat].astype(np.int64).values
     for feat in dense_cols:
         X[feat] = df[feat].astype(np.float32).values
-    y = df['label'].astype(np.int64).values
+    y = df['label'].astype(np.float32).values
 
     return X, y, feature_columns, sparse_features, dense_features
 
@@ -336,8 +325,7 @@ def train_model(X, y, feature_columns, args):
     y_train = y[train_idx]
     y_val   = y[val_idx]
 
-    print(f"Train: {len(y_train)} samples")
-    print(f"  label distribution: 讨厌(0)={int((y_train==0).sum())}, 一般(1)={int((y_train==1).sum())}, 喜欢(2)={int((y_train==2).sum())}")
+    print(f"Train: {len(y_train)} samples, pos={int(y_train.sum())}, neg={int(len(y_train)-y_train.sum())}")
 
     model = DeepFM(
         linear_feature_columns=feature_columns,
@@ -346,10 +334,10 @@ def train_model(X, y, feature_columns, args):
         dnn_dropout=0.2,
         l2_reg_linear=1e-5,
         l2_reg_embedding=1e-5,
-        task='multiclass',
         device='cuda' if torch.cuda.is_available() else 'cpu',
     )
-    model.compile('adam', 'sparse_categorical_crossentropy', metrics=['accuracy'])
+    # deepctr_torch 不支持 multiclass，用 binary：喜欢(2)→1，其他→0
+    model.compile('adam', 'binary_crossentropy', metrics=['auc'])
 
     history = model.fit(
         X_train, y_train,

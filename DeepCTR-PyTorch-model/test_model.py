@@ -92,6 +92,8 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
     neutral_pairs = set(zip(neutral['user_id'], neutral['movie_id']))
     dislike = dislike[~dislike.apply(lambda r: (r['user_id'], r['movie_id']) in (like_pairs | neutral_pairs), axis=1)]
     samples = pd.concat([like, neutral, dislike], ignore_index=True)
+    # binary: 喜欢(原label=2)→1，其他→0
+    samples['label'] = (samples['label'] == 2).astype(int)
     samples = samples.sample(n=min(limit, len(samples)), random_state=42)
 
     # 用户特征
@@ -203,7 +205,7 @@ def preprocess(df: pd.DataFrame, spec_path='feature_spec.pkl'):
         X[feat] = df[feat].astype(np.int64).values
     for feat in dense_cols:
         X[feat] = df[feat].astype(np.float32).values
-    y = df['label'].astype(np.int64).values
+    y = df['label'].astype(np.float32).values
 
     return X, y, feature_columns, df
 
@@ -213,24 +215,23 @@ def preprocess(df: pd.DataFrame, spec_path='feature_spec.pkl'):
 # ============================================================
 
 def test_pytorch(model_path, X, y, feature_columns):
-    """加载 PyTorch 模型并评估（3 分类）"""
+    """加载 PyTorch 模型并评估（binary）"""
     model = DeepFM(
         linear_feature_columns=feature_columns,
         dnn_feature_columns=feature_columns,
         dnn_hidden_units=[64, 32],
         dnn_dropout=0.2,
-        task='multiclass',
         device='cuda' if torch.cuda.is_available() else 'cpu',
     )
-    model.compile('adam', 'sparse_categorical_crossentropy', metrics=['accuracy'])
+    model.compile('adam', 'binary_crossentropy', metrics=['auc'])
     model.load_state_dict(torch.load(model_path, map_location='cpu'))
     model.eval()
 
-    pred = model.predict(X, batch_size=1024)  # shape (N, 3) — softmax probabilities
-    y_pred_class = pred.argmax(axis=1)         # predicted class 0/1/2
-    y_pred_like = pred[:, 2]                   # P(喜欢) 用于 Top-K
+    pred = model.predict(X, batch_size=1024)
+    y_pred = pred.flatten()
+    y_pred_binary = (y_pred >= 0.5).astype(int)
 
-    return y_pred_class, y_pred_like, pred
+    return y_pred, y_pred_binary
 
 
 # ============================================================
@@ -238,7 +239,7 @@ def test_pytorch(model_path, X, y, feature_columns):
 # ============================================================
 
 def test_onnx(model_path, X, y):
-    """加载 ONNX 模型并评估（3 分类）"""
+    """加载 ONNX 模型并评估（binary）"""
     import onnxruntime as ort
     session = ort.InferenceSession(model_path)
 
@@ -247,40 +248,39 @@ def test_onnx(model_path, X, y):
         inputs[k] = np.array(v, dtype=np.float32).reshape(-1, 1)
 
     outputs = session.run(None, inputs)
-    pred = outputs[0]  # shape (N, 3)
-    y_pred_class = pred.argmax(axis=1)
-    y_pred_like = pred[:, 2]
+    y_pred = outputs[0].flatten()
+    y_pred_binary = (y_pred >= 0.5).astype(int)
 
-    return y_pred_class, y_pred_like, pred
+    return y_pred, y_pred_binary
 
 
 # ============================================================
 # 评估指标
 # ============================================================
 
-def compute_metrics(y_true, y_pred_class):
-    """计算 3 分类指标"""
+def compute_metrics(y_true, y_pred, y_pred_binary):
+    """计算二分分类指标"""
+    from sklearn.metrics import roc_auc_score
     return {
-        'Accuracy': accuracy_score(y_true, y_pred_class),
-        'Precision(macro)': precision_score(y_true, y_pred_class, average='macro', zero_division=0),
-        'Recall(macro)': recall_score(y_true, y_pred_class, average='macro', zero_division=0),
-        'F1(macro)': f1_score(y_true, y_pred_class, average='macro', zero_division=0),
+        'AUC': roc_auc_score(y_true, y_pred) if len(np.unique(y_true)) > 1 else float('nan'),
+        'Accuracy': accuracy_score(y_true, y_pred_binary),
+        'Precision': precision_score(y_true, y_pred_binary, zero_division=0),
+        'Recall': recall_score(y_true, y_pred_binary, zero_division=0),
+        'F1': f1_score(y_true, y_pred_binary, zero_division=0),
     }
 
 
-def compute_topk_metrics(df: pd.DataFrame, y_pred_like, k=20):
-    """
-    Top-K 推荐：用 P(喜欢) 排序，统计 topK 中实际喜欢(label=2) 的命中率
-    """
-    df['pred'] = y_pred_like
+def compute_topk_metrics(df: pd.DataFrame, y_pred, k=20):
+    """Top-K：按预测分数排序，统计实际喜欢(label=1)的命中率"""
+    df['pred'] = y_pred
     user_hits = 0
     user_total = 0
     total_hits = 0
-    total_like = (df['label'] == 2).sum()
+    total_like = df['label'].sum()
 
     for user_id, group in df.groupby('user_id'):
         topk = group.nlargest(k, 'pred')
-        hits = (topk['label'] == 2).sum()
+        hits = topk['label'].sum()
         total_hits += hits
         user_hits += 1 if hits > 0 else 0
         user_total += 1
@@ -316,10 +316,8 @@ def main():
     conn = get_connection()
     try:
         df = export_test_data(conn, limit=args.samples)
-        labels = ['讨厌(0)', '一般(1)', '喜欢(2)']
         vc = df['label'].value_counts().sort_index()
-        dist = ', '.join(f'{labels[i]}={vc.get(i, 0)}' for i in range(3))
-        print(f"  测试样本: {len(df)} 条 ({dist})")
+        print(f"  测试样本: {len(df)} 条  pos={vc.get(1, 0)} neg={vc.get(0, 0)}")
     finally:
         conn.close()
 
@@ -330,13 +328,13 @@ def main():
     # 3. 推理
     print("\n[3/3] 模型推理...")
     if args.onnx:
-        y_pred_class, y_pred_like, _ = test_onnx(args.model, X, y)
+        y_pred, y_pred_binary = test_onnx(args.model, X, y)
     else:
-        y_pred_class, y_pred_like, _ = test_pytorch(args.model, X, y, feature_columns)
+        y_pred, y_pred_binary = test_pytorch(args.model, X, y, feature_columns)
 
     # 4. 评估
-    metrics = compute_metrics(y, y_pred_class)
-    topk = compute_topk_metrics(df_processed, y_pred_like, k=args.topk)
+    metrics = compute_metrics(y, y_pred, y_pred_binary)
+    topk = compute_topk_metrics(df_processed, y_pred, k=args.topk)
 
     print("\n" + "=" * 60)
     print("  分类指标")
