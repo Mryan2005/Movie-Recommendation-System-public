@@ -67,30 +67,30 @@ def export_like_samples(conn) -> pd.DataFrame:
 
 
 def export_neutral_samples(conn) -> pd.DataFrame:
-    """一般(label=1)：评论未收藏（评论过但没收藏）"""
+    """一般(label=1)：未评论未收藏 + 评论未收藏"""
     sql = """
-    SELECT user_id, movie_id, 1 AS label
-    FROM movie_comment mc
-    WHERE mc.is_blocked = FALSE
-      AND (mc.user_id, mc.movie_id) NOT IN (
-        SELECT user_id, movie_id FROM UserFavoriteMovie
-      )
-    """
-    return pd.read_sql(sql, conn)
-
-
-def export_dislike_samples(conn) -> pd.DataFrame:
-    """讨厌(label=0)：不评论不收藏 + 低评分"""
-    sql = """
-    SELECT user_id, movie_id, 0 AS label FROM (
+    SELECT user_id, movie_id, 1 AS label FROM (
         SELECT u.id AS user_id, m.id AS movie_id FROM User u
         CROSS JOIN (SELECT id FROM Movie ORDER BY RAND() LIMIT 200) m
         WHERE (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM movie_comment)
           AND (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM UserFavoriteMovie)
         UNION
-        SELECT user_id, movie_id FROM UserRateMovie
-        WHERE rating <= 3 AND isBlocked = FALSE
+        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
+        WHERE mc.is_blocked = FALSE
+          AND (mc.user_id, mc.movie_id) NOT IN (
+            SELECT user_id, movie_id FROM UserFavoriteMovie
+          )
     ) t
+    """
+    return pd.read_sql(sql, conn)
+
+
+def export_dislike_samples(conn) -> pd.DataFrame:
+    """讨厌(label=0)：低评分"""
+    sql = """
+    SELECT user_id, movie_id, 0 AS label
+    FROM UserRateMovie
+    WHERE rating <= 3 AND isBlocked = FALSE
     """
     return pd.read_sql(sql, conn)
 

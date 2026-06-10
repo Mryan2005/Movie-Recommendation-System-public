@@ -64,23 +64,24 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
     ) t LIMIT 10000
     """
     neutral_sql = """
-    SELECT user_id, movie_id, 1 AS label
-    FROM movie_comment mc
-    WHERE mc.is_blocked = FALSE
-      AND (mc.user_id, mc.movie_id) NOT IN (
-        SELECT user_id, movie_id FROM UserFavoriteMovie
-      ) LIMIT 10000
-    """
-    dislike_sql = """
-    SELECT user_id, movie_id, 0 AS label FROM (
+    SELECT user_id, movie_id, 1 AS label FROM (
         SELECT u.id AS user_id, m.id AS movie_id FROM User u
         CROSS JOIN (SELECT id FROM Movie ORDER BY RAND() LIMIT 200) m
         WHERE (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM movie_comment)
           AND (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM UserFavoriteMovie)
         UNION
-        SELECT user_id, movie_id FROM UserRateMovie
-        WHERE rating <= 3 AND isBlocked = FALSE
+        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
+        WHERE mc.is_blocked = FALSE
+          AND (mc.user_id, mc.movie_id) NOT IN (
+            SELECT user_id, movie_id FROM UserFavoriteMovie
+          )
     ) t LIMIT 10000
+    """
+    dislike_sql = """
+    SELECT user_id, movie_id, 0 AS label
+    FROM UserRateMovie
+    WHERE rating <= 3 AND isBlocked = FALSE
+    LIMIT 10000
     """
     like = pd.read_sql(like_sql, conn)
     neutral = pd.read_sql(neutral_sql, conn)
