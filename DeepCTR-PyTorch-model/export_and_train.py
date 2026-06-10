@@ -265,9 +265,14 @@ def preprocess_features(df: pd.DataFrame):
 
 def train_model(X, y, feature_columns, args):
     """DeepFM 训练 + ONNX 导出"""
-    X_train, X_val, y_train, y_val = train_test_split(
-        {k: v for k, v in X.items()}, y, test_size=0.2, random_state=42
-    )
+    # train_test_split 不支持 dict，解包为 *args 再重组
+    keys = list(X.keys())
+    arrays = train_test_split(*X.values(), y, test_size=0.2, random_state=42)
+    n = len(keys)
+    X_train = dict(zip(keys, arrays[:n]))
+    X_val   = dict(zip(keys, arrays[n:2*n]))
+    y_train = arrays[2*n]
+    y_val   = arrays[2*n + 1]
 
     model = DeepFM(
         linear_feature_columns=feature_columns,
