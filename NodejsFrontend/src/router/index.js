@@ -34,6 +34,7 @@ const router = createRouter({
     { path: '/settings', name: 'settings', component: SettingsView, meta: { requiresAuth: true } },
     { path: '/users/:id', name: 'user-home', component: UserHomeView },
     { path: '/actor/:id', name: 'actor', component: ActorDetailView },
+    { path: '/actor-detail/:id', name: 'actor-detail', component: ActorDetailView },
     { path: '/movie/:id', name: 'movie', component: MovieFullView },
     { path: '/movie-detail/:id', name: 'movie-full', component: MovieFullView },
     { path: '/role/:id', name: 'role', component: RoleDetailView },
