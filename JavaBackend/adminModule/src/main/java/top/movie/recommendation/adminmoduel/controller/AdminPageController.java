@@ -749,6 +749,56 @@ public class AdminPageController {
         return "redirect:/admin/movie-reviews";
     }
 
+    @GetMapping("/actor-reviews")
+    public String actorReviews(@RequestParam(value = "page", defaultValue = "1") int page,
+                               @RequestParam(value = "size", defaultValue = "20") int size,
+                               @RequestParam(value = "keyword", required = false) String keyword,
+                               @RequestParam(value = "ratingMin", required = false) Integer ratingMin,
+                               @RequestParam(value = "ratingMax", required = false) Integer ratingMax,
+                               @RequestParam(value = "blocked", required = false) Boolean blocked,
+                               Model model, HttpSession session) {
+        String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
+        if (redirect != null) return redirect;
+        applyAdminContext(model, session, "ratings");
+        boolean hasSearch = (keyword != null && !keyword.isBlank()) || ratingMin != null || ratingMax != null || blocked != null;
+        if (hasSearch) {
+            model.addAttribute("ratings", adminCommunityService.searchActorRatings(keyword, ratingMin, ratingMax, blocked, page, size));
+            model.addAttribute("totalCount", adminCommunityService.countActorRatingsSearch(keyword, ratingMin, ratingMax, blocked));
+        } else {
+            model.addAttribute("ratings", adminCommunityService.getActorRatings(page, size));
+            model.addAttribute("totalCount", adminCommunityService.getActorRatingCount());
+        }
+        model.addAttribute("totalPages", Math.max(1, (int) Math.ceil((double) (Integer) model.getAttribute("totalCount") / size)));
+        model.addAttribute("currentPage", page); model.addAttribute("pageSize", size);
+        model.addAttribute("keyword", keyword != null ? keyword : ""); model.addAttribute("ratingMin", ratingMin); model.addAttribute("ratingMax", ratingMax); model.addAttribute("blocked", blocked);
+        return "admin/actor-reviews";
+    }
+
+    @GetMapping("/character-reviews")
+    public String characterReviews(@RequestParam(value = "page", defaultValue = "1") int page,
+                                   @RequestParam(value = "size", defaultValue = "20") int size,
+                                   @RequestParam(value = "keyword", required = false) String keyword,
+                                   @RequestParam(value = "ratingMin", required = false) Integer ratingMin,
+                                   @RequestParam(value = "ratingMax", required = false) Integer ratingMax,
+                                   @RequestParam(value = "blocked", required = false) Boolean blocked,
+                                   Model model, HttpSession session) {
+        String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
+        if (redirect != null) return redirect;
+        applyAdminContext(model, session, "ratings");
+        boolean hasSearch = (keyword != null && !keyword.isBlank()) || ratingMin != null || ratingMax != null || blocked != null;
+        if (hasSearch) {
+            model.addAttribute("ratings", adminCommunityService.searchCharRatings(keyword, ratingMin, ratingMax, blocked, page, size));
+            model.addAttribute("totalCount", adminCommunityService.countCharRatingsSearch(keyword, ratingMin, ratingMax, blocked));
+        } else {
+            model.addAttribute("ratings", adminCommunityService.getAnimeCharacterRatings(page, size));
+            model.addAttribute("totalCount", adminCommunityService.getAnimeCharacterRatingCount());
+        }
+        model.addAttribute("totalPages", Math.max(1, (int) Math.ceil((double) (Integer) model.getAttribute("totalCount") / size)));
+        model.addAttribute("currentPage", page); model.addAttribute("pageSize", size);
+        model.addAttribute("keyword", keyword != null ? keyword : ""); model.addAttribute("ratingMin", ratingMin); model.addAttribute("ratingMax", ratingMax); model.addAttribute("blocked", blocked);
+        return "admin/character-reviews";
+    }
+
     @PostMapping("/ratings/actors/{userId}/{actorId}")
     public String updateActorRating(@PathVariable("userId") Integer userId,
                                     @PathVariable("actorId") Integer actorId,
@@ -756,15 +806,32 @@ public class AdminPageController {
                                     HttpSession session,
                                     RedirectAttributes redirectAttributes) {
         String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
-        if (redirect != null) {
-            return redirect;
-        }
-        if (!adminCommunityService.updateActorRatingBlocked(userId, actorId, blocked)) {
-            redirectAttributes.addFlashAttribute("errorMessage", "更新演员评分状态失败");
-            return "redirect:/admin/ratings";
-        }
-        redirectAttributes.addFlashAttribute("successMessage", "更新演员评分状态成功");
-        return "redirect:/admin/ratings";
+        if (redirect != null) return redirect;
+        adminCommunityService.updateActorRatingBlocked(userId, actorId, blocked);
+        redirectAttributes.addFlashAttribute("successMessage", "更新成功");
+        return "redirect:/admin/actor-reviews";
+    }
+
+    @PostMapping("/ratings/actors/{userId}/{actorId}/delete")
+    public String deleteActorRating(@PathVariable("userId") Integer userId,
+                                    @PathVariable("actorId") Integer actorId,
+                                    HttpSession session, RedirectAttributes ra) {
+        String redirect = guardAccess(session, AdminService.ROLE_SUPER_ADMIN);
+        if (redirect != null) return redirect;
+        adminCommunityService.deleteActorRating(userId, actorId);
+        ra.addFlashAttribute("successMessage", "删除成功");
+        return "redirect:/admin/actor-reviews";
+    }
+
+    @PostMapping("/ratings/characters/{userId}/{characterId}/delete")
+    public String deleteCharRating(@PathVariable("userId") int userId,
+                                   @PathVariable("characterId") int characterId,
+                                   HttpSession session, RedirectAttributes ra) {
+        String redirect = guardAccess(session, AdminService.ROLE_SUPER_ADMIN);
+        if (redirect != null) return redirect;
+        adminCommunityService.deleteCharRating(userId, characterId);
+        ra.addFlashAttribute("successMessage", "删除成功");
+        return "redirect:/admin/character-reviews";
     }
 
     @PostMapping("/ratings/characters/{userId}/{characterId}")

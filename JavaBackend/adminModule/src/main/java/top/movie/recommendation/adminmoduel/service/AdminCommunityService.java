@@ -172,4 +172,24 @@ public class AdminCommunityService {
     public int countCommentsSearch(String keyword, Integer ratingMin, Integer ratingMax) {
         return movieCommentMapper.countSearch(keyword, ratingMin, ratingMax);
     }
+
+    // Actor / Character detail
+    public List<AdminActorRatingRecord> searchActorRatings(String keyword, Integer ratingMin, Integer ratingMax, Boolean isBlocked, int page, int size) {
+        return userRateActorMapper.searchPage(keyword, ratingMin, ratingMax, isBlocked, (page - 1) * size, size);
+    }
+    public int countActorRatingsSearch(String keyword, Integer ratingMin, Integer ratingMax, Boolean isBlocked) {
+        return userRateActorMapper.countSearch(keyword, ratingMin, ratingMax, isBlocked);
+    }
+    public List<AdminAnimeCharacterRatingRecord> searchCharRatings(String keyword, Integer ratingMin, Integer ratingMax, Boolean isBlocked, int page, int size) {
+        return userRateAnimeCharacterMapper.searchPage(keyword, ratingMin, ratingMax, isBlocked, (page - 1) * size, size);
+    }
+    public int countCharRatingsSearch(String keyword, Integer ratingMin, Integer ratingMax, Boolean isBlocked) {
+        return userRateAnimeCharacterMapper.countSearch(keyword, ratingMin, ratingMax, isBlocked);
+    }
+    public boolean deleteActorRating(Integer userId, Integer actorId) {
+        return userRateActorMapper.deleteByCompositeKey(userId, actorId) > 0;
+    }
+    public boolean deleteCharRating(Integer userId, Integer characterId) {
+        return userRateAnimeCharacterMapper.deleteByCompositeKey(userId, characterId) > 0;
+    }
 }
