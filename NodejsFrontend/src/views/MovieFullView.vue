@@ -110,6 +110,11 @@ const actorModalStyle = { width: '911px', height: '568px' }
 
 const closeActorModal = () => { actorModal.value = null }
 
+const goToMovie = (movieId) => {
+  actorModal.value = null
+  router.push(`/movie/${movieId}`)
+}
+
 const formatTime = (dateStr) => {
   if (!dateStr) return ''
   const d = new Date(dateStr)
@@ -488,11 +493,9 @@ onBeforeUnmount(() => {
             <div v-if="actorModal.films?.length" class="md-cast">
               <h4 class="md-section-head">主要作品</h4>
               <div class="md-cast-list">
-                <div v-for="film in actorModal.films" :key="film.title" class="md-cast-item">
-                  <RouterLink v-if="film.movieId" :to="`/movie/${film.movieId}`" class="md-cast-thumb" :style="{ backgroundImage: `url(${film.poster})` }"></RouterLink>
-                  <div v-else class="md-cast-thumb" :style="{ backgroundImage: `url(${film.poster})` }"></div>
-                  <RouterLink v-if="film.movieId" :to="`/movie/${film.movieId}`" class="md-cast-name">{{ film.title }}</RouterLink>
-                  <span v-else class="md-cast-name">{{ film.title }}</span>
+                <div v-for="film in actorModal.films" :key="film.title" class="md-cast-item" :role="film.movieId ? 'button' : undefined" :tabindex="film.movieId ? '0' : undefined" @click="film.movieId && goToMovie(film.movieId)">
+                  <div class="md-cast-thumb" :style="{ backgroundImage: `url(${film.poster})` }"></div>
+                  <div class="md-cast-name">{{ film.title }}</div>
                   <div v-if="film.role" class="md-cast-role">{{ film.role === '演员' || film.role === '配音' || film.role === '导演' ? film.role : `饰 ${film.role}` }}</div>
                   <div v-else class="md-cast-role">{{ film.year }}</div>
                 </div>
