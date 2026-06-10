@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { getMovie, getUserPreferences, updateFavoriteMovies, listMovieListItems, addMovieListItem, createMovieComment, listMovieComments, toggleCommentLike, deleteMovieComment } from '../services/authApi'
+import { getMovie, getMovieCharacters, getUserPreferences, updateFavoriteMovies, listMovieListItems, addMovieListItem, createMovieComment, listMovieComments, toggleCommentLike, deleteMovieComment } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
 import { proxyImage } from '../utils/profileMapping'
 
@@ -75,6 +75,16 @@ const deleteComment = async (comment) => {
     await deleteMovieComment(auth.state.token, comment.id)
     await loadComments(movie.value.id)
   } catch { /* silently fail */ }
+}
+
+const animeCharacters = ref([])
+const isAnime = (data) => {
+  const t = (data.genre + ' ' + data.mainType).toLowerCase()
+  return t.includes('动画') || t.includes('动漫')
+}
+const loadAnimeCharacters = async (movieId) => {
+  try { animeCharacters.value = (await getMovieCharacters(movieId)) || [] }
+  catch { animeCharacters.value = [] }
 }
 
 const currentUserId = computed(() => auth.state.user?.id)
@@ -197,6 +207,7 @@ const fetchMovie = async () => {
     const data = await getMovie(id)
     movie.value = buildMovie(data)
     loadComments(id)
+    if (isAnime(data)) loadAnimeCharacters(id)
   } catch (err) {
     error.value = err.message || '加载电影详情失败'
   } finally {
@@ -427,6 +438,16 @@ onBeforeUnmount(() => {
                 <RouterLink v-if="actor.id" :to="`/actor-detail/${actor.id}`" class="mf-cast-name">{{ actor.name }}</RouterLink>
                 <span v-else class="mf-cast-name">{{ actor.name }}</span>
                 <div class="mf-cast-role">{{ actor.role }}</div>
+              </div>
+            </div>
+          </div>
+          <div v-if="animeCharacters.length" class="mf-cast">
+            <h4 class="mf-section-head">动漫角色</h4>
+            <div class="mf-cast-list">
+              <div v-for="c in animeCharacters" :key="c.id" class="mf-cast-item">
+                <RouterLink :to="`/role-detail/${c.id}`" class="mf-cast-thumb" :style="{ backgroundImage: `url(${proxyImage(c.imageUrl) || createThumb(c.name, '#1e3a8a')})` }"></RouterLink>
+                <RouterLink :to="`/role-detail/${c.id}`" class="mf-cast-name">{{ c.name }}</RouterLink>
+                <div class="mf-cast-role">{{ c.attributes?.split('\n')[0] || '' }}</div>
               </div>
             </div>
           </div>

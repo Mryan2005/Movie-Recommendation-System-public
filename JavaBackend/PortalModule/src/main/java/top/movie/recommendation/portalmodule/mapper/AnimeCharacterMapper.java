@@ -60,4 +60,12 @@ public interface AnimeCharacterMapper {
             ORDER BY m.id
             """)
     List<Movie> findLinkedMovies(@Param("characterId") Integer characterId);
+
+    @Select("""
+            SELECT ac.* FROM `MovieAndAnimeCharacter` mac
+            JOIN `AnimeCharacter` ac ON ac.id = mac.anime_character_id
+            WHERE mac.movie_id = #{movieId}
+            ORDER BY ac.id
+            """)
+    List<AnimeCharacter> findByMovieId(@Param("movieId") Integer movieId);
 }

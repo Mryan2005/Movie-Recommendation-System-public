@@ -124,6 +124,10 @@ public class CatalogService {
         return animeCharacterMapper.findLinkedMovies(characterId);
     }
 
+    public List<AnimeCharacter> getCharactersByMovie(Integer movieId) {
+        return animeCharacterMapper.findByMovieId(movieId);
+    }
+
     public PageResponse<Actor> listActors(int page, int size) {
         int limitedSize = normalizeSize(size);
         int offset = normalizeOffset(page, limitedSize);

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import top.movie.recommendation.portalmodule.dto.ApiResponse;
 import top.movie.recommendation.portalmodule.dto.MovieCommentRequest;
 import top.movie.recommendation.portalmodule.dto.PageResponse;
+import top.movie.recommendation.portalmodule.model.AnimeCharacter;
 import top.movie.recommendation.portalmodule.model.Movie;
 import top.movie.recommendation.portalmodule.model.MovieComment;
 import top.movie.recommendation.portalmodule.model.User;
@@ -104,6 +105,11 @@ public class MovieController {
         User user = userSessionService.resolveActiveUser(authorization);
         catalogService.deleteOwnComment(user.getId(), commentId);
         return ApiResponse.ok("评论已删除", null);
+    }
+
+    @GetMapping("/{id}/characters")
+    public ApiResponse<List<AnimeCharacter>> movieCharacters(@PathVariable Integer id) {
+        return ApiResponse.ok(catalogService.getCharactersByMovie(id));
     }
 
     @GetMapping("/comments/my")

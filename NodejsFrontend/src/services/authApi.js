@@ -187,6 +187,8 @@ export const listLatestMovies = () => request('/api/movies/latest', { method: 'G
 
 export const getMovie = (id) => request(`/api/movies/${id}`, { method: 'GET' })
 
+export const getMovieCharacters = (id) => request(`/api/movies/${id}/characters`, { method: 'GET' })
+
 export const createMovieComment = (token, movieId, payload) =>
   requestWithAuth(`/api/movies/${movieId}/comments`, token, {
     method: 'POST',
