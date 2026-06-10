@@ -162,8 +162,7 @@ onMounted(() => fetchRole())
             <h4 class="rf-section-head">角色简介</h4>
             <p class="rf-text">{{ role.summary }}</p>
           </div>
-        </div>
-        <div class="rf-comments">
+          <div class="rf-comments">
           <h4 class="rf-section-head">观众评论 <span class="rf-count-badge">{{ comments.length }}</span>
             <span class="rf-sort-tabs">
               <button :class="['rf-sort-tab', { active: sortMode === 'newest' }]" @click="setSort('newest')">最新</button>
