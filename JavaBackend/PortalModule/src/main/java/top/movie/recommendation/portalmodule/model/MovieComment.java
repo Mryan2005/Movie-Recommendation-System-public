@@ -11,6 +11,7 @@ public class MovieComment {
     private Integer movieId;
     private Integer rating;
     private String content;
+    private Boolean isBlocked;
     private LocalDateTime createdAt;
 
     // transient: populated from user table

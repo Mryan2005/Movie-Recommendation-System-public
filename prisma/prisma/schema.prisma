@@ -387,6 +387,7 @@ model MovieComment {
   rating Int
   content String @db.Text
   created_at DateTime @default(now())
+  is_blocked Boolean @default(false)
 
   user User @relation(fields: [user_id], references: [id])
   movie Movie @relation(fields: [movie_id], references: [id])

@@ -23,51 +23,50 @@
 </div></form></div></div>
 
 <div class="layui-card admin-card">
-<div class="layui-card-header">影视评论 <span class="layui-badge" th:text="${ratingTotalCount + commentTotalCount}">0</span> 条 <a th:href="@{/admin/ratings}" class="layui-btn layui-btn-sm" style="float:right;">← 返回总览</a></div>
+<div class="layui-card-header">影视评论 <span class="layui-badge" th:text="${totalCount}">0</span> 条 <a th:href="@{/admin/ratings}" class="layui-btn layui-btn-sm" style="float:right;">← 返回总览</a></div>
 <div class="layui-card-body">
 <span class="layui-text" th:if="${successMessage}" th:text="${successMessage}"></span>
 <span class="layui-text" style="color:#cf1322" th:if="${errorMessage}" th:text="${errorMessage}"></span>
 
-<form id="ratingBlockForm" th:action="@{/admin/ratings/batch-block}" method="post" style="display:inline;">
-<input type="hidden" name="blocked" value="true"/>
-<button type="button" class="layui-btn layui-btn-danger layui-btn-sm" onclick="batchBlock(true)">批量屏蔽评分</button>
-<button type="button" class="layui-btn layui-btn-normal layui-btn-sm" onclick="batchBlock(false)">批量恢复评分</button>
-</form>
-<form id="commentDelForm" th:action="@{/admin/comments/batch-delete}" method="post" style="display:inline;margin-left:4px;">
-<button type="button" class="layui-btn layui-btn-danger layui-btn-sm" onclick="batchDeleteComments()">批量删除评论</button>
+<form id="batchForm" th:action="@{/admin/comments/batch-delete}" method="post">
+<button type="button" class="layui-btn layui-btn-danger layui-btn-sm" onclick="batchDeleteComments()">批量删除</button>
 </form>
 
 <table class="layui-table" style="margin-top:8px;">
-<thead><tr><th>用户</th><th>电影</th><th>评分</th><th>内容</th><th>附加</th><th>时间</th><th>操作</th></tr></thead>
+<thead><tr><th><input type="checkbox" onclick="toggleGroup(this,'commentIds')"/></th><th>ID</th><th>用户</th><th>电影</th><th>评分</th><th>内容</th><th>点赞</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>
 <tbody>
-<tr th:each="r:${movieRatings}">
-<td th:text="${r.nickname!=null?r.nickname:r.username}">用户</td>
-<td th:text="${r.movieTitle}">电影</td><td th:text="${r.rating}">5</td>
-<td th:text="${#strings.length(r.rationale)>60?#strings.substring(r.rationale,0,60)+'...':r.rationale}">评价</td>
-<td><span th:class="${r.isBlocked}?'layui-badge layui-bg-red':'layui-badge layui-bg-green'" th:text="${r.isBlocked}?'已屏蔽':'正常'"></span></td>
-<td>—</td>
-<td>
-<form th:action="@{/admin/ratings/movies/{uid}/{mid}(uid=${r.userId},mid=${r.movieId})}" method="post" style="display:inline;"><input type="hidden" name="blocked" th:value="${!r.isBlocked}"/><button class="layui-btn layui-btn-xs" type="submit" th:text="${r.isBlocked}?'恢复':'屏蔽'"></button></form>
-<form th:action="@{/admin/ratings/movies/{uid}/{mid}/delete(uid=${r.userId},mid=${r.movieId})}" method="post" style="display:inline;" th:if="${#lists.contains(adminRoles,'超级管理员')}"><button class="layui-btn layui-btn-danger layui-btn-xs" type="submit" onclick="return confirm('确定删除吗？')">删除</button></form>
-</td></tr>
 <tr th:each="c:${comments}">
+<td><input type="checkbox" name="commentIds" th:value="${c.id}"/></td>
+<td th:text="${c.id}">1</td>
 <td th:text="${c.nickname!=null?c.nickname:c.username}">用户</td>
-<td th:text="${c.movieTitle}">电影</td><td th:text="${c.rating}">5</td>
-<td th:text="${#strings.length(c.content)>60?#strings.substring(c.content,0,60)+'...':c.content}">内容</td>
+<td th:text="${c.movieTitle}">电影</td>
+<td th:text="${c.rating}">5</td>
+<td th:text="${#strings.length(c.content)>50?#strings.substring(c.content,0,50)+'...':c.content}">内容</td>
 <td>❤️ <span th:text="${c.likesCount}">0</span></td>
+<td><span th:class="${c.isBlocked}?'layui-badge layui-bg-red':'layui-badge layui-bg-green'" th:text="${c.isBlocked}?'已屏蔽':'正常'"></span></td>
 <td th:text="${#temporals.format(c.createdAt,'yyyy-MM-dd HH:mm')}">时间</td>
 <td>
+<form th:action="@{/admin/comments/{id}/block(id=${c.id})}" method="post" style="display:inline;"><input type="hidden" name="blocked" th:value="${!c.isBlocked}"/><button class="layui-btn layui-btn-xs" type="submit" th:text="${c.isBlocked}?'恢复':'屏蔽'"></button></form>
 <form th:action="@{/admin/comments/{id}/delete(id=${c.id})}" method="post" style="display:inline;"><button class="layui-btn layui-btn-danger layui-btn-xs" type="submit" onclick="return confirm('确定删除吗？')">删除</button></form>
 </td></tr>
-<tr th:if="${#lists.isEmpty(movieRatings) and #lists.isEmpty(comments)}"><td colspan="7" style="text-align:center;">暂无影视评论</td></tr>
+<tr th:if="${#lists.isEmpty(comments)}"><td colspan="10" style="text-align:center;">暂无影视评论</td></tr>
 </tbody></table>
+
+<div th:if="${totalPages>1}" style="text-align:center;margin-top:8px;">
+<div class="layui-box layui-laypage layui-laypage-default">
+<a th:href="@{/admin/movie-reviews(page=1,keyword=${keyword},ratingMin=${ratingMin},ratingMax=${ratingMax},blocked=${blocked})}" th:classappend="${currentPage==1}?'layui-disabled'">首页</a>
+<a th:href="@{/admin/movie-reviews(page=${currentPage-1},keyword=${keyword},ratingMin=${ratingMin},ratingMax=${ratingMax},blocked=${blocked})}" th:classappend="${currentPage==1}?'layui-disabled'">上一页</a>
+<span th:each="p:${#numbers.sequence(1,totalPages)}"><a th:if="${p>=currentPage-2 and p<=currentPage+2}" th:href="@{/admin/movie-reviews(page=${p},keyword=${keyword},ratingMin=${ratingMin},ratingMax=${ratingMax},blocked=${blocked})}" th:text="${p}" th:classappend="${p==currentPage}?'layui-laypage-curr'"></a></span>
+<a th:href="@{/admin/movie-reviews(page=${currentPage+1},keyword=${keyword},ratingMin=${ratingMin},ratingMax=${ratingMax},blocked=${blocked})}" th:classappend="${currentPage==totalPages}?'layui-disabled'">下一页</a>
+<a th:href="@{/admin/movie-reviews(page=${totalPages},keyword=${keyword},ratingMin=${ratingMin},ratingMax=${ratingMax},blocked=${blocked})}" th:classappend="${currentPage==totalPages}?'layui-disabled'">末页</a>
+<span class="layui-laypage-count">共 <span th:text="${totalCount}">0</span> 条</span>
+</div></div>
 </div></div>
 
 </div></div>
 <div th:replace="~{admin/fragments :: footer}"></div></div>
 <script>
 function toggleGroup(s,n){document.querySelectorAll('input[name="'+n+'"]').forEach(c=>c.checked=s.checked)}
-function batchBlock(b){var c=document.querySelectorAll('input[name="moviePairs"]:checked');if(c.length===0){alert('请选择评分');return}if(!confirm('确定'+(b?'屏蔽':'恢复')+'选中的'+c.length+'条吗？'))return;var f=document.getElementById('ratingBlockForm');f.elements['blocked'].value=b.toString();f.submit()}
-function batchDeleteComments(){var c=document.querySelectorAll('input[name="commentIds"]:checked');if(c.length===0){alert('请选择评论');return}if(!confirm('确定删除'+c.length+'条吗？'))return;document.getElementById('commentDelForm').submit()}
+function batchDeleteComments(){var c=document.querySelectorAll('input[name="commentIds"]:checked');if(c.length===0){alert('请选择评论');return}if(!confirm('确定删除'+c.length+'条吗？'))return;document.getElementById('batchForm').submit()}
 </script>
 </body></html>

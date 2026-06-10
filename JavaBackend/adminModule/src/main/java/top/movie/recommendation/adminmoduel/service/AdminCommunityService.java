@@ -151,6 +151,10 @@ public class AdminCommunityService {
         return movieCommentMapper.deleteById(id) > 0;
     }
 
+    public boolean updateCommentBlocked(Integer id, boolean blocked) {
+        return movieCommentMapper.updateBlocked(id, blocked) > 0;
+    }
+
     public int batchDeleteComments(List<Integer> ids) {
         if (ids == null || ids.isEmpty()) return 0;
         return movieCommentMapper.deleteByIds(ids);

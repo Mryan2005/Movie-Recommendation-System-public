@@ -852,6 +852,17 @@ public class AdminPageController {
         return "redirect:/admin/ratings";
     }
 
+    @PostMapping("/comments/{id}/block")
+    public String blockComment(@PathVariable("id") Integer id,
+                               @RequestParam("blocked") boolean blocked,
+                               HttpSession session, RedirectAttributes ra) {
+        String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
+        if (redirect != null) return redirect;
+        adminCommunityService.updateCommentBlocked(id, blocked);
+        ra.addFlashAttribute("successMessage", blocked ? "已屏蔽" : "已恢复");
+        return "redirect:/admin/movie-reviews";
+    }
+
     @PostMapping("/comments/{id}/delete")
     public String deleteComment(@PathVariable("id") Integer id, HttpSession session, RedirectAttributes redirectAttributes) {
         String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
@@ -861,9 +872,8 @@ public class AdminPageController {
         } else {
             redirectAttributes.addFlashAttribute("successMessage", "删除评论成功");
         }
-        return "redirect:/admin/ratings";
+        return "redirect:/admin/movie-reviews";
     }
-
     @PostMapping("/comments/batch-delete")
     public String batchDeleteComments(@RequestParam("ids") List<Integer> ids, HttpSession session, RedirectAttributes redirectAttributes) {
         String redirect = guardAccess(session, AdminService.ROLE_COMMUNITY_ADMIN);
@@ -890,19 +900,15 @@ public class AdminPageController {
         applyAdminContext(model, session, "ratings");
 
         boolean hasSearch = (keyword != null && !keyword.isBlank()) || ratingMin != null || ratingMax != null || blocked != null;
-
         if (hasSearch) {
-            model.addAttribute("movieRatings", adminCommunityService.searchMovieRatings(keyword, ratingMin, ratingMax, blocked, page, size));
-            model.addAttribute("ratingTotalCount", adminCommunityService.countMovieRatingsSearch(keyword, ratingMin, ratingMax, blocked));
             model.addAttribute("comments", adminCommunityService.searchComments(keyword, ratingMin, ratingMax, page, size));
-            model.addAttribute("commentTotalCount", adminCommunityService.countCommentsSearch(keyword, ratingMin, ratingMax));
+            model.addAttribute("totalCount", adminCommunityService.countCommentsSearch(keyword, ratingMin, ratingMax));
         } else {
-            model.addAttribute("movieRatings", adminCommunityService.getMovieRatings(page, size));
-            model.addAttribute("ratingTotalCount", adminCommunityService.getMovieRatingCount());
             model.addAttribute("comments", adminCommunityService.getComments(page, size));
-            model.addAttribute("commentTotalCount", adminCommunityService.getCommentCount());
+            model.addAttribute("totalCount", adminCommunityService.getCommentCount());
         }
 
+        model.addAttribute("totalPages", Math.max(1, (int) Math.ceil((double) (Integer) model.getAttribute("totalCount") / size)));
         model.addAttribute("currentPage", page);
         model.addAttribute("pageSize", size);
         model.addAttribute("keyword", keyword != null ? keyword : "");
