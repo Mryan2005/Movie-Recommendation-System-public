@@ -213,7 +213,7 @@ onMounted(() => fetchRole())
 .rf-tag { padding: 4px 12px; border-radius: 999px; background: rgba(15,23,42,0.06); border: 1px solid rgba(15,23,42,0.10); font-size: 13px; color: #334155; }
 
 /* ── Comments ── */
-.rf-comments { margin-top: 4px; border-top: 1px solid rgba(15,23,42,0.10); padding-top: 16px; }
+.rf-comments { margin-top: 4px; padding-top: 16px; }
 .rf-section-head { margin: 0 0 10px; font-size: 16px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px; }
 .rf-count-badge { background: rgba(15,23,42,0.08); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600; color: #334155; }
 .rf-sort-tabs { display: flex; gap: 2px; margin-left: auto; }
