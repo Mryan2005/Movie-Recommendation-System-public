@@ -1,11 +1,13 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
-import { getActor } from '../services/authApi'
+import { getActor, getUserPreferences, updateFavoriteActors } from '../services/authApi'
+import { useAuthStore } from '../stores/authStore'
 import { proxyImage } from '../utils/profileMapping'
 
 const router = useRouter()
 const route = useRoute()
+const auth = useAuthStore()
 
 const createThumb = (label, color = '#1e3a8a') =>
   `data:image/svg+xml,${encodeURIComponent(
@@ -15,6 +17,9 @@ const createThumb = (label, color = '#1e3a8a') =>
 const actor = ref(null)
 const loading = ref(true)
 const error = ref('')
+const isFavorited = ref(false)
+const favoriteLoading = ref(false)
+const favoriteMessage = ref('')
 
 const buildActor = (data) => ({
   id: data.id,
@@ -37,8 +42,46 @@ const fetchActor = async () => {
   try {
     const data = await getActor(id)
     actor.value = buildActor(data)
+    checkFavoriteStatus()
   } catch (e) { error.value = e.message || '加载失败' }
   finally { loading.value = false }
+}
+
+const checkFavoriteStatus = async () => {
+  if (!actor.value?.id || !auth.state.token) return
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const existingIds = (prefs?.favoriteActors || []).map((item) => item.id).filter(Boolean)
+    isFavorited.value = existingIds.includes(actor.value.id)
+  } catch { /* silently fail */ }
+}
+
+const addToFavorites = async () => {
+  if (!actor.value?.id) return
+  if (!auth.state.token) { router.push({ name: 'login', query: { redirect: route.fullPath } }); return }
+  favoriteLoading.value = true
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const ids = Array.from(new Set([...(prefs?.favoriteActors || []).map((i) => i.id).filter(Boolean), actor.value.id]))
+    await updateFavoriteActors(auth.state.token, ids, auth.state.tokenType)
+    isFavorited.value = true
+    favoriteMessage.value = '已添加到喜欢的演员'
+  } catch (e) { favoriteMessage.value = e.message || '收藏失败' }
+  finally { favoriteLoading.value = false }
+}
+
+const removeFromFavorites = async () => {
+  if (!actor.value?.id) return
+  if (!auth.state.token) { router.push({ name: 'login', query: { redirect: route.fullPath } }); return }
+  favoriteLoading.value = true
+  try {
+    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
+    const ids = (prefs?.favoriteActors || []).map((i) => i.id).filter(Boolean).filter((id) => id !== actor.value.id)
+    await updateFavoriteActors(auth.state.token, ids, auth.state.tokenType)
+    isFavorited.value = false
+    favoriteMessage.value = '已取消收藏'
+  } catch (e) { favoriteMessage.value = e.message || '操作失败' }
+  finally { favoriteLoading.value = false }
 }
 
 const goBack = () => {
@@ -59,6 +102,11 @@ onMounted(() => fetchActor())
         <div class="af-left">
           <div class="af-photo" :style="{ backgroundImage: `url(${actor.image})` }"></div>
           <h3 class="af-name">{{ actor.name }}</h3>
+          <template v-if="auth.isLoggedIn.value">
+            <button v-if="isFavorited" class="ghost-btn tiny danger" type="button" :disabled="favoriteLoading" @click="removeFromFavorites">{{ favoriteLoading ? '处理中...' : '取消收藏' }}</button>
+            <button v-else class="ghost-btn tiny" type="button" :disabled="favoriteLoading" @click="addToFavorites">{{ favoriteLoading ? '添加中...' : '添加到喜欢的演员' }}</button>
+            <p v-if="favoriteMessage" class="alert success" style="margin-top:4px;">{{ favoriteMessage }}</p>
+          </template>
         </div>
         <div class="af-right">
           <div class="af-bio-section">
