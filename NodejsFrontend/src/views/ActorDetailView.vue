@@ -298,7 +298,7 @@ watch(
           <p v-if="favoriteMessage" class="alert success">{{ favoriteMessage }}</p>
           <p v-if="favoriteError" class="alert error">{{ favoriteError }}</p>
           <p v-if="actor.enName" class="ad-en-name">{{ actor.enName }}</p>
-          <div class="ad-info-list">
+          <div v-if="actor.nationality || actor.birthdate || actor.birthplace || actor.occupation" class="ad-info-list">
             <div v-if="actor.nationality" class="ad-info-row">
               <span class="ad-info-label">国籍</span>
               <span>{{ actor.nationality }}</span>
