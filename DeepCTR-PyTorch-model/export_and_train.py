@@ -13,6 +13,7 @@
 
 import argparse
 import os
+import pickle
 import numpy as np
 import pandas as pd
 import torch
@@ -255,13 +256,21 @@ def preprocess_features(df: pd.DataFrame):
                   'user_emotion_tag_count']
 
     # Sparse Encoding
+    label_encoders = {}
     for col in sparse_cols:
         le = LabelEncoder()
         df[col] = le.fit_transform(df[col].astype(str))
+        label_encoders[col] = le
 
     # Dense 归一化
     scaler = MinMaxScaler()
     df[dense_cols] = scaler.fit_transform(df[dense_cols])
+
+    # 保存编码器，test_model 复用
+    with open('feature_spec.pkl', 'wb') as f:
+        pickle.dump({'label_encoders': label_encoders, 'scaler': scaler,
+                     'sparse_cols': sparse_cols, 'dense_cols': dense_cols}, f)
+    print("特征编码器已保存: feature_spec.pkl")
 
     # DeepCTR 特征定义（FM 需要统一 embedding 维度）
     EMBED_DIM = 4

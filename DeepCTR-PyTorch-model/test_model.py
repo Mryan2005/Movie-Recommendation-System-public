@@ -14,11 +14,11 @@
 
 import argparse
 import os
+import pickle
 import numpy as np
 import pandas as pd
 import torch
 from sklearn.metrics import roc_auc_score, accuracy_score, precision_score, recall_score, f1_score
-from sklearn.preprocessing import LabelEncoder, MinMaxScaler
 from deepctr_torch.models import DeepFM
 from deepctr_torch.inputs import SparseFeat, DenseFeat
 import pymysql
@@ -164,31 +164,32 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
 # 特征预处理
 # ============================================================
 
-def preprocess(df: pd.DataFrame):
-    sparse_cols = ['user_id', 'movie_id', 'genre', 'main_type', 'language', 'director', 'country_region',
-                   'user_top_emotion_tag', 'user_sentiment']
-    dense_cols = ['user_avg_rating', 'user_comment_count', 'user_fav_actor_count',
-                  'user_fav_role_count', 'user_fav_movie_count',
-                  'movie_avg_rating', 'movie_comment_count', 'movie_fav_count', 'runtime',
-                  'user_emotion_tag_count']
+def preprocess(df: pd.DataFrame, spec_path='feature_spec.pkl'):
+    """加载训练时保存的编码器，transform 而非 re-fit"""
 
+    with open(spec_path, 'rb') as f:
+        spec = pickle.load(f)
+
+    label_encoders = spec['label_encoders']
+    scaler = spec['scaler']
+    sparse_cols = spec['sparse_cols']
+    dense_cols = spec['dense_cols']
+
+    # Sparse: 用训练时的 LabelEncoder transform，未见过的值映射为 0
     for col in sparse_cols:
-        df[col] = LabelEncoder().fit_transform(df[col].astype(str))
+        le = label_encoders[col]
+        known = set(le.classes_)
+        series = df[col].astype(str)
+        df[col] = series.apply(lambda x: le.transform([x])[0] if x in known else 0)
 
-    scaler = MinMaxScaler()
-    df[dense_cols] = scaler.fit_transform(df[dense_cols])
+    # Dense: 用训练时的 scaler transform
+    df[dense_cols] = scaler.transform(df[dense_cols].fillna(0))
 
+    # 用训练时的 vocab size 定义 SparseFeat（保持一致）
     EMBED_DIM = 4
+    vocab_sizes = {col: len(le.classes_) + 1 for col, le in label_encoders.items()}
     sparse_features = [
-        SparseFeat('user_id', df['user_id'].nunique() + 1, EMBED_DIM),
-        SparseFeat('movie_id', df['movie_id'].nunique() + 1, EMBED_DIM),
-        SparseFeat('genre', df['genre'].nunique() + 1, EMBED_DIM),
-        SparseFeat('main_type', df['main_type'].nunique() + 1, EMBED_DIM),
-        SparseFeat('language', df['language'].nunique() + 1, EMBED_DIM),
-        SparseFeat('director', df['director'].nunique() + 1, EMBED_DIM),
-        SparseFeat('country_region', df['country_region'].nunique() + 1, EMBED_DIM),
-        SparseFeat('user_top_emotion_tag', df['user_top_emotion_tag'].nunique() + 1, EMBED_DIM),
-        SparseFeat('user_sentiment', df['user_sentiment'].nunique() + 1, EMBED_DIM),
+        SparseFeat(col, vocab_sizes[col], EMBED_DIM) for col in sparse_cols
     ]
     dense_features = [DenseFeat(col, 1) for col in dense_cols]
     feature_columns = sparse_features + dense_features
@@ -297,6 +298,7 @@ def main():
     parser.add_argument('--onnx', action='store_true', help='使用 ONNX Runtime 推理')
     parser.add_argument('--samples', type=int, default=20000, help='测试样本数')
     parser.add_argument('--topk', type=int, default=20, help='Top-K 推荐评估')
+    parser.add_argument('--spec', default='feature_spec.pkl', help='特征编码器文件路径')
     args = parser.parse_args()
 
     print("=" * 60)
@@ -316,7 +318,7 @@ def main():
 
     # 2. 特征预处理
     print("\n[2/3] 特征预处理...")
-    X, y, feature_columns, df_processed = preprocess(df)
+    X, y, feature_columns, df_processed = preprocess(df, args.spec)
 
     # 3. 推理
     print("\n[3/3] 模型推理...")
