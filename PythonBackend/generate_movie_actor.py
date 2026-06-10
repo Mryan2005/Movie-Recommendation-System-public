@@ -97,11 +97,22 @@ for movie in movies:
             stats['dup'] += 1
             continue
         seen.add(pair)
+
+        raw_role = person.get('role', '') or ''
+        # Parse "饰 XXX", "配 XXX", "配  XXX" patterns
+        parsed_type = raw_role
+        parsed_role = ''
+        for prefix, ptype in [('饰 ', '演员'), ('配 ', '配音'), ('配  ', '配音')]:
+            if raw_role.startswith(prefix):
+                parsed_type = ptype
+                parsed_role = raw_role[len(prefix):].strip()
+                break
+
         rows.append({
             'movie_id': movie_id,
             'actor_id': actor_id,
-            'type': person.get('role', '') or '',
-            'role': '',
+            'type': parsed_type,
+            'role': parsed_role,
             'anime_character_id': '',
         })
         stats['matched'] += 1
