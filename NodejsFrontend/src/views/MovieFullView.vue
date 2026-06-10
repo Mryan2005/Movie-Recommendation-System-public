@@ -99,6 +99,7 @@ const openActorDetail = async (actor) => {
         title: f.title,
         year: f.year || '',
         role: f.role || '',
+        poster: f.posterImageUrl ? proxyImage(f.posterImageUrl) : createThumb(f.title, '#1e3a8a'),
       })),
     }
   } catch { actorModal.value = null }
@@ -488,7 +489,7 @@ onBeforeUnmount(() => {
               <h4 class="md-section-head">主要作品</h4>
               <div class="md-cast-list">
                 <div v-for="film in actorModal.films" :key="film.title" class="md-cast-item">
-                  <div class="md-cast-thumb" :style="{ backgroundImage: `url(${createThumb(film.title, '#1e3a8a')})` }"></div>
+                  <div class="md-cast-thumb" :style="{ backgroundImage: `url(${film.poster})` }"></div>
                   <div class="md-cast-name">{{ film.title }}</div>
                   <div class="md-cast-role">{{ film.year }}</div>
                 </div>

@@ -47,6 +47,7 @@ public interface ActorMapper {
 
     @Select("""
             SELECT m.id AS movieId, m.title,
+                   m.poster_image_url AS posterImageUrl,
                    COALESCE(NULLIF(ma.role, ''), ma.type) AS role,
                    LEFT(m.release_premiere, 4) AS year
             FROM `MovieAndActor` ma
