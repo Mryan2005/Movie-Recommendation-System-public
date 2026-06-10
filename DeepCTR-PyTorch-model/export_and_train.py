@@ -290,7 +290,6 @@ def train_model(X, y, feature_columns, args):
         batch_size=512,
         epochs=args.epochs,
         validation_data=(X_val, y_val),
-        early_stopping_patience=3,
     )
 
     # 保存 PyTorch 模型
