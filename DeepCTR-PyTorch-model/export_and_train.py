@@ -150,7 +150,7 @@ def export_actor_match(conn, user_id, movie_id) -> int:
     sql = """
     SELECT COUNT(*) AS cnt
     FROM UserFavoriteActor ufa
-    JOIN movie_and_actor maa ON maa.actor_id = ufa.actor_id
+    JOIN MovieAndActor maa ON maa.actor_id = ufa.actor_id
     WHERE ufa.user_id = %s AND maa.movie_id = %s
     """
     return pd.read_sql(sql, conn, params=(user_id, movie_id)).iloc[0]['cnt']
