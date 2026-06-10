@@ -1,7 +1,7 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
-import { getAnimeCharacter, getAnimeCharacterMovies, getUserPreferences, updateFavoriteAnimeCharacters } from '../services/authApi'
+import { getAnimeCharacter, getAnimeCharacterMovies, getUserPreferences, updateFavoriteAnimeCharacters, createCharacterComment, listCharacterComments, toggleCharacterCommentLike } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
 import { proxyImage } from '../utils/profileMapping'
 
@@ -40,6 +40,7 @@ const fetchRole = async () => {
     role.value = buildRole(data)
     getAnimeCharacterMovies(id).then((m) => { movies.value = m || [] }).catch(() => {})
     checkFavoriteStatus()
+    loadComments(id)
   } catch (e) { error.value = e.message || '加载失败' }
   finally { loading.value = false }
 }
@@ -81,6 +82,47 @@ const removeFromFavorites = async () => {
   finally { favoriteLoading.value = false }
 }
 
+const comments = ref([])
+const commentsLoading = ref(false)
+const newComment = ref({ rating: 5, text: '' })
+const sortMode = ref('newest')
+
+const loadComments = async (characterId) => {
+  commentsLoading.value = true
+  try {
+    const data = await listCharacterComments(characterId, sortMode.value, auth.state.token)
+    comments.value = (data || []).map((c) => ({ id: c.id, userId: c.userId, user: c.nickname || c.username || '匿名', rating: c.rating, text: c.content, time: formatTime(c.createdAt), likesCount: c.likesCount || 0, liked: c.likedByCurrentUser || false }))
+  } catch { comments.value = [] } finally { commentsLoading.value = false }
+}
+
+const formatTime = (dateStr) => {
+  if (!dateStr) return ''
+  const d = new Date(dateStr), now = new Date(), diff = now - d
+  const m = Math.floor(diff / 60000)
+  if (m < 1) return '刚刚'
+  if (m < 60) return `${m} 分钟前`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h} 小时前`
+  const days = Math.floor(h / 24)
+  if (days < 30) return `${days} 天前`
+  return d.toLocaleDateString('zh-CN')
+}
+
+const submitComment = async () => {
+  if (!newComment.value.text || !auth.state.token || !role.value) return
+  try { await createCharacterComment(auth.state.token, role.value.id, { rating: newComment.value.rating, content: newComment.value.text }); newComment.value = { rating: 5, text: '' }; await loadComments(role.value.id) }
+  catch { /* silent */ }
+}
+
+const toggleLike = async (c) => {
+  if (!auth.state.token || !role.value) return
+  try { await toggleCharacterCommentLike(auth.state.token, c.id); await loadComments(role.value.id) } catch { /* silent */ }
+}
+
+const setSort = (mode) => { sortMode.value = mode; if (role.value) loadComments(role.value.id) }
+
+const currentUserId = computed(() => auth.state.user?.id)
+
 const goBack = () => {
   if (window.history.length > 1) router.back()
   else router.push('/')
@@ -121,6 +163,30 @@ onMounted(() => fetchRole())
             <p class="rf-text">{{ role.summary }}</p>
           </div>
         </div>
+        <div class="rf-comments">
+          <h4 class="rf-section-head">观众评论 <span class="rf-count-badge">{{ comments.length }}</span>
+            <span class="rf-sort-tabs">
+              <button :class="['rf-sort-tab', { active: sortMode === 'newest' }]" @click="setSort('newest')">最新</button>
+              <button :class="['rf-sort-tab', { active: sortMode === 'hottest' }]" @click="setSort('hottest')">最热</button>
+            </span>
+          </h4>
+          <div v-if="auth.isLoggedIn.value" class="rf-comment-form">
+            <input v-model.number="newComment.rating" type="number" min="1" max="5" placeholder="1-5" class="rf-input rf-input-sm" />
+            <input v-model="newComment.text" placeholder="写下你的想法…" class="rf-input rf-input-flex" @keyup.enter="submitComment" />
+            <button class="rf-submit-btn" type="button" @click="submitComment">发布</button>
+          </div>
+          <p v-else class="muted" style="margin-bottom:10px;"><RouterLink to="/login">登录</RouterLink> 后即可发表评论</p>
+          <ul class="rf-comment-list">
+            <li v-for="(c, i) in comments" :key="i" class="rf-comment-item">
+              <RouterLink v-if="c.userId" :to="`/users/${c.userId}`" class="rf-comment-user"><strong>{{ c.user }}</strong></RouterLink>
+              <strong v-else>{{ c.user }}</strong>
+              <span class="rf-star-rating">{{ '★'.repeat(Number(c.rating)) }}</span>
+              <span class="rf-comment-text">{{ c.text }}</span>
+              <button class="rf-like-btn" :class="{ liked: c.liked }" @click="toggleLike(c)">{{ c.liked ? '❤️' : '🤍' }} {{ c.likesCount || '' }}</button>
+              <span class="rf-time">{{ c.time }}</span>
+            </li>
+          </ul>
+        </div>
       </div>
     </div>
   </div>
@@ -145,4 +211,27 @@ onMounted(() => fetchRole())
 .rf-text { margin: 0; font-size: 14px; line-height: 1.7; color: rgba(15,23,42,0.72); white-space: pre-wrap; }
 .rf-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .rf-tag { padding: 4px 12px; border-radius: 999px; background: rgba(15,23,42,0.06); border: 1px solid rgba(15,23,42,0.10); font-size: 13px; color: #334155; }
+
+/* ── Comments ── */
+.rf-comments { margin-top: 4px; border-top: 1px solid rgba(15,23,42,0.10); padding-top: 16px; }
+.rf-section-head { margin: 0 0 10px; font-size: 16px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px; }
+.rf-count-badge { background: rgba(15,23,42,0.08); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600; color: #334155; }
+.rf-sort-tabs { display: flex; gap: 2px; margin-left: auto; }
+.rf-sort-tab { padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(15,23,42,0.12); background: transparent; color: rgba(15,23,42,0.55); font-size: 12px; cursor: pointer; }
+.rf-sort-tab.active { background: rgba(15,23,42,0.08); color: #0f172a; font-weight: 600; }
+.rf-comment-form { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.rf-input { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(15,23,42,0.15); background: rgba(15,23,42,0.04); color: #1e293b; font-size: 13px; outline: none; }
+.rf-input-sm { width: 52px; }
+.rf-input-flex { flex: 1; min-width: 120px; }
+.rf-submit-btn { padding: 6px 14px; border-radius: 8px; border: 1px solid rgba(15,23,42,0.14); background: rgba(15,23,42,0.08); color: #1e293b; font-weight: 700; font-size: 13px; cursor: pointer; }
+.rf-comment-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.rf-comment-item { background: rgba(15,23,42,0.04); border-radius: 8px; padding: 8px 10px; font-size: 13px; color: rgba(15,23,42,0.80); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rf-comment-user { color: inherit; text-decoration: none; }
+.rf-comment-user:hover { color: #2563eb; text-decoration: underline; }
+.rf-star-rating { color: #f59e0b; font-size: 12px; }
+.rf-comment-text { flex: 1; min-width: 0; }
+.rf-like-btn { background: none; border: none; cursor: pointer; font-size: 13px; opacity: 0.7; }
+.rf-like-btn:hover { opacity: 1; }
+.rf-like-btn.liked { opacity: 1; }
+.rf-time { font-size: 11px; color: rgba(15,23,42,0.38); white-space: nowrap; }
 </style>

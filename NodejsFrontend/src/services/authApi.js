@@ -216,6 +216,17 @@ export const getAnimeCharacter = (id) => request(`/api/anime-characters/${id}`, 
 
 export const getAnimeCharacterMovies = (id) => request(`/api/anime-characters/${id}/movies`, { method: 'GET' })
 
+export const createCharacterComment = (token, characterId, payload) =>
+  requestWithAuth(`/api/anime-characters/${characterId}/comments`, token, { method: 'POST', body: JSON.stringify(payload) })
+
+export const listCharacterComments = (characterId, sort = 'newest', token) => {
+  const headers = token ? { Authorization: `Bearer ${token}` } : {}
+  return request(`/api/anime-characters/${characterId}/comments?sort=${sort}`, { method: 'GET', headers })
+}
+
+export const toggleCharacterCommentLike = (token, commentId) =>
+  requestWithAuth(`/api/anime-characters/comments/${commentId}/like`, token, { method: 'POST' })
+
 export const listActors = (page = 1, size = 20, keyword = '') =>
   request(`/api/actors?${buildQuery({ page, size, keyword })}`, { method: 'GET' })
 

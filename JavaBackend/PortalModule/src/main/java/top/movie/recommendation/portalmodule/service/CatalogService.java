@@ -7,11 +7,13 @@ import top.movie.recommendation.portalmodule.dto.PublicUserProfile;
 import top.movie.recommendation.portalmodule.exception.PortalExceptions;
 import top.movie.recommendation.portalmodule.mapper.ActorMapper;
 import top.movie.recommendation.portalmodule.mapper.AnimeCharacterMapper;
+import top.movie.recommendation.portalmodule.mapper.CharacterCommentMapper;
 import top.movie.recommendation.portalmodule.mapper.MovieCommentMapper;
 import top.movie.recommendation.portalmodule.mapper.MovieMapper;
 import top.movie.recommendation.portalmodule.mapper.UserMapper;
 import top.movie.recommendation.portalmodule.model.Actor;
 import top.movie.recommendation.portalmodule.model.AnimeCharacter;
+import top.movie.recommendation.portalmodule.model.CharacterComment;
 import top.movie.recommendation.portalmodule.model.Movie;
 import top.movie.recommendation.portalmodule.model.MovieComment;
 import top.movie.recommendation.portalmodule.model.User;
@@ -29,6 +31,7 @@ public class CatalogService {
     private final ActorMapper actorMapper;
     private final UserMapper userMapper;
     private final MovieCommentMapper movieCommentMapper;
+    private final CharacterCommentMapper characterCommentMapper;
 
     public PageResponse<Movie> listMovies(int page, int size) {
         int limitedSize = normalizeSize(size);
@@ -122,6 +125,19 @@ public class CatalogService {
 
     public List<Movie> getLinkedMovies(Integer characterId) {
         return animeCharacterMapper.findLinkedMovies(characterId);
+    }
+
+    public void createCharacterComment(Integer userId, Integer characterId, Integer rating, String content) {
+        CharacterComment c = new CharacterComment();
+        c.setUserId(userId); c.setCharacterId(characterId); c.setRating(rating); c.setContent(content);
+        characterCommentMapper.insert(c);
+    }
+    public List<CharacterComment> listCharacterComments(Integer characterId, String sort, Integer currentUserId) {
+        return characterCommentMapper.findByCharacterId(characterId, "hottest".equals(sort) ? "hottest" : "newest", currentUserId);
+    }
+    public boolean toggleCharacterCommentLike(Integer userId, Integer commentId) {
+        if (characterCommentMapper.existsLike(userId, commentId)) { characterCommentMapper.deleteLike(userId, commentId); return false; }
+        else { characterCommentMapper.insertLike(userId, commentId); return true; }
     }
 
     public List<AnimeCharacter> getCharactersByMovie(Integer movieId) {
