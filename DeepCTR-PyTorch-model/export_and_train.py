@@ -265,19 +265,17 @@ def preprocess_features(df: pd.DataFrame):
 
 def train_model(X, y, feature_columns, args):
     """DeepFM 训练 + ONNX 导出"""
-    # train_test_split 不支持 dict，解包为 *args 再重组
-    keys = list(X.keys())
-    arrays = train_test_split(*X.values(), y, test_size=0.2, random_state=42)
-    n = len(keys)
-    X_train = dict(zip(keys, arrays[:n]))
-    X_val   = dict(zip(keys, arrays[n:2*n]))
-    y_train = arrays[2*n]
-    y_val   = arrays[2*n + 1]
+    # 按索引切分，避免 train_test_split 返回顺序错位
+    train_idx, val_idx = train_test_split(np.arange(len(y)), test_size=0.2, random_state=42)
+    X_train = {k: v[train_idx] for k, v in X.items()}
+    X_val   = {k: v[val_idx]   for k, v in X.items()}
+    y_train = y[train_idx]
+    y_val   = y[val_idx]
 
     model = DeepFM(
         linear_feature_columns=feature_columns,
         dnn_feature_columns=feature_columns,
-        dnn_hidden_units=[256, 128, 64],
+        dnn_hidden_units=[64, 32],
         dnn_dropout=0.2,
         l2_reg_linear=1e-5,
         l2_reg_embedding=1e-5,
@@ -287,7 +285,7 @@ def train_model(X, y, feature_columns, args):
 
     history = model.fit(
         X_train, y_train,
-        batch_size=512,
+        batch_size=16,
         epochs=args.epochs,
         validation_data=(X_val, y_val),
     )
