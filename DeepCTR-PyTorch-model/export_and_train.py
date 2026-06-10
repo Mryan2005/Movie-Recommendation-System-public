@@ -55,7 +55,7 @@ def export_positive_samples(conn) -> pd.DataFrame:
     FROM UserFavoriteMovie
     UNION
     SELECT mcl.user_id, mc.movie_id, 1 AS label
-    FROM movie_commentLike mcl
+    FROM movie_comment_like mcl
     JOIN movie_comment mc ON mc.id = mcl.comment_id
     """
     return pd.read_sql(sql, conn)

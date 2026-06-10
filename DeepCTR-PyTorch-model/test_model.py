@@ -54,7 +54,7 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
     SELECT user_id, movie_id, 1 AS label FROM UserFavoriteMovie
     UNION
     SELECT mcl.user_id, mc.movie_id, 1 AS label
-    FROM movie_commentLike mcl JOIN movie_comment mc ON mc.id = mcl.comment_id
+    FROM movie_comment_like mcl JOIN movie_comment mc ON mc.id = mcl.comment_id
     LIMIT 10000
     """
     neg_sql = f"""
