@@ -210,6 +210,7 @@ def build_dataset(conn) -> pd.DataFrame:
                'user_top_emotion_tag': 'unknown',
                'user_sentiment': 'neutral'}, inplace=True)
 
+    df['label'] = df['label'].astype(np.int64)
     return df
 
 
@@ -252,9 +253,13 @@ def preprocess_features(df: pd.DataFrame):
     feature_columns = sparse_features + dense_features
     feature_names = get_feature_names(feature_columns)
 
-    # 拆分特征和标签
-    X = {name: df[name].values for name in feature_names}
-    y = df['label'].values
+    # 拆分特征和标签（统一类型，避免 object dtype）
+    X = {}
+    for feat in sparse_cols:
+        X[feat] = df[feat].astype(np.int64).values
+    for feat in dense_cols:
+        X[feat] = df[feat].astype(np.float32).values
+    y = df['label'].astype(np.float32).values
 
     return X, y, feature_columns, sparse_features, dense_features
 
