@@ -464,30 +464,37 @@ onBeforeUnmount(() => {
     <div class="detail-modal movie-detail-modal">
       <button class="close-btn" type="button" aria-label="关闭" @click="closeActorModal"><span aria-hidden="true">×</span></button>
       <div v-if="actorModalLoading" class="md-loading">加载中...</div>
-      <div v-else-if="actorModal" class="md-inner">
-        <div class="md-left">
-          <div class="md-poster" :style="{ backgroundImage: `url(${actorModal.image})` }"></div>
-          <h3 class="md-name">{{ actorModal.name }}</h3>
-          <RouterLink :to="`/actor-detail/${actorModal.id}`" class="md-fullpage-link">在页面中查看</RouterLink>
-        </div>
-        <div class="md-right">
-          <div class="md-info">
-            <h4 class="md-section-head">简介</h4>
-            <p class="md-synopsis">{{ actorModal.bio }}</p>
+      <template v-else-if="actorModal">
+        <div class="md-inner">
+          <div class="md-left">
+            <div class="md-poster" :style="{ backgroundImage: `url(${actorModal.image})` }"></div>
           </div>
-          <div v-if="actorModal.films?.length" class="md-cast">
-            <h4 class="md-section-head">主要作品</h4>
-            <div class="md-cast-list">
-              <div v-for="film in actorModal.films" :key="film.title" class="md-cast-item">
-                <span class="md-cast-year">{{ film.year }}</span>
-                <RouterLink v-if="film.movieId" :to="`/movie/${film.movieId}`" class="md-cast-title">{{ film.title }}</RouterLink>
-                <span v-else class="md-cast-title">{{ film.title }}</span>
-                <span v-if="film.role" class="md-cast-role">{{ film.role }}</span>
+          <div class="md-right">
+            <div class="md-title-block">
+              <div class="md-title-row">
+                <h2 class="md-title">{{ actorModal.name }}</h2>
+                <RouterLink :to="`/actor-detail/${actorModal.id}`" class="md-fullpage-link" title="在独立页面查看">🔗</RouterLink>
+              </div>
+              <div class="md-meta">
+                <span v-if="actorModal.films?.length">{{ actorModal.films.length }} 部作品</span>
+              </div>
+            </div>
+            <div class="md-info">
+              <p class="md-synopsis">{{ actorModal.bio }}</p>
+            </div>
+            <div v-if="actorModal.films?.length" class="md-cast">
+              <h4 class="md-section-head">主要作品</h4>
+              <div class="md-cast-list">
+                <div v-for="film in actorModal.films" :key="film.title" class="md-cast-item">
+                  <div class="md-cast-thumb" :style="{ backgroundImage: `url(${createThumb(film.title, '#1e3a8a')})` }"></div>
+                  <div class="md-cast-name">{{ film.title }}</div>
+                  <div class="md-cast-role">{{ film.year }}</div>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </template>
     </div>
   </div>
 </template>
@@ -853,25 +860,32 @@ onBeforeUnmount(() => {
 .ad-delete-btn { background: none; border: none; cursor: pointer; font-size: 12px; opacity: 0.4; transition: opacity 0.15s; padding: 2px; }
 .ad-delete-btn:hover { opacity: 1; }
 
-/* ── Actor detail modal (md-* style, matching movie modal) ── */
+/* ── Movie/actor detail modal (matching HomeView movie-detail-modal) ── */
 .movie-detail-modal { overflow: hidden; display: flex; flex-direction: column; }
 .md-loading { padding: 16px; font-weight: 600; color: rgba(15,23,42,0.7); }
 .md-inner { display: flex; gap: 16px; height: 100%; padding-top: 8px; overflow: hidden; }
-.md-left { width: 190px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; overflow-y: auto; scrollbar-width: thin; }
+.md-left { width: 190px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .md-poster { width: 130px; height: 185px; border-radius: 10px; background-size: cover; background-position: center; background-color: rgba(15,23,42,0.06); border: 2px solid rgba(15,23,42,0.12); flex-shrink: 0; }
-.md-name { margin: 0; font-size: 18px; font-weight: 800; color: #0f172a; text-align: center; }
-.md-fullpage-link { font-size: 12px; color: #2563eb; text-decoration: underline; text-underline-offset: 2px; }
-.md-right { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; scrollbar-width: thin; }
-.md-section-head { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: #0f172a; }
-.md-info { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: rgba(15,23,42,0.80); border-bottom: 1px solid rgba(15,23,42,0.10); padding-bottom: 10px; }
-.md-synopsis { margin-top: 4px; line-height: 1.6; color: rgba(15,23,42,0.70); white-space: pre-wrap; }
+.md-right { flex: 1; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: rgba(15,23,42,0.2) transparent; }
+.md-title-block { }
+.md-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.md-title { margin: 0 0 2px; font-size: 22px; font-weight: 800; color: #0f172a; }
+.md-fullpage-link { flex-shrink: 0; font-size: 16px; text-decoration: none; opacity: 0.5; transition: opacity 0.15s; line-height: 1; padding: 2px; }
+.md-fullpage-link:hover { opacity: 1; }
+.md-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; color: rgba(15,23,42,0.65); }
+.md-meta span::after { content: '·'; margin-left: 8px; opacity: 0.5; }
+.md-meta span:last-child::after { content: ''; }
+.md-info { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: rgba(15,23,42,0.80); border-top: 1px solid rgba(15,23,42,0.10); padding-top: 10px; }
+.md-info p { margin: 0; }
+.info-label { display: inline-block; width: 32px; color: rgba(15,23,42,0.45); margin-right: 6px; }
+.md-synopsis { margin-top: 4px !important; line-height: 1.6; color: rgba(15,23,42,0.70) !important; }
+.md-section-head { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 6px; }
 .md-cast { border-top: 1px solid rgba(15,23,42,0.10); padding-top: 10px; }
-.md-cast-list { display: flex; flex-direction: column; gap: 8px; }
-.md-cast-item { display: flex; align-items: center; gap: 10px; background: rgba(15,23,42,0.04); border-radius: 8px; padding: 6px 10px; font-size: 13px; color: rgba(15,23,42,0.80); }
-.md-cast-year { color: rgba(15,23,42,0.45); font-size: 12px; min-width: 36px; }
-.md-cast-title { font-weight: 600; color: #1e293b; text-decoration: none; }
-.md-cast-title:hover { color: #2563eb; text-decoration: underline; }
-.md-cast-role { font-size: 12px; color: rgba(15,23,42,0.50); }
+.md-cast-list { display: flex; gap: 10px; flex-wrap: wrap; }
+.md-cast-item { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 68px; text-align: center; }
+.md-cast-thumb { width: 52px; height: 52px; border-radius: 8px; background-size: cover; background-position: center; background-color: rgba(15,23,42,0.06); border: 1px solid rgba(15,23,42,0.10); display: block; }
+.md-cast-name { font-size: 11px; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 68px; }
+.md-cast-role { font-size: 10px; color: rgba(15,23,42,0.50); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 68px; }
 
 /* ── Playlist picker ── */
 .mf-playlist-wrapper {
