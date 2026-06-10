@@ -67,10 +67,11 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
             SELECT user_id, movie_id FROM UserFavoriteMovie
           )
         UNION
-        SELECT ufm.user_id, ufm.movie_id FROM UserFavoriteMovie ufm
-        WHERE (ufm.user_id, ufm.movie_id) NOT IN (
-            SELECT user_id, movie_id FROM movie_comment WHERE rating >= 4
-        )
+        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
+        WHERE mc.is_blocked = FALSE
+          AND (mc.user_id, mc.movie_id) NOT IN (
+            SELECT user_id, movie_id FROM UserFavoriteMovie
+          )
     ) t
     LIMIT 30000
     """
