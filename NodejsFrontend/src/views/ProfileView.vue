@@ -12,6 +12,7 @@ import {
   getUserPreferences,
   updateUserPreferences,
   deleteMovieListItem,
+  getAnimeCharacterMovies,
 } from '../services/authApi'
 import { createThumb, mapActor, mapCharacter, mapCustomMovie, mapCustomRole, mapMovie, parseTraits, proxyImage } from '../utils/profileMapping'
 
@@ -151,6 +152,7 @@ const showCosEditor = ref(false)
 const showMovieEditor = ref(false)
 const batchRemoveSet = ref(new Set())
 const detailModal = ref(null)
+const detailRoleMovies = ref([])
 const expandedPlaylistId = ref(null)
 const listPlaylistLoading = ref(false)
 const visibleActors = computed(() => favoriteActors.value.map((item, idx) => ({ item, idx })).slice(0, 10))
@@ -594,11 +596,20 @@ const openDetail = (type, item) => {
   if (!item) return
   closePopovers()
   resetModalSize()
+  detailRoleMovies.value = []
   detailModal.value = { type, item }
+  if ((type === 'role' || type === 'cos') && item.id) {
+    getAnimeCharacterMovies(item.id).then((movies) => {
+      detailRoleMovies.value = movies || []
+    }).catch(() => {
+      detailRoleMovies.value = []
+    })
+  }
 }
 
 const closeDetail = () => {
   detailModal.value = null
+  detailRoleMovies.value = []
 }
 
 const clampModalSize = (width, height) => {
@@ -1008,7 +1019,6 @@ onBeforeUnmount(() => {
             <div class="thumb small" :style="{ backgroundImage: `url(${role.item.image})` }"></div>
             <div>
               <div>{{ role.item.name }}</div>
-              <p class="muted">{{ role.item.from }}</p>
             </div>
             <button v-if="showRoleEditor" class="ghost-btn tiny" type="button" @click.stop="removeRole(role.idx)">移除</button>
           </div>
@@ -1357,9 +1367,14 @@ onBeforeUnmount(() => {
           <div class="pd-photo" :style="{ backgroundImage: `url(${detailModal.item.image})` }"></div>
           <h3 class="pd-name">{{ detailModal.item.name }}</h3>
           <div class="pd-identity">
-            <div class="pd-id-row">
+            <div v-if="detailRoleMovies.length" class="pd-id-row">
               <span class="pd-id-label">来源</span>
-              <span>{{ detailModal.item.from }}</span>
+              <span>
+                <template v-for="(m, i) in detailRoleMovies" :key="m.id">
+                  <RouterLink :to="`/movie/${m.id}`" class="pd-link">{{ m.title }}</RouterLink
+                  ><span v-if="i < detailRoleMovies.length - 1">、</span>
+                </template>
+              </span>
             </div>
           </div>
         </div>
@@ -1712,6 +1727,13 @@ onBeforeUnmount(() => {
 .pd-id-label {
   color: rgba(15, 23, 42, 0.45);
   flex-shrink: 0;
+}
+
+.pd-link {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-size: 12px;
 }
 
 .pd-tags {

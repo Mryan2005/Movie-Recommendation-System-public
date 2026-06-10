@@ -192,6 +192,8 @@ export const listAnimeCharacters = (page = 1, size = 20, keyword = '') =>
 
 export const getAnimeCharacter = (id) => request(`/api/anime-characters/${id}`, { method: 'GET' })
 
+export const getAnimeCharacterMovies = (id) => request(`/api/anime-characters/${id}/movies`, { method: 'GET' })
+
 export const listActors = (page = 1, size = 20, keyword = '') =>
   request(`/api/actors?${buildQuery({ page, size, keyword })}`, { method: 'GET' })
 

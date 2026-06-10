@@ -273,7 +273,6 @@ onBeforeUnmount(() => {
             <div class="thumb small" :style="{ backgroundImage: `url(${role.item.image})` }"></div>
             <div>
               <div>{{ role.item.name }}</div>
-              <p class="muted">{{ role.item.from }}</p>
             </div>
           </div>
         </div>
@@ -288,7 +287,6 @@ onBeforeUnmount(() => {
             <div class="thumb small" :style="{ backgroundImage: `url(${role.item.image})` }"></div>
             <div>
               <div>{{ role.item.name }}</div>
-              <p class="muted">{{ role.item.from }}</p>
             </div>
           </div>
         </div>

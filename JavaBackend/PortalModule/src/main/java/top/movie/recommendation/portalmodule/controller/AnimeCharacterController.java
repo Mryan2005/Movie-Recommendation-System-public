@@ -9,7 +9,10 @@ import org.springframework.web.bind.annotation.RestController;
 import top.movie.recommendation.portalmodule.dto.ApiResponse;
 import top.movie.recommendation.portalmodule.dto.PageResponse;
 import top.movie.recommendation.portalmodule.model.AnimeCharacter;
+import top.movie.recommendation.portalmodule.model.Movie;
 import top.movie.recommendation.portalmodule.service.CatalogService;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/anime-characters")
@@ -32,5 +35,10 @@ public class AnimeCharacterController {
     @GetMapping("/{id}")
     public ApiResponse<AnimeCharacter> characterDetail(@PathVariable Integer id) {
         return ApiResponse.ok(catalogService.animeCharacterDetail(id));
+    }
+
+    @GetMapping("/{id}/movies")
+    public ApiResponse<List<Movie>> linkedMovies(@PathVariable Integer id) {
+        return ApiResponse.ok(catalogService.getLinkedMovies(id));
     }
 }
