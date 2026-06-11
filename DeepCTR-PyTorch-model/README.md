@@ -80,12 +80,22 @@ python test_model.py --model deepfm_model.pth --samples 20000 --topk 20
 
 样例输出展示 1~5 分各 10 条 + 未评分/冷启动 10 条。
 
-### 3. 输出文件
+### 3. 导出 TorchScript（供 Java DJL 加载）
+
+```bash
+python export_torchscript.py
+```
+
+输出：`deepfm_traced.pt` — TorchScript 模型，Java 端通过 DJL PyTorch 引擎直接加载推理。
+
+### 4. 输出文件
 
 | 文件 | 说明 |
 |------|------|
 | `deepfm_model.pth` | PyTorch 模型权重（`task='regression'`） |
-| `feature_spec.pkl` | 特征编码器（LabelEncoder + MinMaxScaler），训练/测试复用 |
+| `deepfm_traced.pt` | TorchScript 模型（供 Java DJL 加载） |
+| `feature_spec.pkl` | 特征编码器（LabelEncoder + MinMaxScaler），Python 测试复用 |
+| `feature_spec.json` | 特征编码规格（JSON），Java RecommendationModule 复用 |
 
 ## 模型架构
 
@@ -117,13 +127,19 @@ MySQL 数据库
   └── 用户特征 + 情感标签
   │
   ▼
-export_and_train.py (数据导出 + 特征工程 + 回归训练)
+export_and_train.py → deepfm_model.pth + feature_spec.json
   │
   ▼
-deepfm_model.pth + feature_spec.pkl
+export_torchscript.py → deepfm_traced.pt (TorchScript)
   │
   ▼
-Python 推理 → 预测评分 (e.g. 4.72) → 按评分排序 → Top-N 推荐
+RecommendationModule (Java + DJL PyTorch)
+  │  FeatureBuilder (JSON spec → LabelEncoder)
+  │  InferenceService (加载 .pt → 批量推理)
+  │  RecommendationService (DB 特征提取 + Top-K 排序)
+  │
+  ▼
+PortalModule → GET /api/movies/recommendations → 前端
 ```
 
 ## 标签体系（movie_tags）
