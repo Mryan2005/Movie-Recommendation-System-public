@@ -58,6 +58,7 @@ model Movie {
   aka String @db.Text
   imdb String @db.VarChar(255)
   release_premiere String @db.VarChar(2048)
+  movie_tags String @db.Text
 
   movieAndAnimeCharacters MovieAndAnimeCharacter[]
 
@@ -438,7 +439,7 @@ model CommentEmotionTag {
   comment_id      Int
   comment_type    String   @db.VarChar(20)
   sentiment       String?  @db.VarChar(10)
-  emotion_category String  @db.VarChar(20)
+  emotion_category String  @db.VarChar(255)
   confidence      Float
   raw_response    String   @db.Text
   created_at      DateTime @default(now())

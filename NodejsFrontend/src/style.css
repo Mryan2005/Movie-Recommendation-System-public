@@ -397,7 +397,13 @@ a {
   font-weight: 600;
 }
 
-/* 评论情感标签 */
+/* 评论情感标签（多标签容器） */
+.emotion-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  vertical-align: middle;
+}
 .emotion-tag {
   display: inline-block;
   padding: 1px 8px;
@@ -407,6 +413,7 @@ a {
   border: 1px solid rgba(15, 23, 42, 0.15);
   color: #475569;
   background: rgba(15, 23, 42, 0.05);
+  white-space: nowrap;
 }
 
 .sentiment-dot {

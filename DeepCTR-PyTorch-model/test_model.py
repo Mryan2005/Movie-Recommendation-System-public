@@ -1,15 +1,14 @@
 """
-影视推荐系统 — 模型测试脚本
-=============================
+影视推荐系统 — 模型测试脚本（评分预测 / Regression）
+=======================================================
 功能：
-1. 加载训练好的 PyTorch 模型（.pth）或 ONNX 模型（.onnx）
-2. 从 MySQL 导出测试数据集
-3. 评估指标：AUC、Accuracy、Precision、Recall、F1
-4. 输出 Top-K 推荐准确率（Precision@K、Recall@K）
+1. 加载训练好的 PyTorch 模型（.pth）
+2. 从 MySQL 导出测试数据集（评分样本）
+3. 回归指标：MAE、RMSE
+4. Top-K 推荐评估：按预测评分排序，统计命中率
 
 使用方法：
-  python test_model.py --model deepfm_model.pth          # 测试 PyTorch 模型
-  python test_model.py --model deepfm.onnx --onnx        # 测试 ONNX 模型
+  python test_model.py --model deepfm_model.pth
 """
 
 import argparse
@@ -18,7 +17,7 @@ import pickle
 import numpy as np
 import pandas as pd
 import torch
-from sklearn.metrics import roc_auc_score, accuracy_score, precision_score, recall_score, f1_score
+from sklearn.metrics import mean_absolute_error, mean_squared_error
 from deepctr_torch.models import DeepFM
 from deepctr_torch.inputs import SparseFeat, DenseFeat
 import pymysql
@@ -42,53 +41,47 @@ def get_connection():
 # ============================================================
 
 def export_test_data(conn, limit=20000) -> pd.DataFrame:
-    """导出测试用样本：正样本 + 负样本"""
-    pos_sql = """
-    SELECT user_id, movie_id, 1 AS label FROM (
-        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
-        WHERE mc.rating >= 4 AND mc.is_blocked = FALSE
-          AND (mc.user_id, mc.movie_id) IN (
-            SELECT user_id, movie_id FROM UserFavoriteMovie
-          )
-        UNION
-        SELECT ufm.user_id, ufm.movie_id FROM UserFavoriteMovie ufm
-        WHERE (ufm.user_id, ufm.movie_id) NOT IN (
-          SELECT user_id, movie_id FROM movie_comment
-        )
-        UNION
-        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
-        WHERE mc.rating >= 4 AND mc.is_blocked = FALSE
-          AND (mc.user_id, mc.movie_id) NOT IN (
-            SELECT user_id, movie_id FROM UserFavoriteMovie
-          )
+    """导出测试样本：评分数据 + 未评分样本（模拟真实推荐场景）"""
+    # 评分样本（1~5 分）
+    rating_sql = """
+    SELECT user_id, movie_id, ROUND(AVG(rating), 1) AS label FROM (
+        SELECT user_id, movie_id, rating FROM UserRateMovie WHERE isBlocked = FALSE
+        UNION ALL
+        SELECT user_id, movie_id, rating FROM movie_comment WHERE is_blocked = FALSE
     ) t
-    LIMIT 10000
+    GROUP BY user_id, movie_id
     """
-    neg_sql = f"""
-    SELECT user_id, movie_id, 0 AS label FROM (
-        SELECT u.id AS user_id, m.id AS movie_id FROM User u
-        CROSS JOIN (SELECT id FROM Movie ORDER BY RAND() LIMIT 200) m
-        WHERE (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM movie_comment)
-          AND (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM UserFavoriteMovie)
-        UNION
-        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
-        WHERE mc.is_blocked = FALSE
-          AND (mc.user_id, mc.movie_id) NOT IN (
-            SELECT user_id, movie_id FROM UserFavoriteMovie
-          )
-        UNION
-        SELECT user_id, movie_id FROM UserRateMovie
-        WHERE rating <= 3 AND isBlocked = FALSE
-    ) t
-    LIMIT 30000
+    rated = pd.read_sql(rating_sql, conn)
+    rated['is_unrated'] = 0
+
+    # 未评分样本（每用户随机抽未交互电影）
+    unrated_sql = """
+    SELECT u.id AS user_id, m.id AS movie_id
+    FROM User u
+    CROSS JOIN (SELECT id FROM Movie ORDER BY RAND() LIMIT 500) m
+    WHERE (u.id, m.id) NOT IN (
+        SELECT user_id, movie_id FROM UserRateMovie WHERE isBlocked = FALSE
+    )
+      AND (u.id, m.id) NOT IN (
+        SELECT user_id, movie_id FROM movie_comment WHERE is_blocked = FALSE
+    )
     """
-    pos = pd.read_sql(pos_sql, conn)
-    neg = pd.read_sql(neg_sql, conn)
-    # 排除与正样本重叠的负样本
-    pos_pairs = set(zip(pos['user_id'], pos['movie_id']))
-    neg = neg[~neg.apply(lambda r: (r['user_id'], r['movie_id']) in pos_pairs, axis=1)]
-    samples = pd.concat([pos, neg], ignore_index=True)
+    unrated = pd.read_sql(unrated_sql, conn)
+    # 去重
+    rated_pairs = set(zip(rated['user_id'], rated['movie_id']))
+    unrated = unrated[~unrated.apply(lambda r: (r['user_id'], r['movie_id']) in rated_pairs, axis=1)]
+    unrated['label'] = 3.0
+    unrated['is_unrated'] = 1
+
+    # 混合：一半评分 + 一半未评分
+    n_rated = min(int(limit * 0.5), len(rated))
+    n_unrated = min(limit - n_rated, len(unrated))
+    rated = rated.sample(n=n_rated, random_state=42)
+    unrated = unrated.sample(n=n_unrated, random_state=42)
+
+    samples = pd.concat([rated, unrated], ignore_index=True)
     samples = samples.sample(n=min(limit, len(samples)), random_state=42)
+    print(f"  评分样本: {len(rated)} 条, 未评分样本: {len(unrated)} 条 (label=3.0)")
 
     # 用户特征
     user_feat = pd.read_sql("""
@@ -109,7 +102,7 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
     # 电影特征
     movie_feat = pd.read_sql("""
         SELECT m.id AS movie_id, m.genre, m.main_type, m.language, m.director,
-               m.country_region, m.runtime,
+               m.country_region, m.runtime, m.movie_tags,
                COALESCE(AVG(mc.rating), 3.0) AS movie_avg_rating,
                COUNT(DISTINCT mc.id) AS movie_comment_count,
                COUNT(DISTINCT ufm.user_id) AS movie_fav_count
@@ -119,7 +112,7 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
         GROUP BY m.id
     """, conn)
 
-    # 用户情感偏好标签特征（三级标签体系）
+    # 用户情感偏好标签特征
     emotion_feat = pd.read_sql("""
         SELECT mc.user_id,
                COUNT(DISTINCT cet.id) AS user_emotion_tag_count,
@@ -153,10 +146,11 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
                'user_fav_movie_count': 0, 'movie_fav_count': 0,
                'runtime': 90, 'genre': '', 'main_type': '',
                'language': '', 'director': '', 'country_region': '',
+               'movie_tags': '',
                'user_emotion_tag_count': 0,
                'user_top_emotion_tag': 'unknown',
                'user_sentiment': 'neutral'}, inplace=True)
-    df['label'] = df['label'].astype(np.int64)
+    df['label'] = df['label'].astype(np.float32)
     return df
 
 
@@ -166,7 +160,6 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
 
 def preprocess(df: pd.DataFrame, spec_path='feature_spec.pkl'):
     """加载训练时保存的编码器，transform 而非 re-fit"""
-
     with open(spec_path, 'rb') as f:
         spec = pickle.load(f)
 
@@ -209,82 +202,56 @@ def preprocess(df: pd.DataFrame, spec_path='feature_spec.pkl'):
 # ============================================================
 
 def test_pytorch(model_path, X, y, feature_columns):
-    """加载 PyTorch 模型并评估"""
+    """加载 PyTorch 回归模型并预测评分"""
     model = DeepFM(
         linear_feature_columns=feature_columns,
         dnn_feature_columns=feature_columns,
         dnn_hidden_units=[64, 32],
         dnn_dropout=0.2,
+        task='regression',
         device='cuda' if torch.cuda.is_available() else 'cpu',
     )
-    model.compile('adam', 'binary_crossentropy', metrics=['auc'])
+    model.compile('adam', 'mse', metrics=['mae'])
     model.load_state_dict(torch.load(model_path, map_location='cpu'))
     model.eval()
 
-    pred = model.predict(X, batch_size=1024)
-    y_pred = pred.flatten()
-    y_pred_binary = (y_pred >= 0.5).astype(int)
-
-    return y_pred, y_pred_binary
-
-
-# ============================================================
-# ONNX 模型测试
-# ============================================================
-
-def test_onnx(model_path, X, y):
-    """加载 ONNX 模型并评估"""
-    import onnxruntime as ort
-    session = ort.InferenceSession(model_path)
-
-    # 构造 ONNX 输入（全部转为 float32 tensor）
-    inputs = {}
-    for k, v in X.items():
-        inputs[k] = np.array(v, dtype=np.float32).reshape(-1, 1)
-
-    outputs = session.run(None, inputs)
-    y_pred = outputs[0].flatten()
-    y_pred_binary = (y_pred >= 0.5).astype(int)
-
-    return y_pred, y_pred_binary
+    y_pred = model.predict(X, batch_size=1024).flatten()
+    return y_pred
 
 
 # ============================================================
 # 评估指标
 # ============================================================
 
-def compute_metrics(y_true, y_pred, y_pred_binary):
-    """计算分类指标"""
+def compute_metrics(y_true, y_pred):
+    """计算回归指标"""
     return {
-        'AUC': roc_auc_score(y_true, y_pred),
-        'Accuracy': accuracy_score(y_true, y_pred_binary),
-        'Precision': precision_score(y_true, y_pred_binary, zero_division=0),
-        'Recall': recall_score(y_true, y_pred_binary, zero_division=0),
-        'F1': f1_score(y_true, y_pred_binary, zero_division=0),
+        'MAE': mean_absolute_error(y_true, y_pred),
+        'RMSE': np.sqrt(mean_squared_error(y_true, y_pred)),
     }
 
 
 def compute_topk_metrics(df: pd.DataFrame, y_pred, k=20):
-    """
-    计算 Top-K 推荐准确率
-    模拟：对每个用户，模型预测分数最高的 K 部电影中包含多少实际正样本
-    """
+    """Top-K：按预测评分排序，统计高评分(>=4)电影的命中率"""
+    df = df.copy()
     df['pred'] = y_pred
-    user_hits = 0
-    user_total = 0
     total_hits = 0
+    user_total = 0
+    total_liked = 0
 
     for user_id, group in df.groupby('user_id'):
         topk = group.nlargest(k, 'pred')
-        hits = topk['label'].sum()
+        hits = (topk['label'] >= 4).sum()
         total_hits += hits
-        user_hits += 1 if hits > 0 else 0
+        total_liked += (group['label'] >= 4).sum()
         user_total += 1
 
     return {
         f'Precision@{k}': total_hits / (user_total * k) if user_total > 0 else 0,
-        f'Recall@{k}': total_hits / df['label'].sum() if df['label'].sum() > 0 else 0,
-        f'HitRate@{k}': user_hits / user_total if user_total > 0 else 0,
+        f'HitRate@{k}': sum(
+            (group.nlargest(k, 'pred')['label'] >= 4).any()
+            for _, group in df.groupby('user_id')
+        ) / user_total if user_total > 0 else 0,
     }
 
 
@@ -293,18 +260,16 @@ def compute_topk_metrics(df: pd.DataFrame, y_pred, k=20):
 # ============================================================
 
 def main():
-    parser = argparse.ArgumentParser(description='DeepFM 模型测试脚本')
-    parser.add_argument('--model', required=True, help='模型路径 (.pth 或 .onnx)')
-    parser.add_argument('--onnx', action='store_true', help='使用 ONNX Runtime 推理')
+    parser = argparse.ArgumentParser(description='DeepFM 回归模型测试脚本')
+    parser.add_argument('--model', required=True, help='模型路径 (.pth)')
     parser.add_argument('--samples', type=int, default=20000, help='测试样本数')
     parser.add_argument('--topk', type=int, default=20, help='Top-K 推荐评估')
     parser.add_argument('--spec', default='feature_spec.pkl', help='特征编码器文件路径')
     args = parser.parse_args()
 
     print("=" * 60)
-    print("  影视推荐系统 — 模型测试")
+    print("  影视推荐系统 — 模型测试（评分预测）")
     print(f"  模型: {args.model}")
-    print(f"  模式: {'ONNX Runtime' if args.onnx else 'PyTorch'}")
     print("=" * 60)
 
     # 1. 导出测试数据
@@ -312,7 +277,7 @@ def main():
     conn = get_connection()
     try:
         df = export_test_data(conn, limit=args.samples)
-        print(f"  测试样本: {len(df)} 条, 正样本: {df['label'].sum()} 条")
+        print(f"  测试样本: {len(df)} 条, y_mean={df['label'].mean():.2f}")
     finally:
         conn.close()
 
@@ -322,26 +287,45 @@ def main():
 
     # 3. 推理
     print("\n[3/3] 模型推理...")
-    if args.onnx:
-        y_pred, y_pred_binary = test_onnx(args.model, X, y)
-    else:
-        y_pred, y_pred_binary = test_pytorch(args.model, X, y, feature_columns)
+    y_pred = test_pytorch(args.model, X, y, feature_columns)
 
     # 4. 评估
-    metrics = compute_metrics(y, y_pred, y_pred_binary)
+    metrics = compute_metrics(y, y_pred)
     topk = compute_topk_metrics(df_processed, y_pred, k=args.topk)
 
     print("\n" + "=" * 60)
-    print("  分类指标")
+    print("  回归指标")
     print("=" * 60)
     for k, v in metrics.items():
-        print(f"  {k:12s}: {v:.4f}")
+        print(f"  {k:6s}: {v:.4f}")
 
     print("\n" + "=" * 60)
     print(f"  Top-{args.topk} 推荐指标")
     print("=" * 60)
     for k, v in topk.items():
         print(f"  {k:12s}: {v:.4f}")
+
+    # 5. 样例预测（分层展示）
+    print("\n" + "=" * 60)
+    print("  样例预测")
+    print("=" * 60)
+    # 已评分：1~5 分各 10 条
+    print("  [已评分样本]")
+    for rating in [1.0, 2.0, 3.0, 4.0, 5.0]:
+        count = 0
+        for i in range(len(y)):
+            if y[i] == rating and count < 10:
+                if count == 0:
+                    print(f"  --- 评分 {int(rating)} ---")
+                print(f"    真实: {y[i]:.1f}  →  预测: {y_pred[i]:.2f}  (偏差: {y_pred[i]-y[i]:+.2f})")
+                count += 1
+    # 未评分（冷启动，label=3.0）
+    print("  [未评分/冷启动样本]")
+    count = 0
+    for i in range(len(y)):
+        if df_processed['is_unrated'].iloc[i] == 1 and count < 10:
+            print(f"    真实: {y[i]:.1f}  →  预测: {y_pred[i]:.2f}  (偏差: {y_pred[i]-y[i]:+.2f})")
+            count += 1
     print()
 
 

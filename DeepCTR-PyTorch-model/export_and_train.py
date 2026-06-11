@@ -1,18 +1,19 @@
 """
-影视推荐系统 — DeepFM 训练脚本
-=================================
+影视推荐系统 — DeepFM 训练脚本（评分预测 / Regression）
+========================================================
 功能：
-1. 从 MySQL 数据库导出用户行为数据（6 类行为表）
-2. 构建训练数据集（正负样本 + 特征拼接）
-3. DeepFM 模型训练
-4. 导出 ONNX 模型供 Java 后端加载推理
+1. 从 MySQL 导出用户评分数据（UserRateMovie + movie_comment, rating 1~5）
+2. 构建训练数据集（评分样本 + 特征拼接）
+3. DeepFM 回归模型训练（task='regression', loss='mse'）
+4. 推理时预测评分（如 4.72），按评分排序推荐
 
 使用方法：
-  python export_and_train.py --db-host <host> --db-user <user> --db-pass <pass> --epochs 20
+  python export_and_train.py --epochs 20
 """
 
 import argparse
 import os
+import json
 import pickle
 import numpy as np
 import pandas as pd
@@ -20,7 +21,7 @@ import torch
 from sklearn.preprocessing import LabelEncoder, MinMaxScaler
 from sklearn.model_selection import train_test_split
 from deepctr_torch.models import DeepFM
-from deepctr_torch.inputs import SparseFeat, DenseFeat, get_feature_names
+from deepctr_torch.inputs import SparseFeat, DenseFeat
 import pymysql
 
 # ============================================================
@@ -41,56 +42,31 @@ def get_connection():
     return pymysql.connect(**DB_CONFIG)
 
 
-def export_positive_samples(conn) -> pd.DataFrame:
-    """正样本：高评论收藏 + 收藏未评论 + 高评分但未收藏"""
+def export_rating_samples(conn) -> pd.DataFrame:
+    """从 UserRateMovie + movie_comment 导出真实评分（1~5），去重取均值"""
     sql = """
-    SELECT user_id, movie_id, 1 AS label FROM (
-        -- 1. 高评论收藏：评分 ≥ 4 且已收藏
-        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
-        WHERE mc.rating >= 4 AND mc.is_blocked = FALSE
-          AND (mc.user_id, mc.movie_id) IN (
-            SELECT user_id, movie_id FROM UserFavoriteMovie
-          )
-        UNION
-        -- 2. 收藏未评论：收藏了但没评论过
-        SELECT ufm.user_id, ufm.movie_id FROM UserFavoriteMovie ufm
-        WHERE (ufm.user_id, ufm.movie_id) NOT IN (
-          SELECT user_id, movie_id FROM movie_comment
-        )
-        UNION
-        -- 3. 高评分但未收藏：评分 ≥ 4 但没收藏
-        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
-        WHERE mc.rating >= 4 AND mc.is_blocked = FALSE
-          AND (mc.user_id, mc.movie_id) NOT IN (
-            SELECT user_id, movie_id FROM UserFavoriteMovie
-          )
+    SELECT user_id, movie_id, ROUND(AVG(rating), 1) AS label FROM (
+        SELECT user_id, movie_id, rating FROM UserRateMovie WHERE isBlocked = FALSE
+        UNION ALL
+        SELECT user_id, movie_id, rating FROM movie_comment WHERE is_blocked = FALSE
     ) t
+    GROUP BY user_id, movie_id
     """
     return pd.read_sql(sql, conn)
 
 
-def export_negative_samples(conn, limit=50000) -> pd.DataFrame:
-    """负样本：未收藏未评论 + 评论未收藏 + 低评分"""
-    sql = f"""
-    SELECT user_id, movie_id, 0 AS label FROM (
-        -- 1. 未收藏未评论：用户完全没有交互过的影视（随机采样）
-        SELECT u.id AS user_id, m.id AS movie_id FROM User u
-        CROSS JOIN (SELECT id FROM Movie ORDER BY RAND() LIMIT 200) m
-        WHERE (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM movie_comment)
-          AND (u.id, m.id) NOT IN (SELECT user_id, movie_id FROM UserFavoriteMovie)
-        UNION
-        -- 2. 评论未收藏：评论过但没收藏
-        SELECT mc.user_id, mc.movie_id FROM movie_comment mc
-        WHERE mc.is_blocked = FALSE
-          AND (mc.user_id, mc.movie_id) NOT IN (
-            SELECT user_id, movie_id FROM UserFavoriteMovie
-          )
-        UNION
-        -- 3. 低评分
-        SELECT user_id, movie_id FROM UserRateMovie
-        WHERE rating <= 3 AND isBlocked = FALSE
-    ) t
-    LIMIT {limit}
+def export_unrated_samples(conn, n_per_user: int = 10) -> pd.DataFrame:
+    """未评分样本：每用户随机抽取未交互电影，label 填总体均值（冷启动补全）"""
+    sql = """
+    SELECT u.id AS user_id, m.id AS movie_id
+    FROM User u
+    CROSS JOIN (SELECT id FROM Movie ORDER BY RAND() LIMIT 500) m
+    WHERE (u.id, m.id) NOT IN (
+        SELECT user_id, movie_id FROM UserRateMovie WHERE isBlocked = FALSE
+    )
+      AND (u.id, m.id) NOT IN (
+        SELECT user_id, movie_id FROM movie_comment WHERE is_blocked = FALSE
+    )
     """
     return pd.read_sql(sql, conn)
 
@@ -126,6 +102,7 @@ def export_movie_features(conn) -> pd.DataFrame:
         m.director,
         m.country_region,
         m.runtime,
+        m.movie_tags,
         COALESCE(AVG(mc.rating), 3.0) AS movie_avg_rating,
         COUNT(DISTINCT mc.id) AS movie_comment_count,
         COUNT(DISTINCT ufm.user_id) AS movie_fav_count
@@ -193,22 +170,24 @@ def export_genre_match(user_fav_genres, movie_genre) -> int:
 # ============================================================
 
 def build_dataset(conn) -> pd.DataFrame:
-    """合并正负样本，拼接用户/电影/交叉特征"""
-    print("[1/5] 导出正样本...")
-    pos = export_positive_samples(conn)
-    print(f"  正样本: {len(pos)} 条")
+    """构建评分数据集：评分样本 + 未评分样本（冷启动），拼接用户/电影特征"""
+    print("[1/2] 导出评分样本（UserRateMovie + movie_comment）...")
+    rated = export_rating_samples(conn)
+    print(f"  评分样本: {len(rated)} 条")
+    print(f"  评分分布: mean={rated['label'].mean():.2f}, "
+          f"min={rated['label'].min():.0f}, max={rated['label'].max():.0f}")
 
-    print("[2/5] 导出负样本...")
-    neg = export_negative_samples(conn, limit=len(pos) * 3)
-    print(f"  负样本: {len(neg)} 条")
+    print("[2/2] 导出未评分样本（冷启动补全）...")
+    unrated = export_unrated_samples(conn)
+    # 去重：排除已评分对
+    rated_pairs = set(zip(rated['user_id'], rated['movie_id']))
+    unrated = unrated[~unrated.apply(lambda r: (r['user_id'], r['movie_id']) in rated_pairs, axis=1)]
+    # 未评分缺省值 = 3.0
+    unrated['label'] = 3.0
+    print(f"  未评分样本: {len(unrated)} 条 (label=3.0)")
 
-    # 从负样本中排除与正样本重叠的 (user_id, movie_id) 对，避免 drop_duplicates 时正样本覆盖负样本
-    pos_pairs = set(zip(pos['user_id'], pos['movie_id']))
-    neg = neg[~neg.apply(lambda r: (r['user_id'], r['movie_id']) in pos_pairs, axis=1)]
-    print(f"  负样本(去重后): {len(neg)} 条")
-
-    samples = pd.concat([pos, neg], ignore_index=True)
-    print(f"  总样本: {len(samples)} 条  pos={len(pos)} neg={len(neg)}")
+    samples = pd.concat([rated, unrated], ignore_index=True)
+    print(f"  总样本: {len(samples)} 条")
 
     print("[3/5] 导出用户特征...")
     user_feat = export_user_features(conn)
@@ -234,11 +213,12 @@ def build_dataset(conn) -> pd.DataFrame:
                'user_fav_movie_count': 0, 'movie_fav_count': 0,
                'runtime': 90, 'genre': '', 'main_type': '',
                'language': '', 'director': '', 'country_region': '',
+               'movie_tags': '',
                'user_emotion_tag_count': 0,
                'user_top_emotion_tag': 'unknown',
                'user_sentiment': 'neutral'}, inplace=True)
 
-    df['label'] = df['label'].astype(np.int64)
+    df['label'] = df['label'].astype(np.float32)
     return df
 
 
@@ -249,7 +229,7 @@ def build_dataset(conn) -> pd.DataFrame:
 def preprocess_features(df: pd.DataFrame):
     """Sparse LabelEncoder + Dense MinMaxScaler"""
     sparse_cols = ['user_id', 'movie_id', 'genre', 'main_type', 'language', 'director', 'country_region',
-                   'user_top_emotion_tag', 'user_sentiment']
+                   'movie_tags', 'user_top_emotion_tag', 'user_sentiment']
     dense_cols = ['user_avg_rating', 'user_comment_count', 'user_fav_actor_count',
                   'user_fav_role_count', 'user_fav_movie_count',
                   'movie_avg_rating', 'movie_comment_count', 'movie_fav_count', 'runtime',
@@ -272,6 +252,35 @@ def preprocess_features(df: pd.DataFrame):
                      'sparse_cols': sparse_cols, 'dense_cols': dense_cols}, f)
     print("特征编码器已保存: feature_spec.pkl")
 
+    # 导出 JSON 格式 spec，供 RecommendationModule Python 推理使用
+    sparse_spec = {}
+    for col in sparse_cols:
+        le = label_encoders[col]
+        sparse_spec[col] = {
+            "vocab_size": int(len(le.classes_) + 1),
+            "vocab": [str(x) for x in le.classes_.tolist()],
+            "embedding_dim": EMBED_DIM,
+        }
+    feature_spec_json = {
+        "model": "DeepFM",
+        "embedding_dim": EMBED_DIM,
+        "task": "regression",
+        "sparse_features": sparse_spec,
+        "dense_features": dense_cols,
+        "sequence_features": {},
+        "feature_order": sparse_cols + dense_cols,
+        "label": "label",
+        "model_params": {
+            "dnn_hidden_units": [64, 32],
+            "dnn_dropout": 0.2,
+            "l2_reg_linear": 1e-5,
+            "l2_reg_embedding": 1e-5,
+        },
+    }
+    with open('feature_spec.json', 'w', encoding='utf-8') as f:
+        json.dump(feature_spec_json, f, ensure_ascii=False, indent=2)
+    print("特征规格已保存: feature_spec.json")
+
     # DeepCTR 特征定义（FM 需要统一 embedding 维度）
     EMBED_DIM = 4
     sparse_features = [
@@ -282,13 +291,13 @@ def preprocess_features(df: pd.DataFrame):
         SparseFeat('language', df['language'].nunique() + 1, EMBED_DIM),
         SparseFeat('director', df['director'].nunique() + 1, EMBED_DIM),
         SparseFeat('country_region', df['country_region'].nunique() + 1, EMBED_DIM),
+        SparseFeat('movie_tags', df['movie_tags'].nunique() + 1, EMBED_DIM),
         SparseFeat('user_top_emotion_tag', df['user_top_emotion_tag'].nunique() + 1, EMBED_DIM),
         SparseFeat('user_sentiment', df['user_sentiment'].nunique() + 1, EMBED_DIM),
     ]
     dense_features = [DenseFeat(col, 1) for col in dense_cols]
 
     feature_columns = sparse_features + dense_features
-    feature_names = get_feature_names(feature_columns)
 
     # 拆分特征和标签（统一类型，避免 object dtype）
     X = {}
@@ -306,16 +315,16 @@ def preprocess_features(df: pd.DataFrame):
 # ============================================================
 
 def train_model(X, y, feature_columns, args):
-    """DeepFM 训练 + ONNX 导出"""
-    # 按索引切分，避免 train_test_split 返回顺序错位
-    train_idx, val_idx = train_test_split(np.arange(len(y)), test_size=0.2, random_state=42, stratify=y)
+    """DeepFM 回归训练（task='regression', loss='mse'）"""
+    # 回归不需要 stratify，普通随机切分
+    train_idx, val_idx = train_test_split(np.arange(len(y)), test_size=0.2, random_state=42)
     X_train = {k: v[train_idx] for k, v in X.items()}
     X_val   = {k: v[val_idx]   for k, v in X.items()}
     y_train = y[train_idx]
     y_val   = y[val_idx]
 
-    print(f"Train: {len(y_train)} samples, pos={int(y_train.sum())}, neg={int(len(y_train)-y_train.sum())}")
-    print(f"Val:   {len(y_val)} samples, pos={int(y_val.sum())}, neg={int(len(y_val)-y_val.sum())}")
+    print(f"Train: {len(y_train)} samples, y_mean={y_train.mean():.2f}, y_std={y_train.std():.2f}")
+    print(f"Val:   {len(y_val)} samples, y_mean={y_val.mean():.2f}, y_std={y_val.std():.2f}")
 
     model = DeepFM(
         linear_feature_columns=feature_columns,
@@ -324,13 +333,15 @@ def train_model(X, y, feature_columns, args):
         dnn_dropout=0.2,
         l2_reg_linear=1e-5,
         l2_reg_embedding=1e-5,
+        task='regression',
         device='cuda' if torch.cuda.is_available() else 'cpu',
     )
-    model.compile('adam', 'binary_crossentropy', metrics=['auc'])
+    # 回归：预测评分 1~5
+    model.compile('adam', 'mse', metrics=['mae'])
 
     history = model.fit(
         X_train, y_train,
-        batch_size=16,
+        batch_size=64,
         epochs=args.epochs,
         validation_data=(X_val, y_val),
     )
@@ -338,10 +349,6 @@ def train_model(X, y, feature_columns, args):
     # 保存 PyTorch 模型
     torch.save(model.state_dict(), 'deepfm_model.pth')
     print(f"PyTorch 模型已保存: deepfm_model.pth")
-
-    # ONNX 导出：DeepCTR 内部大量使用 OrderedDict / 动态索引，
-    # 对 ONNX 不友好，建议 Java 端用 DJL 加载 .pth 或部署 Python 推理服务。
-    # 如需 ONNX 可后续用纯 PyTorch 重建 forward 再导出。
 
     return model, history
 
