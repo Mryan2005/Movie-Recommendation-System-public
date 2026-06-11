@@ -19,7 +19,9 @@ import top.movie.recommendation.portalmodule.model.AnimeCharacter;
 import top.movie.recommendation.portalmodule.model.Movie;
 import top.movie.recommendation.portalmodule.model.MovieComment;
 import top.movie.recommendation.portalmodule.model.User;
+import com.fasterxml.jackson.databind.JsonNode;
 import top.movie.recommendation.portalmodule.service.CatalogService;
+import top.movie.recommendation.portalmodule.service.RecommendationClient;
 import top.movie.recommendation.portalmodule.service.UserSessionService;
 
 import java.util.List;
@@ -31,6 +33,7 @@ public class MovieController {
 
     private final CatalogService catalogService;
     private final UserSessionService userSessionService;
+    private final RecommendationClient recommendationClient;
 
     @GetMapping
     public ApiResponse<PageResponse<Movie>> listMovies(
@@ -117,5 +120,17 @@ public class MovieController {
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         User user = userSessionService.resolveActiveUser(authorization);
         return ApiResponse.ok(catalogService.listMyComments(user.getId()));
+    }
+
+    @GetMapping("/recommendations")
+    public ApiResponse<JsonNode> getRecommendations(
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
+            @RequestParam(defaultValue = "20") int topK) {
+        User user = userSessionService.resolveActiveUser(authorization);
+        JsonNode result = recommendationClient.getRecommendations(user.getId(), topK);
+        if (result == null) {
+            return ApiResponse.error(503, "Recommendation service unavailable");
+        }
+        return ApiResponse.ok(result);
     }
 }

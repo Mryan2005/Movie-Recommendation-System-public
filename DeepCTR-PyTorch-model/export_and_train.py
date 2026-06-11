@@ -13,6 +13,7 @@
 
 import argparse
 import os
+import json
 import pickle
 import numpy as np
 import pandas as pd
@@ -250,6 +251,35 @@ def preprocess_features(df: pd.DataFrame):
         pickle.dump({'label_encoders': label_encoders, 'scaler': scaler,
                      'sparse_cols': sparse_cols, 'dense_cols': dense_cols}, f)
     print("特征编码器已保存: feature_spec.pkl")
+
+    # 导出 JSON 格式 spec，供 RecommendationModule Python 推理使用
+    sparse_spec = {}
+    for col in sparse_cols:
+        le = label_encoders[col]
+        sparse_spec[col] = {
+            "vocab_size": int(len(le.classes_) + 1),
+            "vocab": [str(x) for x in le.classes_.tolist()],
+            "embedding_dim": EMBED_DIM,
+        }
+    feature_spec_json = {
+        "model": "DeepFM",
+        "embedding_dim": EMBED_DIM,
+        "task": "regression",
+        "sparse_features": sparse_spec,
+        "dense_features": dense_cols,
+        "sequence_features": {},
+        "feature_order": sparse_cols + dense_cols,
+        "label": "label",
+        "model_params": {
+            "dnn_hidden_units": [64, 32],
+            "dnn_dropout": 0.2,
+            "l2_reg_linear": 1e-5,
+            "l2_reg_embedding": 1e-5,
+        },
+    }
+    with open('feature_spec.json', 'w', encoding='utf-8') as f:
+        json.dump(feature_spec_json, f, ensure_ascii=False, indent=2)
+    print("特征规格已保存: feature_spec.json")
 
     # DeepCTR 特征定义（FM 需要统一 embedding 维度）
     EMBED_DIM = 4
