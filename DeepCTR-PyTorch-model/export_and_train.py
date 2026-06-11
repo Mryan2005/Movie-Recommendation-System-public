@@ -304,6 +304,7 @@ def train_model(X, y, feature_columns, args):
         dnn_dropout=0.2,
         l2_reg_linear=1e-5,
         l2_reg_embedding=1e-5,
+        task='regression',
         device='cuda' if torch.cuda.is_available() else 'cpu',
     )
     # 回归：预测评分 1~5

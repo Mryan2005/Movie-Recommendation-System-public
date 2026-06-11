@@ -207,6 +207,7 @@ def test_pytorch(model_path, X, y, feature_columns):
         dnn_feature_columns=feature_columns,
         dnn_hidden_units=[64, 32],
         dnn_dropout=0.2,
+        task='regression',
         device='cuda' if torch.cuda.is_available() else 'cpu',
     )
     model.compile('adam', 'mse', metrics=['mae'])
@@ -303,12 +304,17 @@ def main():
     for k, v in topk.items():
         print(f"  {k:12s}: {v:.4f}")
 
-    # 5. 样例预测
+    # 5. 样例预测（分层展示 1~5 分各一条）
     print("\n" + "=" * 60)
-    print("  样例预测（前 10 条）")
+    print("  样例预测（1~5 分各一条）")
     print("=" * 60)
-    for i in range(min(10, len(y_pred))):
-        print(f"  真实评分: {y[i]:.1f}  →  预测评分: {y_pred[i]:.2f}")
+    shown = set()
+    for rating in [1.0, 2.0, 3.0, 4.0, 5.0]:
+        for i in range(len(y)):
+            if y[i] == rating and rating not in shown:
+                print(f"  真实评分: {y[i]:.1f}  →  预测评分: {y_pred[i]:.2f}")
+                shown.add(rating)
+                break
     print()
 
 
