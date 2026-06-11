@@ -308,23 +308,24 @@ def main():
     print("\n" + "=" * 60)
     print("  样例预测")
     print("=" * 60)
-    # 已评分：1~5 分各一条
+    # 已评分：1~5 分各 10 条
     print("  [已评分样本]")
-    shown = set()
     for rating in [1.0, 2.0, 3.0, 4.0, 5.0]:
+        count = 0
         for i in range(len(y)):
-            if y[i] == rating and rating not in shown:
+            if y[i] == rating and count < 10:
+                if count == 0:
+                    print(f"  --- 评分 {int(rating)} ---")
                 print(f"    真实: {y[i]:.1f}  →  预测: {y_pred[i]:.2f}  (偏差: {y_pred[i]-y[i]:+.2f})")
-                shown.add(rating)
-                break
+                count += 1
     # 未评分（冷启动，label=全局均值）
     print("  [未评分/冷启动样本]")
     global_mean = df_processed['label'].mean()
-    unrated_shown = 0
+    count = 0
     for i in range(len(y)):
-        if abs(y[i] - global_mean) < 0.01 and unrated_shown < 3:
+        if abs(y[i] - global_mean) < 0.01 and count < 10:
             print(f"    真实: {y[i]:.1f}  →  预测: {y_pred[i]:.2f}  (偏差: {y_pred[i]-y[i]:+.2f})")
-            unrated_shown += 1
+            count += 1
     print()
 
 
