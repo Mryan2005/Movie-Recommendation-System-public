@@ -644,7 +644,9 @@ onBeforeUnmount(() => {
                 <strong v-else>{{ c.user }}</strong>
                   <span class="ad-star-rating">{{ '★'.repeat(Number(c.rating)) }}</span>
                   <span v-if="c.sentiment" class="sentiment-dot">{{ c.sentiment === 'positive' ? '😊' : c.sentiment === 'negative' ? '😞' : '😐' }}</span>
-                  <span v-if="c.emotionTag" class="emotion-tag">{{ c.emotionTag }}</span>
+                  <span v-if="c.emotionTag" class="emotion-tags">
+                <span v-for="tag in c.emotionTag.split(',')" :key="tag" class="emotion-tag">{{ tag }}</span>
+              </span>
                   <span class="ad-comment-text">{{ c.text }}</span>
                 <button class="ad-like-btn" :class="{ liked: c.liked }" @click="toggleLike(c)" :title="c.liked ? '取消点赞' : '点赞'">
                   {{ c.liked ? '❤️' : '🤍' }} {{ c.likesCount || '' }}

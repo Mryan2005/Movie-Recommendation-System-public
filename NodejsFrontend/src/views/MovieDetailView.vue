@@ -418,7 +418,9 @@ const close = () => {
                 <strong>{{ c.user }}</strong>
                 <span class="md-star-rating">{{ '★'.repeat(Number(c.rating)) }}</span>
                 <span v-if="c.sentiment" class="sentiment-dot">{{ c.sentiment === 'positive' ? '😊' : c.sentiment === 'negative' ? '😞' : '😐' }}</span>
-                <span v-if="c.emotionTag" class="emotion-tag">{{ c.emotionTag }}</span>
+                <span v-if="c.emotionTag" class="emotion-tags">
+                <span v-for="tag in c.emotionTag.split(',')" :key="tag" class="emotion-tag">{{ tag }}</span>
+              </span>
                 <span class="md-comment-text">{{ c.text }}</span>
                 <span class="md-time">{{ c.time }}</span>
               </li>

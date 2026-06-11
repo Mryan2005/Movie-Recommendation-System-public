@@ -77,7 +77,9 @@ onMounted(() => {
             <RouterLink :to="`/movie/${c.movieId}`" class="mr-movie-link">{{ c.movieTitle }}</RouterLink>
             <span class="mr-rating">{{ '★'.repeat(c.rating) }}</span>
             <span v-if="c.sentiment" class="sentiment-dot">{{ c.sentiment === 'positive' ? '😊' : c.sentiment === 'negative' ? '😞' : '😐' }}</span>
-          <span v-if="c.emotionTag" class="emotion-tag">{{ c.emotionTag }}</span>
+          <span v-if="c.emotionTag" class="emotion-tags">
+                <span v-for="tag in c.emotionTag.split(',')" :key="tag" class="emotion-tag">{{ tag }}</span>
+              </span>
           </div>
           <p class="mr-text">{{ c.text }}</p>
           <div class="mr-meta">

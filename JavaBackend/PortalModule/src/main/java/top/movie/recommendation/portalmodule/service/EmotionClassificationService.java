@@ -228,24 +228,31 @@ public class EmotionClassificationService {
                 return;
             }
 
-            String primaryCategory = allTags.entrySet().stream()
-                    .max(Map.Entry.comparingByValue())
+            // 取置信度最高的 3 个标签，用逗号拼接
+            String topCategories = allTags.entrySet().stream()
+                    .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
+                    .limit(3)
                     .map(Map.Entry::getKey)
-                    .orElse("未知");
-            double primaryConfidence = allTags.getOrDefault(primaryCategory, 0.0);
+                    .collect(Collectors.joining(","));
+            double avgConfidence = allTags.entrySet().stream()
+                    .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
+                    .limit(3)
+                    .mapToDouble(Map.Entry::getValue)
+                    .average()
+                    .orElse(0.0);
 
-            // 4. 持久化主标签
+            // 4. 持久化（emotion_category 存逗号分隔的多标签）
             CommentEmotionTag tag = new CommentEmotionTag();
             tag.setCommentId(commentId);
             tag.setCommentType(commentType);
             tag.setSentiment(sentiment);
-            tag.setEmotionCategory(primaryCategory);
-            tag.setConfidence(primaryConfidence);
+            tag.setEmotionCategory(topCategories);
+            tag.setConfidence(avgConfidence);
             tag.setRawResponse(rawResponse);
             commentEmotionTagMapper.insert(tag);
 
-            log.info("偏好分类完成 commentId={} type={} sentiment={} primary={} confidence={} allTags={}",
-                    commentId, commentType, sentiment, primaryCategory, primaryConfidence, allTags);
+            log.info("偏好分类完成 commentId={} type={} sentiment={} categories={} confidence={}",
+                    commentId, commentType, sentiment, topCategories, avgConfidence);
 
         } catch (Exception e) {
             log.error("偏好分类失败 commentId={} type={}: {}", commentId, commentType, e.getMessage(), e);

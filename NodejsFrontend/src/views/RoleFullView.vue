@@ -190,7 +190,9 @@ onMounted(() => fetchRole())
               <strong v-else>{{ c.user }}</strong>
               <span class="rf-star-rating">{{ '★'.repeat(Number(c.rating)) }}</span>
               <span v-if="c.sentiment" class="sentiment-dot">{{ c.sentiment === 'positive' ? '😊' : c.sentiment === 'negative' ? '😞' : '😐' }}</span>
-              <span v-if="c.emotionTag" class="emotion-tag">{{ c.emotionTag }}</span>
+              <span v-if="c.emotionTag" class="emotion-tags">
+                <span v-for="tag in c.emotionTag.split(',')" :key="tag" class="emotion-tag">{{ tag }}</span>
+              </span>
               <span class="rf-comment-text">{{ c.text }}</span>
               <button class="rf-like-btn" :class="{ liked: c.liked }" @click="toggleLike(c)">{{ c.liked ? '❤️' : '🤍' }} {{ c.likesCount || '' }}</button>
               <button v-if="currentUserId === c.userId" class="rf-delete-btn" @click="deleteComment(c)" title="删除评论">🗑</button>

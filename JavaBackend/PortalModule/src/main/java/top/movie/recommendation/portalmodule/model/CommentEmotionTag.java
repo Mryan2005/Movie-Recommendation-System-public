@@ -16,7 +16,7 @@ public class CommentEmotionTag {
     private String commentType;
     /** positive / neutral / negative */
     private String sentiment;
-    /** 感动/热血/欢乐/浪漫/悬疑/恐怖/治愈/黑暗/角色厨/演员厨/... */
+    /** 最多3个情感/偏好标签，逗号分隔，如"热血,角色厨,剧情党" */
     private String emotionCategory;
     /** 置信度 0~1 */
     private Double confidence;
