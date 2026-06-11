@@ -52,7 +52,7 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
     GROUP BY user_id, movie_id
     """
     rated = pd.read_sql(rating_sql, conn)
-    global_mean = rated['label'].mean()
+    rated['is_unrated'] = 0
 
     # 未评分样本（每用户随机抽未交互电影）
     unrated_sql = """
@@ -70,7 +70,8 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
     # 去重
     rated_pairs = set(zip(rated['user_id'], rated['movie_id']))
     unrated = unrated[~unrated.apply(lambda r: (r['user_id'], r['movie_id']) in rated_pairs, axis=1)]
-    unrated['label'] = global_mean
+    unrated['label'] = 3.0
+    unrated['is_unrated'] = 1
 
     # 混合：一半评分 + 一半未评分
     n_rated = min(int(limit * 0.5), len(rated))
@@ -80,7 +81,7 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
 
     samples = pd.concat([rated, unrated], ignore_index=True)
     samples = samples.sample(n=min(limit, len(samples)), random_state=42)
-    print(f"  评分样本: {len(rated)} 条, 未评分样本: {len(unrated)} 条 (label={global_mean:.2f})")
+    print(f"  评分样本: {len(rated)} 条, 未评分样本: {len(unrated)} 条 (label=3.0)")
 
     # 用户特征
     user_feat = pd.read_sql("""
@@ -318,12 +319,11 @@ def main():
                     print(f"  --- 评分 {int(rating)} ---")
                 print(f"    真实: {y[i]:.1f}  →  预测: {y_pred[i]:.2f}  (偏差: {y_pred[i]-y[i]:+.2f})")
                 count += 1
-    # 未评分（冷启动，label=全局均值）
+    # 未评分（冷启动，label=3.0）
     print("  [未评分/冷启动样本]")
-    global_mean = df_processed['label'].mean()
     count = 0
     for i in range(len(y)):
-        if abs(y[i] - global_mean) < 0.01 and count < 10:
+        if df_processed['is_unrated'].iloc[i] == 1 and count < 10:
             print(f"    真实: {y[i]:.1f}  →  预测: {y_pred[i]:.2f}  (偏差: {y_pred[i]-y[i]:+.2f})")
             count += 1
     print()

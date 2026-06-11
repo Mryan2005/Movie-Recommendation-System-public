@@ -181,10 +181,9 @@ def build_dataset(conn) -> pd.DataFrame:
     # 去重：排除已评分对
     rated_pairs = set(zip(rated['user_id'], rated['movie_id']))
     unrated = unrated[~unrated.apply(lambda r: (r['user_id'], r['movie_id']) in rated_pairs, axis=1)]
-    # 填充全局均值作为冷启动标签
-    global_mean = rated['label'].mean()
-    unrated['label'] = global_mean
-    print(f"  未评分样本: {len(unrated)} 条 (label={global_mean:.2f})")
+    # 未评分缺省值 = 3.0
+    unrated['label'] = 3.0
+    print(f"  未评分样本: {len(unrated)} 条 (label=3.0)")
 
     samples = pd.concat([rated, unrated], ignore_index=True)
     print(f"  总样本: {len(samples)} 条")
