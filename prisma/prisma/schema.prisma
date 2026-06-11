@@ -58,6 +58,7 @@ model Movie {
   aka String @db.Text
   imdb String @db.VarChar(255)
   release_premiere String @db.VarChar(2048)
+  movie_tags String @db.Text
 
   movieAndAnimeCharacters MovieAndAnimeCharacter[]
 

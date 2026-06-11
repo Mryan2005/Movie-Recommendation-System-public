@@ -34,6 +34,9 @@ build/
 *.pyc
 /PythonBackend/.idea
 */.claude/worktrees/*
+DeepCTR-PyTorch-model/feature_spec.pkl
+DeepCTR-PyTorch-model/deepfm_model.pth
+.claude/settings.local.json
 
 # Local secrets and runtime files
 .env
