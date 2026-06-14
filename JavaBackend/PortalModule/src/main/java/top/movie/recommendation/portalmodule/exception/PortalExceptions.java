@@ -18,4 +18,8 @@ public final class PortalExceptions {
     public static BusinessException conflict(String message) {
         return new BusinessException(40900, HttpStatus.CONFLICT, message);
     }
+
+    public static BusinessException notFound(String message) {
+        return new BusinessException(40400, HttpStatus.NOT_FOUND, message);
+    }
 }

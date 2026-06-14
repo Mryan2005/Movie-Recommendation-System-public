@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { listLatestMovies, listMovies, getMovie, createMovieComment, listMovieComments, toggleCommentLike, deleteMovieComment } from '../services/authApi'
+import { listLatestMovies, getMovie, createMovieComment, listMovieComments, toggleCommentLike, deleteMovieComment, getRecommendations } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
 import { mapMovie, proxyImage } from '../utils/profileMapping'
 
@@ -15,6 +15,8 @@ const latestMovies = ref([])
 const recommendMovies = ref([])
 const recommendSeries = ref([])
 const recommendAnime = ref([])
+const personalRecs = ref([])
+const personalRecsLoading = ref(false)
 const unknownYear = '未知年份'
 const fallbackMovieType = '电影'
 const fallbackSeriesType = '电视剧'
@@ -38,6 +40,7 @@ const buildMovieDetail = (data) => ({
   genres: [data.genre, data.mainType].filter(Boolean),
   director: data.director || '',
   summary: data.synopsis || '暂无简介。',
+  movieTags: data.movieTags || data.movie_tags || '',
   cast: (data.castList && data.castList.length
     ? data.castList.map((c) => ({
         id: c.actorId,
@@ -211,20 +214,49 @@ const gotoSearchPage = () => {
   router.push({ name: 'search', query: q ? { q } : {} })
 }
 
+const loadPersonalRecs = async () => {
+  const isLoggedIn = !!auth.state.token
+  const userId = isLoggedIn ? (auth.state.user?.id || 0) : 0
+  personalRecsLoading.value = true
+  try {
+    const enrich = async (recs) => {
+      if (!recs?.length) return []
+      const items = await Promise.all(recs.map(async (r) => {
+        try {
+          const m = await getMovie(r.movie_id)
+          return { ...mapMovie(m), predictedRating: r.predicted_rating }
+        } catch { return null }
+      }))
+      return items.filter(Boolean)
+    }
+    const [movieData, seriesData, animeData] = await Promise.all([
+      getRecommendations(userId, 8, '电影'),
+      getRecommendations(userId, 8, '电视剧'),
+      getRecommendations(userId, 8, '动画'),
+    ])
+    recommendMovies.value = await enrich(movieData?.recommendations)
+    recommendSeries.value = await enrich(seriesData?.recommendations)
+    recommendAnime.value = await enrich(animeData?.recommendations)
+    if (isLoggedIn) {
+      personalRecs.value = [...recommendMovies.value, ...recommendSeries.value, ...recommendAnime.value]
+    } else {
+      personalRecs.value = []
+    }
+  } catch {
+    personalRecs.value = []
+  } finally {
+    personalRecsLoading.value = false
+  }
+}
+
 const loadHomeData = async () => {
   loading.value = true
   error.value = ''
   try {
-    const [latest, movies, series, anime] = await Promise.all([
+    const [latest] = await Promise.all([
       listLatestMovies(),
-      listMovies(1, 8, { mainType: '电影' }),
-      listMovies(1, 8, { genreExclude: '动画' }),
-      listMovies(1, 8, { genre: '动画' }),
     ])
     latestMovies.value = (latest || []).map(mapMovie)
-    recommendMovies.value = (movies?.items || []).map(mapMovie)
-    recommendSeries.value = (series?.items || []).map(mapMovie)
-    recommendAnime.value = (anime?.items || []).map(mapMovie)
   } catch (e) {
     error.value = e.message || '首页推荐加载失败'
   } finally {
@@ -235,6 +267,7 @@ const loadHomeData = async () => {
 onMounted(() => {
   resetModalSize()
   loadHomeData()
+  loadPersonalRecs()
 })
 
 onBeforeUnmount(() => {
@@ -291,7 +324,7 @@ onBeforeUnmount(() => {
       <div class="section-title">
         <div>
           <h2>影视推荐</h2>
-          <p>根据类型与热度精选的影片清单</p>
+          <p>{{ auth.state.token ? 'AI 智能推荐，基于你的偏好与行为' : '根据类型与热度精选的影片清单' }}</p>
         </div>
         <RouterLink class="link" :to="{ name: 'search' }">查看更多</RouterLink>
       </div>
@@ -401,6 +434,7 @@ onBeforeUnmount(() => {
             <div class="md-info">
               <p v-if="detailMovie.director"><span class="info-label">导演</span>{{ detailMovie.director }}</p>
               <p v-if="detailMovie.releaseDate"><span class="info-label">上映</span>{{ detailMovie.releaseDate }}</p>
+              <p v-if="detailMovie.movieTags"><span class="info-label">AI推断</span>{{ detailMovie.movieTags }}</p>
               <p class="md-synopsis">{{ detailMovie.summary }}</p>
             </div>
             <div v-if="detailMovie.cast?.length" class="md-cast">

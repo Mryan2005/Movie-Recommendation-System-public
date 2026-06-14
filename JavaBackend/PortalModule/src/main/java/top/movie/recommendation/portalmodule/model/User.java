@@ -21,4 +21,7 @@ public class User {
     private String personalSignature;
     private Boolean isDeleted;
     private String selfIntroduction;
+    private String favoriteGenres;
+    private Boolean isPublic;
+    private Boolean useForRecommendation;
 }

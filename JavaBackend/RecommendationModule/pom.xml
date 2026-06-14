@@ -46,7 +46,7 @@
             <artifactId>spring-boot-starter-undertow</artifactId>
         </dependency>
 
-        <!-- DJL (Deep Java Library) + PyTorch Engine — 直接加载 TorchScript 模型 -->
+        <!-- DJL PyTorch Engine — 自动检测 GPU/CUDA，无 CUDA 时回退 CPU -->
         <dependency>
             <groupId>ai.djl.pytorch</groupId>
             <artifactId>pytorch-engine</artifactId>

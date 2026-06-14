@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { register } from '../services/authApi'
+import { register, listActors, listAnimeCharacters } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
 
 const step = ref(1)
@@ -12,20 +12,98 @@ const error = ref('')
 
 const account = ref({
   username: '',
+  nickname: '',
   email: '',
   password: '',
   confirm: '',
 })
 
-const interests = ref({
-  genres: ['科幻', '悬疑'],
-  titles: ['沙丘', '银翼杀手2049'],
-})
+const GENRE_OPTIONS = [
+  '动作', '冒险', '奇幻', '科幻', '悬疑', '推理', '恐怖', '惊悚', '战争', '历史',
+  '犯罪', '校园', '青春', '职场', '日常', '音乐', '体育', '浪漫', '喜剧', '治愈',
+]
 
-const people = ref({
-  roles: ['乔纳森·诺兰', '新海诚'],
-  actors: ['蒂莫西·柴勒梅德', '杨紫琼', '艾玛·斯通'],
-})
+const selectedGenres = ref(new Set(['科幻', '悬疑']))
+
+const toggleGenre = (genre) => {
+  const next = new Set(selectedGenres.value)
+  if (next.has(genre)) {
+    next.delete(genre)
+  } else {
+    next.add(genre)
+  }
+  selectedGenres.value = next
+}
+
+const genresDisplay = computed(() =>
+  [...selectedGenres.value].join('、') || '未选择'
+)
+
+// ---- 演员搜索 ----
+const actorSearchKeyword = ref('')
+const actorSearchResults = ref([])
+const actorSearchLoading = ref(false)
+const selectedActors = ref([])
+let actorSearchTimer = null
+
+const onActorSearchInput = () => {
+  clearTimeout(actorSearchTimer)
+  const kw = actorSearchKeyword.value.trim()
+  if (!kw) { actorSearchResults.value = []; return }
+  actorSearchLoading.value = true
+  actorSearchTimer = setTimeout(async () => {
+    try {
+      const resp = await listActors(1, 20, kw)
+      actorSearchResults.value = resp?.items || []
+    } catch { actorSearchResults.value = [] }
+    finally { actorSearchLoading.value = false }
+  }, 300)
+}
+
+const toggleActor = (actor) => {
+  const idx = selectedActors.value.findIndex((a) => a.id === actor.id)
+  if (idx >= 0) selectedActors.value.splice(idx, 1)
+  else selectedActors.value.push(actor)
+}
+
+const isActorSelected = (actor) => selectedActors.value.some((a) => a.id === actor.id)
+
+const selectedActorsLabel = computed(() =>
+  selectedActors.value.map((a) => a.name).join('、') || '未选择'
+)
+
+// ---- 角色搜索 ----
+const roleSearchKeyword = ref('')
+const roleSearchResults = ref([])
+const roleSearchLoading = ref(false)
+const selectedRoles = ref([])
+let roleSearchTimer = null
+
+const onRoleSearchInput = () => {
+  clearTimeout(roleSearchTimer)
+  const kw = roleSearchKeyword.value.trim()
+  if (!kw) { roleSearchResults.value = []; return }
+  roleSearchLoading.value = true
+  roleSearchTimer = setTimeout(async () => {
+    try {
+      const resp = await listAnimeCharacters(1, 50, kw)
+      roleSearchResults.value = resp?.items || []
+    } catch { roleSearchResults.value = [] }
+    finally { roleSearchLoading.value = false }
+  }, 300)
+}
+
+const toggleRole = (role) => {
+  const idx = selectedRoles.value.findIndex((r) => r.id === role.id)
+  if (idx >= 0) selectedRoles.value.splice(idx, 1)
+  else selectedRoles.value.push(role)
+}
+
+const isRoleSelected = (role) => selectedRoles.value.some((r) => r.id === role.id)
+
+const selectedRolesLabel = computed(() =>
+  selectedRoles.value.map((r) => r.name).join('、') || '未选择'
+)
 
 const steps = [
   { id: 1, title: '账号与密码', desc: '填写基本登录信息' },
@@ -60,7 +138,10 @@ const submit = async () => {
       email: account.value.email,
       password: account.value.password,
       confirmPassword: account.value.confirm,
-      nickname: account.value.username,
+      nickname: account.value.nickname || account.value.username,
+      favoriteGenres: [...selectedGenres.value].join('、'),
+      favoriteActorIds: selectedActors.value.map((a) => a.id),
+      favoriteRoleIds: selectedRoles.value.map((r) => r.id),
     })
     auth.setSession(response, true)
     router.push('/profile')
@@ -100,11 +181,15 @@ const handleNext = () => {
     <div v-if="step === 1" class="form-grid step-form">
       <div class="field">
         <label>用户名</label>
-        <input v-model.trim="account.username" autocomplete="username" placeholder="取一个喜欢的名字" />
+        <input v-model.trim="account.username" autocomplete="username" placeholder="英文+数字，不能纯数字" required />
+      </div>
+      <div class="field">
+        <label>昵称</label>
+        <input v-model.trim="account.nickname" autocomplete="nickname" placeholder="对外显示的名称" />
       </div>
       <div class="field">
         <label>邮箱</label>
-        <input v-model.trim="account.email" autocomplete="email" type="email" placeholder="you@example.com" />
+        <input v-model.trim="account.email" autocomplete="email" type="email" placeholder="you@example.com" required />
       </div>
       <div class="field">
         <label>密码</label>
@@ -116,27 +201,71 @@ const handleNext = () => {
       </div>
     </div>
 
-    <div v-else-if="step === 2" class="form-grid step-form">
+    <div v-else-if="step === 2" class="step-form">
       <div class="field">
-        <label>喜欢的电影题材</label>
-        <textarea :value="interests.genres.join('、')" readonly></textarea>
-        <p class="muted">示例：科幻、悬疑、喜剧...</p>
-      </div>
-      <div class="field">
-        <label>最喜欢的电影</label>
-        <textarea :value="interests.titles.join('、')" readonly></textarea>
-        <p class="muted">我们会优先推荐同风格的影片</p>
+        <label>喜欢的电影题材（可多选）</label>
+        <div class="genre-chips">
+          <button
+            v-for="genre in GENRE_OPTIONS"
+            :key="genre"
+            type="button"
+            class="genre-chip"
+            :class="{ active: selectedGenres.has(genre) }"
+            @click="toggleGenre(genre)"
+          >
+            {{ genre }}
+          </button>
+        </div>
+        <p class="muted">已选：{{ genresDisplay }}</p>
       </div>
     </div>
 
-    <div v-else class="form-grid step-form">
+    <div v-else class="step-form">
       <div class="field">
-        <label>关注的导演/编剧</label>
-        <textarea :value="people.roles.join('、')" readonly></textarea>
+        <label>关注的角色（搜索并多选）</label>
+        <div class="search-box">
+          <input
+            v-model="roleSearchKeyword" type="search"
+            placeholder="输入角色名搜索..." autocomplete="off"
+            @input="onRoleSearchInput"
+          />
+          <div v-if="roleSearchLoading" class="search-hint">搜索中...</div>
+          <ul v-else-if="roleSearchResults.length" class="search-results">
+            <li
+              v-for="role in roleSearchResults" :key="role.id"
+              :class="{ selected: isRoleSelected(role) }"
+              @click="toggleRole(role)"
+            >
+              <span class="search-check">{{ isRoleSelected(role) ? '✓' : '' }}</span>
+              <span class="search-result-title">{{ role.name }}</span>
+            </li>
+          </ul>
+          <p v-else-if="roleSearchKeyword && !roleSearchLoading" class="search-hint">未找到匹配</p>
+        </div>
+        <p class="muted">已选：{{ selectedRolesLabel }}</p>
       </div>
       <div class="field">
-        <label>喜欢的演员</label>
-        <textarea :value="people.actors.join('、')" readonly></textarea>
+        <label>喜欢的演员（搜索并多选）</label>
+        <div class="search-box">
+          <input
+            v-model="actorSearchKeyword" type="search"
+            placeholder="输入演员姓名搜索..." autocomplete="off"
+            @input="onActorSearchInput"
+          />
+          <div v-if="actorSearchLoading" class="search-hint">搜索中...</div>
+          <ul v-else-if="actorSearchResults.length" class="search-results">
+            <li
+              v-for="actor in actorSearchResults" :key="actor.id"
+              :class="{ selected: isActorSelected(actor) }"
+              @click="toggleActor(actor)"
+            >
+              <span class="search-check">{{ isActorSelected(actor) ? '✓' : '' }}</span>
+              <span class="search-result-title">{{ actor.name }}</span>
+            </li>
+          </ul>
+          <p v-else-if="actorSearchKeyword && !actorSearchLoading" class="search-hint">未找到匹配</p>
+        </div>
+        <p class="muted">已选：{{ selectedActorsLabel }}</p>
       </div>
     </div>
 

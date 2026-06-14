@@ -159,4 +159,11 @@ public class UserController {
         userService.updateFavoriteActors(authorization, request);
         return ApiResponse.ok("已更新收藏演员", null);
     }
+
+    @DeleteMapping("/me")
+    public ApiResponse<Void> deleteAccount(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        userService.deactivateUser(authorization);
+        return ApiResponse.ok("账号已注销，所有关联数据已清除", null);
+    }
 }

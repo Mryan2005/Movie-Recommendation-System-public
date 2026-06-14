@@ -60,10 +60,16 @@ class DeepSeekClient:
                 )
                 if response.ok:
                     data = response.json()
-                    # Clean up: remove quotes, trim
-                    content = content.strip('"').strip("'").strip()
-                    if content:
-                        return content
+                    try:
+                        # 👈 1. 核心修复：正确从 API 响应格式中提取生成的评论文本
+                        content = data["choices"][0]["message"]["content"]
+                        
+                        # 2. 清洗数据：去掉可能存在的多余引号、前后空格
+                        content = content.strip('"').strip("'").strip()
+                        if content:
+                            return content
+                    except (KeyError, IndexError) as parse_err:
+                        print(f"[DeepSeek] 无法从响应中解析文本内容: {parse_err}, 完整响应: {data}")
                 else:
                     print(f"[DeepSeek] API error (attempt {attempt+1}): {response.status_code} {response.text[:200]}")
             except (requests.RequestException, ValueError) as e:

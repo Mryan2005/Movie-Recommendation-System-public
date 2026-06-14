@@ -88,6 +88,7 @@ class AgentApiClient:
         body = {
             "username": username,
             "password": password,
+            "confirmPassword": password,
             "nickname": nickname or username,
             "age": age,
             "gender": gender,
@@ -157,34 +158,62 @@ class AgentApiClient:
         )
         return self._parse(response)
 
-    def submit_actor_review(self, token: str, actor_id: int, content: str) -> None:
-        """Submit an actor review."""
-        body = {"content": content}
-        response = self.session.post(
-            self._url(f"/api/agent/actors/{actor_id}/reviews"),
-            headers=self._auth_header(token),
-            json=body,
-            timeout=30
-        )
-        return self._parse(response)
-
-    def submit_character_review(self, token: str, character_id: int, content: str) -> None:
-        """Submit an anime character review."""
-        body = {"content": content}
-        response = self.session.post(
-            self._url(f"/api/agent/anime-characters/{character_id}/reviews"),
-            headers=self._auth_header(token),
-            json=body,
-            timeout=30
-        )
-        return self._parse(response)
-
     # ---- Favorites ----
 
     def favorite_movie(self, token: str, movie_id: int) -> None:
         """Favorite a movie."""
         response = self.session.post(
             self._url(f"/api/agent/movies/{movie_id}/favorite"),
+            headers=self._auth_header(token),
+            timeout=30
+        )
+        return self._parse(response)
+
+    def update_agent_profile(self, token: str, nickname: str = None,
+                             age: int = None, gender: int = None,
+                             occupation: str = None,
+                             interests_json: str = None,
+                             favorite_genres: str = None,
+                             email: str = None) -> dict:
+        """Update agent profile on the backend. Only non-None fields are sent."""
+        body = {}
+        if nickname is not None:
+            body["nickname"] = nickname
+        if age is not None:
+            body["age"] = age
+        if gender is not None:
+            body["gender"] = gender
+        if occupation is not None:
+            body["occupation"] = occupation
+        if interests_json is not None:
+            body["interestsJson"] = interests_json
+        if favorite_genres is not None:
+            body["favoriteGenres"] = favorite_genres
+        if email is not None:
+            body["email"] = email
+
+        response = self.session.put(
+            self._url("/api/agent/profile"),
+            headers=self._auth_header(token),
+            json=body,
+            timeout=30
+        )
+        return self._parse(response)
+
+    def clear_agent_reviews(self, token: str) -> dict:
+        """Clear all reviews & favorites for the authenticated agent on the backend.
+        Returns {movieReviews, actorReviews, characterReviews, favorites, total}."""
+        response = self.session.delete(
+            self._url("/api/agent/reviews"),
+            headers=self._auth_header(token),
+            timeout=30
+        )
+        return self._parse(response)
+
+    def delete_user(self, token: str) -> None:
+        """Delete the current user account and all associated data (cascade)."""
+        response = self.session.delete(
+            self._url("/api/users/me"),
             headers=self._auth_header(token),
             timeout=30
         )

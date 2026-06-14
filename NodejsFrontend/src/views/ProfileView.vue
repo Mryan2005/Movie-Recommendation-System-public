@@ -16,6 +16,7 @@ import {
   getMovie,
   createMovieComment,
   listMovieComments,
+  deleteMovieComment,
 } from '../services/authApi'
 import { createThumb, mapActor, mapCharacter, mapCustomMovie, mapCustomRole, mapMovie, parseTraits, proxyImage } from '../utils/profileMapping'
 
@@ -32,6 +33,7 @@ const profile = reactive({
   city: '',
   personalSignature: '',
   selfIntroduction: '',
+  favoriteGenres: '',
 })
 const profileLoading = ref(false)
 const profileError = ref('')
@@ -45,7 +47,6 @@ const catalogError = ref('')
 
 const favoriteActors = ref([])
 const favoriteRoles = ref([])
-const cosplayRoles = ref([])
 const favoriteLanguages = ref([])
 const likedMovies = ref([])
 const favorites = computed(() =>
@@ -115,6 +116,11 @@ const expandedStats = ref({})
 
 const newActorId = ref(null)
 const newRoleId = ref(null)
+const roleSearchKeyword = ref('')
+const roleSearchResults = ref([])
+const roleSearchLoading = ref(false)
+const selectedRoles = ref([])
+let roleSearchTimer = null
 const newMovieId = ref(null)
 const movieSearchKeyword = ref('')
 const movieSearchResults = ref([])
@@ -123,7 +129,6 @@ const selectedMovies = ref([])
 let movieSearchTimer = null
 const newLanguageName = ref('')
 const newLanguageImage = ref('')
-const newCos = ref({ name: '', from: '', image: '' })
 const newCustomRole = ref({ name: '', from: '', traits: '', summary: '', image: '' })
 const newCustomMovie = ref({
   title: '',
@@ -148,10 +153,42 @@ const resizeState = ref({
 })
 const MIN_SIZE = { width: 620, height: 360 }
 const MAX_SIZE = { width: 1200, height: 800 }
+const showProfileEditor = ref(false)
+
+const GENRE_OPTIONS = [
+  '动作', '冒险', '奇幻', '科幻', '悬疑', '推理', '恐怖', '惊悚', '战争', '历史',
+  '犯罪', '校园', '青春', '职场', '日常', '音乐', '体育', '浪漫', '喜剧', '治愈',
+]
+
+const profileGenres = ref(new Set())
+
+const parseGenres = (str) => {
+  if (!str) return new Set()
+  return new Set(str.split(/[,，、]/).map((s) => s.trim()).filter(Boolean))
+}
+
+const syncGenresFromProfile = () => {
+  profileGenres.value = parseGenres(profile.favoriteGenres)
+}
+
+const syncGenresToProfile = () => {
+  profile.favoriteGenres = [...profileGenres.value].join('、')
+}
+
+const toggleProfileGenre = (genre) => {
+  const next = new Set(profileGenres.value)
+  if (next.has(genre)) {
+    next.delete(genre)
+  } else {
+    next.add(genre)
+  }
+  profileGenres.value = next
+  syncGenresToProfile()
+}
+
 const showActorEditor = ref(false)
 const showLanguageEditor = ref(false)
 const showRoleEditor = ref(false)
-const showCosEditor = ref(false)
 const showMovieEditor = ref(false)
 const batchRemoveSet = ref(new Set())
 const detailModal = ref(null)
@@ -208,12 +245,11 @@ const toggleLike = async (comment) => {
 }
 
 const deleteComment = async (comment) => {
-  const movieId = detailMovie.value?.id || movie.value?.id
-  if (!auth.state.token || !movieId) return
+  if (!auth.state.token) return
   if (!confirm('确定删除该评论吗？')) return
   try {
     await deleteMovieComment(auth.state.token, comment.id)
-    if (movieId) await loadComments(movieId)
+    comments.value = comments.value.filter((c) => c.id !== comment.id)
   } catch { /* silently fail */ }
 }
 
@@ -265,7 +301,6 @@ const expandedPlaylistId = ref(null)
 const listPlaylistLoading = ref(false)
 const visibleActors = computed(() => favoriteActors.value.map((item, idx) => ({ item, idx })).slice(0, 10))
 const visibleRoles = computed(() => favoriteRoles.value.map((item, idx) => ({ item, idx })).slice(0, 10))
-const visibleCos = computed(() => cosplayRoles.value.map((item, idx) => ({ item, idx })).slice(0, 10))
 const visibleMovies = computed(() => likedMovies.value.map((item, idx) => ({ item, idx })).slice(0, 5))
 const userMovieLists = ref([])
 const visibleUserMovieLists = computed(() => favorites.value.slice(0, 3))
@@ -295,6 +330,8 @@ const applyProfile = (data) => {
   profile.city = data.city ?? ''
   profile.personalSignature = data.personalSignature ?? ''
   profile.selfIntroduction = data.selfIntroduction ?? ''
+  profile.favoriteGenres = data.favoriteGenres ?? ''
+  syncGenresFromProfile()
 }
 
 const findById = (list, id) => list.find((item) => item.id === id)
@@ -322,13 +359,54 @@ const addLanguage = () => {
 
 const removeLanguage = (index) => favoriteLanguages.value.splice(index, 1)
 
+const onRoleSearchInput = () => {
+  clearTimeout(roleSearchTimer)
+  const keyword = roleSearchKeyword.value.trim()
+  if (!keyword) {
+    roleSearchResults.value = []
+    return
+  }
+  roleSearchLoading.value = true
+  roleSearchTimer = setTimeout(async () => {
+    try {
+      const resp = await listAnimeCharacters(1, 50, keyword)
+      roleSearchResults.value = resp?.items || []
+    } catch {
+      roleSearchResults.value = []
+    } finally {
+      roleSearchLoading.value = false
+    }
+  }, 300)
+}
+
+const selectRole = (role) => {
+  const idx = selectedRoles.value.findIndex((r) => r.id === role.id)
+  if (idx >= 0) {
+    selectedRoles.value.splice(idx, 1)
+  } else {
+    selectedRoles.value.push(role)
+  }
+}
+
+const isRoleSelected = (role) => selectedRoles.value.some((r) => r.id === role.id)
+
+const selectedRolesLabel = computed(() =>
+  selectedRoles.value.map((r) => r.name).join('、') || '未选择角色'
+)
+
 const addRole = () => {
-  const selected = findById(catalogCharacters.value, newRoleId.value)
-  if (!selected) return false
-  if (favoriteRoles.value.some((item) => item.id === selected.id)) return false
-  favoriteRoles.value.push({ ...mapCharacter(selected), sourceType: 'catalog' })
-  newRoleId.value = null
-  return true
+  if (!selectedRoles.value.length) return false
+  let added = 0
+  selectedRoles.value.forEach((role) => {
+    if (!favoriteRoles.value.some((item) => item.id === role.id)) {
+      favoriteRoles.value.push({ ...mapCharacter(role), sourceType: 'catalog' })
+      added++
+    }
+  })
+  selectedRoles.value = []
+  roleSearchKeyword.value = ''
+  roleSearchResults.value = []
+  return added > 0
 }
 
 const removeRole = (index) => favoriteRoles.value.splice(index, 1)
@@ -353,18 +431,6 @@ const addCustomRole = () => {
   newCustomRole.value = { name: '', from: '', traits: '', summary: '', image: '' }
   return true
 }
-
-const addCos = () => {
-  const name = newCos.value.name.trim()
-  const from = newCos.value.from.trim()
-  if (!name || !from) return false
-  const image = newCos.value.image.trim() || createThumb(name)
-  cosplayRoles.value.push({ name, from, image })
-  newCos.value = { name: '', from: '', image: '' }
-  return true
-}
-
-const removeCos = (index) => cosplayRoles.value.splice(index, 1)
 
 const isMovieSelected = (movie) => selectedMovies.value.some((m) => m.id === movie.id)
 
@@ -498,11 +564,13 @@ const submitProfile = async () => {
       city: profile.city,
       personalSignature: profile.personalSignature,
       selfIntroduction: profile.selfIntroduction,
+      favoriteGenres: profile.favoriteGenres,
     }
     const data = await updateUserSettings(auth.state.token, payload, auth.state.tokenType)
     applyProfile(data)
     auth.updateUser(data)
     profileSuccess.value = '资料已更新'
+    showProfileEditor.value = false
   } catch (error) {
     profileError.value = error.message || '更新资料失败'
   } finally {
@@ -548,12 +616,6 @@ const loadPreferences = async () => {
       id: lang.id,
       name: lang.name,
       image: lang.imageUrl ? proxyImage(lang.imageUrl) : createThumb(lang.name),
-    }))
-    cosplayRoles.value = (data?.cosplayRoles || []).map((role) => ({
-      id: role.id,
-      name: role.name,
-      from: role.source || '',
-      image: role.imageUrl ? proxyImage(role.imageUrl) : createThumb(role.name),
     }))
   } catch (error) {
     favoritesError.value = error.message || '加载偏好摘要失败'
@@ -610,7 +672,6 @@ const buildPreferencePayload = () => ({
   favoriteRoleIds: favoriteRoles.value.filter((item) => item.sourceType !== 'custom').map((item) => item.id),
   favoriteMovieIds: likedMovies.value.filter((item) => item.sourceType !== 'custom').map((item) => item.id),
   favoriteLanguages: favoriteLanguages.value.map((item) => ({ name: item.name, imageUrl: item.image })),
-  cosplayRoles: cosplayRoles.value.map((item) => ({ name: item.name, source: item.from, imageUrl: item.image })),
   customRoles: favoriteRoles.value
     .filter((item) => item.sourceType === 'custom')
     .map((item) => ({
@@ -708,7 +769,7 @@ const openDetail = (type, item) => {
   detailMovie.value = null
   detailMovieLoading.value = false
   detailModal.value = { type, item }
-  if ((type === 'role' || type === 'cos') && item.id) {
+  if (type === 'role' && item.id) {
     getAnimeCharacterMovies(item.id).then((movies) => {
       detailRoleMovies.value = movies || []
     }).catch(() => {
@@ -794,10 +855,13 @@ const resetAddForm = (type) => {
     newLanguageImage.value = ''
   } else if (type === 'role') {
     newRoleId.value = null
+    selectedRoles.value = []
+    roleSearchKeyword.value = ''
+    roleSearchResults.value = []
+    roleSearchLoading.value = false
+    clearTimeout(roleSearchTimer)
   } else if (type === 'customRole') {
     newCustomRole.value = { name: '', from: '', traits: '', summary: '', image: '' }
-  } else if (type === 'cos') {
-    newCos.value = { name: '', from: '', image: '' }
   } else if (type === 'movie') {
     selectedMovies.value = []
     movieSearchKeyword.value = ''
@@ -836,7 +900,6 @@ const addModalTitle = computed(() => {
     language: '添加语种',
     role: '添加角色',
     customRole: '添加自定义角色',
-    cos: '添加想 cos 的角色',
     movie: '添加影视',
     customMovie: '添加自定义影视',
   }
@@ -851,7 +914,6 @@ const handleAddConfirm = () => {
     language: addLanguage,
     role: addRole,
     customRole: addCustomRole,
-    cos: addCos,
     movie: addMovie,
     customMovie: addCustomMovie,
   }
@@ -878,7 +940,6 @@ const listModalData = computed(() => {
   const map = {
     actor: { title: '全部喜欢的演员', items: favoriteActors.value, type: 'actor' },
     role: { title: '全部喜欢的角色', items: favoriteRoles.value, type: 'role' },
-    cos: { title: '全部想 cos 的角色', items: cosplayRoles.value, type: 'cos' },
     movie: { title: '全部看过且喜欢的影视', items: likedMovies.value, type: 'movie' },
     movieList: { title: '全部我的片单', items: favorites.value, type: 'movieList' },
   }
@@ -981,54 +1042,83 @@ onBeforeUnmount(() => {
           </div>
           <div>
             <strong>{{ profileDisplayName }}</strong>
-            <p class="muted">{{ profile.email }}</p>
-            <p class="muted">性别：{{ genderLabel }}</p>
-            <p class="muted">个性签名：{{ profile.personalSignature || '暂无' }}</p>
+            <p class="muted">{{ profile.email || '—' }}</p>
             <RouterLink v-if="profile.id" class="link" :to="`/users/${profile.id}`">查看公开主页</RouterLink>
           </div>
-        </div>        
-      </header>
-      <div class="form-grid">
-        <div class="field">
-          <label>昵称</label>
-          <input v-model="profile.nickname" />
         </div>
-        <div class="field">
-          <label>城市</label>
-          <input v-model="profile.city" />
-        </div>
-        <div class="field">
-          <label>性别</label>
-          <select v-model.number="profile.sex">
-            <option :value="0">保密</option>
-            <option :value="1">男</option>
-            <option :value="2">女</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>年龄</label>
-          <input v-model.number="profile.age" type="number" min="0" max="150" />
-        </div>
-        <div class="field">
-          <label>头像链接</label>
-          <input v-model="profile.avatar" />
-        </div>
-        <div class="field" style="grid-column: 1 / -1">
-          <label>个性签名</label>
-          <input v-model="profile.personalSignature" />
-        </div>
-        <div class="field" style="grid-column: 1 / -1">
-          <label>自我介绍</label>
-          <textarea v-model="profile.selfIntroduction"></textarea>
-        </div>
-      </div>
-      <div class="form-actions">
-        <button class="primary-btn" type="button" :disabled="profileLoading" @click="submitProfile">
-          {{ profileLoading ? '保存中...' : '保存资料' }}
+        <button class="ghost-btn" type="button" @click="showProfileEditor = !showProfileEditor">
+          {{ showProfileEditor ? '取消编辑' : '修改资料' }}
         </button>
+      </header>
+      <template v-if="showProfileEditor">
+        <div class="form-grid">
+          <div class="field">
+            <label>昵称</label>
+            <input v-model="profile.nickname" />
+          </div>
+          <div class="field">
+            <label>城市</label>
+            <input v-model="profile.city" />
+          </div>
+          <div class="field">
+            <label>性别</label>
+            <select v-model.number="profile.sex">
+              <option :value="0">保密</option>
+              <option :value="1">男</option>
+              <option :value="2">女</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>年龄</label>
+            <input v-model.number="profile.age" type="number" min="0" max="150" />
+          </div>
+          <div class="field">
+            <label>头像链接</label>
+            <input v-model="profile.avatar" />
+          </div>
+          <div class="field" style="grid-column: 1 / -1">
+            <label>个性签名</label>
+            <input v-model="profile.personalSignature" />
+          </div>
+          <div class="field" style="grid-column: 1 / -1">
+            <label>自我介绍</label>
+            <textarea v-model="profile.selfIntroduction"></textarea>
+          </div>
+          <div class="field" style="grid-column: 1 / -1">
+            <label>喜欢的电影题材（可多选）</label>
+            <div class="genre-chips">
+              <button
+                v-for="genre in GENRE_OPTIONS"
+                :key="genre"
+                type="button"
+                class="genre-chip"
+                :class="{ active: profileGenres.has(genre) }"
+                @click="toggleProfileGenre(genre)"
+              >
+                {{ genre }}
+              </button>
+            </div>
+            <p class="muted">已选：{{ [...profileGenres].join('、') || '未选择' }}</p>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="primary-btn" type="button" :disabled="profileLoading" @click="submitProfile">
+            {{ profileLoading ? '保存中...' : '保存资料' }}
+          </button>
+        </div>
+        <p v-if="profileError" class="alert error">{{ profileError }}</p>
+        <p v-if="profileSuccess" class="alert success">{{ profileSuccess }}</p>
+      </template>
+      <div v-else class="profile-display">
+        <div class="display-row"><span class="display-label">用户名</span><span>{{ profile.username || '—' }}</span></div>
+        <div class="display-row"><span class="display-label">性别</span><span>{{ genderLabel }}</span></div>
+        <div class="display-row"><span class="display-label">年龄</span><span>{{ profile.age || '—' }}</span></div>
+        <div class="display-row"><span class="display-label">城市</span><span>{{ profile.city || '—' }}</span></div>
+        <div class="display-row"><span class="display-label">个性签名</span><span>{{ profile.personalSignature || '—' }}</span></div>
+        <div class="display-row"><span class="display-label">头像</span><span class="display-ellipsis">{{ profile.avatar || '—' }}</span></div>
+        <div class="display-row"><span class="display-label">自我介绍</span><span>{{ profile.selfIntroduction || '—' }}</span></div>
+        <div class="display-row"><span class="display-label">喜欢的电影题材</span><span>{{ profile.favoriteGenres || '—' }}</span></div>
       </div>
-      <p v-if="profileError" class="alert error">{{ profileError }}</p>
-      <p v-if="profileSuccess" class="alert success">{{ profileSuccess }}</p>
     </div>
 
     <div class="panel">
@@ -1147,47 +1237,6 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-      <div class="mini-card">
-        <div class="section-head">
-          <h4>想 cos 的角色</h4>
-          <div class="section-actions">
-            <button v-if="cosplayRoles.length > 10" class="ghost-btn tiny" type="button" @click="openList('cos')">
-              显示全部
-            </button>
-            <button v-if="showCosEditor" class="ghost-btn tiny" type="button" @click="openAdd('cos')">添加</button>
-            <button
-              class="ghost-btn tiny"
-              type="button"
-              :disabled="favoritesLoading"
-              @click="savePreferences('已更新想 cos 的角色', '更新 cos 偏好失败')"
-            >
-              保存
-            </button>
-            <button class="ghost-btn tiny" type="button" @click="showCosEditor = !showCosEditor">
-              {{ showCosEditor ? '取消编辑' : '编辑' }}
-            </button>
-          </div>
-        </div>
-        <div class="avatar-grid">
-          <div
-            v-for="role in visibleCos"
-            :key="role.item.name"
-            class="pill-card"
-            :title="`角色：${role.item.name} · 来自：${role.item.from}`"
-            role="button"
-            tabindex="0"
-            @click="openDetail('cos', role.item)"
-          >
-            <div class="thumb small" :style="{ backgroundImage: `url(${role.item.image})` }"></div>
-            <div>
-              <div>{{ role.item.name }}</div>
-              <p class="muted">{{ role.item.from }}</p>
-            </div>
-            <button v-if="showCosEditor" class="ghost-btn tiny" type="button" @click.stop="removeCos(role.idx)">移除</button>
-          </div>
-        </div>
-      </div>
-
       <div class="section-title stats-anchor" style="margin-top: 16px">
         <div>
           <h2>看过且喜欢的影视</h2>
@@ -1328,13 +1377,36 @@ onBeforeUnmount(() => {
         </template>
         <template v-else-if="addModal === 'role'">
           <div class="field">
-            <label>角色</label>
-            <select v-model.number="newRoleId" :disabled="catalogLoading || !catalogCharacters.length">
-              <option value="">选择角色</option>
-              <option v-for="role in catalogCharacters" :key="role.id" :value="role.id">{{ role.name }}</option>
-            </select>
+            <label>搜索角色</label>
+            <div class="search-box">
+              <input
+                v-model="roleSearchKeyword"
+                type="search"
+                placeholder="输入关键词搜索角色..."
+                autocomplete="off"
+                @input="onRoleSearchInput"
+              />
+              <div v-if="roleSearchLoading" class="search-hint">搜索中...</div>
+              <ul v-else-if="roleSearchResults.length" class="search-results">
+                <li
+                  v-for="role in roleSearchResults"
+                  :key="role.id"
+                  :class="{ selected: isRoleSelected(role) }"
+                  @click="selectRole(role)"
+                >
+                  <span class="search-check">{{ isRoleSelected(role) ? '✓' : '' }}</span>
+                  <div class="search-result-info">
+                    <span class="search-result-title">{{ role.name }}</span>
+                    <span class="search-result-meta">{{ role.from || '' }}</span>
+                  </div>
+                </li>
+              </ul>
+              <p v-else-if="roleSearchKeyword && !roleSearchLoading" class="search-hint">未找到匹配的角色</p>
+            </div>
           </div>
-          <p v-if="!catalogLoading && !catalogCharacters.length" class="muted">暂无角色数据</p>
+          <div v-if="selectedRoles.length" class="field">
+            <span class="search-selected">已选：{{ selectedRolesLabel }}</span>
+          </div>
         </template>
         <template v-else-if="addModal === 'customRole'">
           <div class="field">
@@ -1356,20 +1428,6 @@ onBeforeUnmount(() => {
           <div class="field">
             <label>图片链接（可选）</label>
             <input v-model="newCustomRole.image" placeholder="图片链接（可选）" />
-          </div>
-        </template>
-        <template v-else-if="addModal === 'cos'">
-          <div class="field">
-            <label>角色名</label>
-            <input v-model="newCos.name" placeholder="角色名" />
-          </div>
-          <div class="field">
-            <label>来源/作品</label>
-            <input v-model="newCos.from" placeholder="来源/作品" />
-          </div>
-          <div class="field">
-            <label>图片链接（可选）</label>
-            <input v-model="newCos.image" placeholder="图片链接（可选）" />
           </div>
         </template>
         <template v-else-if="addModal === 'movie'">
@@ -1635,7 +1693,7 @@ onBeforeUnmount(() => {
         />
       </div>
       <div class="list-modal-body">
-        <template v-if="['actor', 'role', 'cos'].includes(listModalData.type)">
+        <template v-if="['actor', 'role'].includes(listModalData.type)">
           <div class="avatar-grid">
             <div
               v-for="entry in filteredListItems"
@@ -1664,14 +1722,6 @@ onBeforeUnmount(() => {
                 class="ghost-btn tiny"
                 type="button"
                 @click.stop="removeRole(entry.idx)"
-              >
-                移除
-              </button>
-              <button
-                v-else-if="listModalData.type === 'cos' && showCosEditor"
-                class="ghost-btn tiny"
-                type="button"
-                @click.stop="removeCos(entry.idx)"
               >
                 移除
               </button>

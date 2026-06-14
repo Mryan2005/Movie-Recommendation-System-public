@@ -12,7 +12,10 @@ public record UserProfile(
         String avatar,
         String city,
         String personalSignature,
-        String selfIntroduction
+        String selfIntroduction,
+        String favoriteGenres,
+        Boolean isPublic,
+        Boolean useForRecommendation
 ) {
 
     public static UserProfile from(User user) {
@@ -26,7 +29,10 @@ public record UserProfile(
                 user.getAvatar(),
                 user.getCity(),
                 user.getPersonalSignature(),
-                user.getSelfIntroduction()
+                user.getSelfIntroduction(),
+                user.getFavoriteGenres(),
+                user.getIsPublic(),
+                user.getUseForRecommendation()
         );
     }
 }

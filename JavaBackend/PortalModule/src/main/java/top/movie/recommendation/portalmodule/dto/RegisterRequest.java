@@ -23,6 +23,13 @@ public record RegisterRequest(
         String confirmPassword,
 
         @Size(max = 255, message = "昵称不能超过 255 个字符")
-        String nickname
+        String nickname,
+
+        @Size(max = 500, message = "喜欢的电影题材过长")
+        String favoriteGenres,
+
+        java.util.List<Integer> favoriteActorIds,
+
+        java.util.List<Integer> favoriteRoleIds
 ) {
 }

@@ -237,3 +237,18 @@ export const getActor = (id) => request(`/api/actors/${id}`, { method: 'GET' })
 
 export const listUsers = (page = 1, size = 20, options = {}) =>
   request(`/api/users/search?${buildQuery({ page, size, ...options })}`, { method: 'GET' })
+
+// ---- RecommendationModule (Vite proxy → port 8082, 不走 API_BASE_URL) ----
+
+const requestRecommend = (path) =>
+  fetch(`${import.meta.env.DEV ? '' : (API_BASE_URL || '')}${path}`)
+    .then(async (r) => {
+      if (!r.ok) throw new Error(`Recommend API error: ${r.status}`)
+      const json = await r.json()
+      // 兼容 code=0 或 code=200
+      if (json.code === 0 || json.code === 200) return json.data
+      return Promise.reject(new Error(json.message))
+    })
+
+export const getRecommendations = (userId, topK = 20, type = '') =>
+  requestRecommend(`/api/recommendations?userId=${userId}&topK=${topK}${type ? `&type=${encodeURIComponent(type)}` : ''}`)

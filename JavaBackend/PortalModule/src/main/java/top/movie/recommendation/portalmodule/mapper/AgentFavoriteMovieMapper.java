@@ -13,26 +13,31 @@ import java.util.List;
 public interface AgentFavoriteMovieMapper {
 
     @Insert("""
-            INSERT IGNORE INTO `agent_favorite_movie` (agent_id, movie_id, created_at)
-            VALUES (#{agentId}, #{movieId}, NOW(3))
+            INSERT IGNORE INTO `UserFavoriteMovie` (user_id, movie_id)
+            VALUES (#{agentId}, #{movieId})
             """)
     int insert(AgentFavoriteMovie favorite);
 
     @Select("""
             SELECT
-                agent_id AS agentId,
-                movie_id AS movieId,
-                created_at AS createdAt
-            FROM `agent_favorite_movie`
-            WHERE agent_id = #{agentId}
-            ORDER BY created_at DESC
+                user_id AS agentId,
+                movie_id AS movieId
+            FROM `UserFavoriteMovie`
+            WHERE user_id = #{agentId}
+            ORDER BY movie_id DESC
             """)
     List<AgentFavoriteMovie> findByAgentId(@Param("agentId") Integer agentId);
 
     @Delete("""
-            DELETE FROM `agent_favorite_movie`
-            WHERE agent_id = #{agentId}
+            DELETE FROM `UserFavoriteMovie`
+            WHERE user_id = #{agentId}
               AND movie_id = #{movieId}
             """)
     int deleteByAgentAndMovie(@Param("agentId") Integer agentId, @Param("movieId") Integer movieId);
+
+    @Delete("""
+            DELETE FROM `UserFavoriteMovie`
+            WHERE user_id = #{agentId}
+            """)
+    int deleteByAgentId(@Param("agentId") Integer agentId);
 }

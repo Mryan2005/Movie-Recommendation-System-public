@@ -23,6 +23,12 @@ from sklearn.model_selection import train_test_split
 from deepctr_torch.models import DeepFM
 from deepctr_torch.inputs import SparseFeat, DenseFeat
 import pymysql
+import sys
+import io
+
+# 强制标准输出和错误输出使用 UTF-8 编码
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8')
 
 # ============================================================
 # 1. 数据库配置与数据导出
@@ -80,13 +86,14 @@ def export_user_features(conn) -> pd.DataFrame:
         COUNT(DISTINCT mc.id) AS user_comment_count,
         COUNT(DISTINCT ufa.actor_id) AS user_fav_actor_count,
         COUNT(DISTINCT ufr.anime_character_id) AS user_fav_role_count,
-        COUNT(DISTINCT ufm.movie_id) AS user_fav_movie_count
+        COUNT(DISTINCT ufm.movie_id) AS user_fav_movie_count,
+        COALESCE(u.favorite_genres, '') AS user_favorite_genres
     FROM User u
     LEFT JOIN movie_comment mc ON mc.user_id = u.id AND mc.is_blocked = FALSE
     LEFT JOIN UserFavoriteActor ufa ON ufa.user_id = u.id
     LEFT JOIN UserFavoriteAnimeCharacter ufr ON ufr.user_id = u.id
     LEFT JOIN UserFavoriteMovie ufm ON ufm.user_id = u.id
-    GROUP BY u.id
+    GROUP BY u.id, u.favorite_genres
     """
     return pd.read_sql(sql, conn)
 
@@ -156,12 +163,13 @@ def export_actor_match(conn, user_id, movie_id) -> int:
     return pd.read_sql(sql, conn, params=(user_id, movie_id)).iloc[0]['cnt']
 
 
-def export_genre_match(user_fav_genres, movie_genre) -> int:
-    """用户偏好题材与电影题材的重合数"""
+def compute_genre_match(user_fav_genres, movie_genre) -> int:
+    """用户偏好题材与电影题材的重合数（支持、/,逗号分隔）"""
     if not user_fav_genres or not movie_genre:
         return 0
-    user_set = set(g.strip() for g in user_fav_genres.split('/'))
-    movie_set = set(g.strip() for g in movie_genre.split('/'))
+    import re
+    user_set = set(g.strip() for g in re.split(r'[/,、]', user_fav_genres) if g.strip())
+    movie_set = set(g.strip() for g in re.split(r'[/,、]', movie_genre) if g.strip())
     return len(user_set & movie_set)
 
 
@@ -216,7 +224,16 @@ def build_dataset(conn) -> pd.DataFrame:
                'movie_tags': '',
                'user_emotion_tag_count': 0,
                'user_top_emotion_tag': 'unknown',
-               'user_sentiment': 'neutral'}, inplace=True)
+               'user_sentiment': 'neutral',
+               'user_favorite_genres': ''}, inplace=True)
+
+    # 计算用户偏好题材与电影题材的重合数（冷启动关键特征）
+    print("[7/7] 计算 genre_match_score（用户-电影题材重合度）...")
+    df['genre_match_score'] = df.apply(
+        lambda r: compute_genre_match(r['user_favorite_genres'], r['genre']), axis=1
+    )
+    match_stats = df['genre_match_score'].describe()
+    print(f"  genre_match_score: mean={match_stats['mean']:.2f}, max={match_stats['max']:.0f}")
 
     df['label'] = df['label'].astype(np.float32)
     return df
@@ -227,40 +244,48 @@ def build_dataset(conn) -> pd.DataFrame:
 # ============================================================
 
 def preprocess_features(df: pd.DataFrame):
-    """Sparse LabelEncoder + Dense MinMaxScaler"""
-    sparse_cols = ['user_id', 'movie_id', 'genre', 'main_type', 'language', 'director', 'country_region',
-                   'movie_tags', 'user_top_emotion_tag', 'user_sentiment']
-    dense_cols = ['user_avg_rating', 'user_comment_count', 'user_fav_actor_count',
-                  'user_fav_role_count', 'user_fav_movie_count',
-                  'movie_avg_rating', 'movie_comment_count', 'movie_fav_count', 'runtime',
-                  'user_emotion_tag_count']
+    EMBED_DIM = 4
+    sparse_cols = ['user_id', 'movie_id', 'genre', 'main_type', 'language', 'director', 'country_region', 'movie_tags', 'user_top_emotion_tag', 'user_sentiment', 'user_favorite_genres']
+    dense_cols = ['user_avg_rating', 'user_comment_count', 'user_fav_actor_count', 'user_fav_role_count', 'user_fav_movie_count', 'movie_avg_rating', 'movie_comment_count', 'movie_fav_count', 'runtime', 'user_emotion_tag_count', 'genre_match_score']
 
-    # Sparse Encoding
-    label_encoders = {}
+    # 1. 手动构建支持 OOV 的映射字典 (0 预留给 "unknown")
+    mappings = {}
     for col in sparse_cols:
-        le = LabelEncoder()
-        df[col] = le.fit_transform(df[col].astype(str))
-        label_encoders[col] = le
+        series = df[col].fillna("unknown").astype(str)
+        # 提取除 "unknown" 以外的所有唯一值
+        uniques = [val for val in pd.unique(series) if val != "unknown"]
+        # 映射关系：已知值 -> 1 到 N
+        mapping = {val: idx + 1 for idx, val in enumerate(uniques)}
+        mapping["unknown"] = 0
+        
+        mappings[col] = {
+            "mapping": mapping,
+            "vocab": uniques,
+            "vocab_size": len(uniques) + 1  # 包含了 0 (unknown) 占位符
+        }
+        # 应用映射
+        df[col] = series.map(mapping).fillna(0).astype(np.int64)
 
     # Dense 归一化
     scaler = MinMaxScaler()
     df[dense_cols] = scaler.fit_transform(df[dense_cols])
 
-    # 保存编码器，test_model 复用
+    # 保存编码器，供 test_model.py 复用
     with open('feature_spec.pkl', 'wb') as f:
-        pickle.dump({'label_encoders': label_encoders, 'scaler': scaler,
+        pickle.dump({'mappings': mappings, 'scaler': scaler,
                      'sparse_cols': sparse_cols, 'dense_cols': dense_cols}, f)
     print("特征编码器已保存: feature_spec.pkl")
 
-    # 导出 JSON 格式 spec，供 RecommendationModule Python 推理使用
+    # 导出 JSON 格式 spec，供 RecommendationModule Java 推理使用
     sparse_spec = {}
     for col in sparse_cols:
-        le = label_encoders[col]
+        spec = mappings[col]
         sparse_spec[col] = {
-            "vocab_size": int(len(le.classes_) + 1),
-            "vocab": [str(x) for x in le.classes_.tolist()],
+            "vocab_size": int(spec["vocab_size"]),
+            "vocab": spec["vocab"],  # 纯已知词表
             "embedding_dim": EMBED_DIM,
         }
+        
     feature_spec_json = {
         "model": "DeepFM",
         "embedding_dim": EMBED_DIM,
@@ -281,30 +306,18 @@ def preprocess_features(df: pd.DataFrame):
         json.dump(feature_spec_json, f, ensure_ascii=False, indent=2)
     print("特征规格已保存: feature_spec.json")
 
-    # DeepCTR 特征定义（FM 需要统一 embedding 维度）
-    EMBED_DIM = 4
+    # DeepCTR 特征定义（词表大小直接取 mapping 的 vocab_size）
     sparse_features = [
-        SparseFeat('user_id', df['user_id'].nunique() + 1, EMBED_DIM),
-        SparseFeat('movie_id', df['movie_id'].nunique() + 1, EMBED_DIM),
-        SparseFeat('genre', df['genre'].nunique() + 1, EMBED_DIM),
-        SparseFeat('main_type', df['main_type'].nunique() + 1, EMBED_DIM),
-        SparseFeat('language', df['language'].nunique() + 1, EMBED_DIM),
-        SparseFeat('director', df['director'].nunique() + 1, EMBED_DIM),
-        SparseFeat('country_region', df['country_region'].nunique() + 1, EMBED_DIM),
-        SparseFeat('movie_tags', df['movie_tags'].nunique() + 1, EMBED_DIM),
-        SparseFeat('user_top_emotion_tag', df['user_top_emotion_tag'].nunique() + 1, EMBED_DIM),
-        SparseFeat('user_sentiment', df['user_sentiment'].nunique() + 1, EMBED_DIM),
+        SparseFeat(col, mappings[col]['vocab_size'], EMBED_DIM) for col in sparse_cols
     ]
     dense_features = [DenseFeat(col, 1) for col in dense_cols]
-
     feature_columns = sparse_features + dense_features
 
-    # 拆分特征和标签（统一类型，避免 object dtype）
     X = {}
     for feat in sparse_cols:
-        X[feat] = df[feat].astype(np.int64).values
+        X[feat] = df[feat].values
     for feat in dense_cols:
-        X[feat] = df[feat].astype(np.float32).values
+        X[feat] = df[feat].values
     y = df['label'].astype(np.float32).values
 
     return X, y, feature_columns, sparse_features, dense_features
