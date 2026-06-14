@@ -154,6 +154,9 @@ model User {
   personal_signature String @default("") @db.VarChar(2048)
   isDeleted Boolean @default(false)
   self_introduction String @db.Text
+  favorite_genres String @default("") @db.VarChar(500)
+  is_public Boolean @default(true)
+  use_for_recommendation Boolean @default(true)
 
   userRateMovies UserRateMovie[]
 

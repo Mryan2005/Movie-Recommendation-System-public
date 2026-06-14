@@ -9,10 +9,13 @@ import top.movie.recommendation.portalmodule.dto.LoginRequest;
 import top.movie.recommendation.portalmodule.dto.RegisterRequest;
 import top.movie.recommendation.portalmodule.dto.UserProfile;
 import top.movie.recommendation.portalmodule.exception.PortalExceptions;
+import top.movie.recommendation.portalmodule.mapper.UserFavoriteActorMapper;
+import top.movie.recommendation.portalmodule.mapper.UserFavoriteAnimeCharacterMapper;
 import top.movie.recommendation.portalmodule.mapper.UserMapper;
 import top.movie.recommendation.portalmodule.model.User;
 import top.movie.recommendation.portalmodule.security.JwtTokenService;
 
+import java.util.List;
 import java.util.Locale;
 
 @Service
@@ -20,6 +23,8 @@ import java.util.Locale;
 public class AuthService {
 
     private final UserMapper userMapper;
+    private final UserFavoriteActorMapper userFavoriteActorMapper;
+    private final UserFavoriteAnimeCharacterMapper userFavoriteAnimeCharacterMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
     private final UserSessionService userSessionService;
@@ -52,7 +57,25 @@ public class AuthService {
         user.setPersonalSignature("");
         user.setSelfIntroduction("");
 
+        // 保存喜欢的电影题材
+        if (request.favoriteGenres() != null && !request.favoriteGenres().isBlank()) {
+            user.setFavoriteGenres(request.favoriteGenres().trim());
+        }
+
         userMapper.insert(user);
+
+        // 保存喜欢的演员
+        List<Integer> actorIds = request.favoriteActorIds();
+        if (actorIds != null && !actorIds.isEmpty()) {
+            userFavoriteActorMapper.insertBatch(user.getId(), actorIds);
+        }
+
+        // 保存关注的角色
+        List<Integer> roleIds = request.favoriteRoleIds();
+        if (roleIds != null && !roleIds.isEmpty()) {
+            userFavoriteAnimeCharacterMapper.insertBatch(user.getId(), roleIds);
+        }
+
         return createAuthResponse(user, false);
     }
 

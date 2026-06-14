@@ -1,13 +1,14 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '../stores/authStore'
-import { getCurrentUser, changePassword } from '../services/authApi'
+import { getCurrentUser, updateUserSettings, changePassword } from '../services/authApi'
 
 const auth = useAuthStore()
 
 const profile = ref(auth.state.user)
 const profileLoading = ref(false)
 const profileError = ref('')
+const profileSuccess = ref('')
 
 const passwordForm = ref({
   currentPassword: '',
@@ -30,6 +31,29 @@ const loadProfile = async () => {
     auth.updateUser(data)
   } catch (error) {
     profileError.value = error.message || '加载资料失败'
+  } finally {
+    profileLoading.value = false
+  }
+}
+
+const submitProfile = async () => {
+  if (!auth.state.token) return
+  profileError.value = ''
+  profileSuccess.value = ''
+  profileLoading.value = true
+  try {
+    const data = await updateUserSettings(auth.state.token, {
+      username: profile.value.username,
+      nickname: profile.value.nickname,
+      email: profile.value.email,
+      isPublic: profile.value.isPublic,
+      useForRecommendation: profile.value.useForRecommendation,
+    }, auth.state.tokenType)
+    profile.value = data
+    auth.updateUser(data)
+    profileSuccess.value = '资料已更新'
+  } catch (error) {
+    profileError.value = error.message || '更新资料失败'
   } finally {
     profileLoading.value = false
   }
@@ -71,30 +95,42 @@ onMounted(() => {
         <div>账户资料</div>
         <span class="pill">{{ displayName }}</span>
       </header>
-      <div class="form-grid">
+      <form class="form-grid" @submit.prevent="submitProfile">
         <div class="field">
-          <label>用户名</label>
-          <input :value="profile?.username || ''" readonly />
+          <label>用户名（可以出现英文、数字、下划线组合，但不可纯数字）</label>
+          <input v-model="profile.username" maxlength="30" />
         </div>
         <div class="field">
           <label>昵称</label>
-          <input :value="profile?.nickname || ''" readonly />
+          <input v-model="profile.nickname" />
         </div>
         <div class="field">
           <label>邮箱</label>
-          <input :value="profile?.email || ''" readonly />
+          <input v-model="profile.email" type="email" />
         </div>
         <div class="field">
-          <label>城市</label>
-          <input :value="profile?.city || ''" readonly />
+          <label>隐私设置</label>
+          <label class="toggle-row">
+            <input type="checkbox" v-model="profile.isPublic" />
+            <span>公开个人主页（允许其他用户查看）</span>
+          </label>
         </div>
-      </div>
-      <div class="form-actions">
-        <button class="ghost-btn" type="button" :disabled="profileLoading" @click="loadProfile">
-          {{ profileLoading ? '加载中...' : '刷新资料' }}
-        </button>
-      </div>
+        <div class="field">
+          <label>推荐设置</label>
+          <label class="toggle-row">
+            <input type="checkbox" v-model="profile.useForRecommendation" />
+            <span>将我的收藏和评论用于推荐算法</span>
+          </label>
+          <p class="muted">关闭后将使用随机推荐，不会基于您的个人偏好</p>
+        </div>
+        <div class="form-actions">
+          <button class="primary-btn" type="submit" :disabled="profileLoading">
+            {{ profileLoading ? '保存中...' : '保存资料' }}
+          </button>
+        </div>
+      </form>
       <p v-if="profileError" class="alert error">{{ profileError }}</p>
+      <p v-if="profileSuccess" class="alert success">{{ profileSuccess }}</p>
     </div>
 
     <div class="panel">

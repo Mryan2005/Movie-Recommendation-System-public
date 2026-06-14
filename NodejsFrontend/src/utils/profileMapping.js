@@ -58,6 +58,7 @@ export const mapMovie = (movie) => ({
   director: movie.director || '',
   summary: movie.synopsis || '',
   year: movie.releasePremiere?.slice(0, 4),
+  movieTags: movie.movieTags || movie.movie_tags || '',
 })
 
 export const mapCustomMovie = (movie) => ({
@@ -70,4 +71,5 @@ export const mapCustomMovie = (movie) => ({
   director: movie.director || '',
   summary: movie.summary || '',
   year: movie.year || '',
+  movieTags: movie.movieTags || movie.movie_tags || '',
 })

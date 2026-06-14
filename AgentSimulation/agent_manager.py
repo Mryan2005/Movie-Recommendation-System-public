@@ -33,51 +33,115 @@ class AgentManager:
         self._running = False
         self._futures: list[Future] = []
         self._stop_requested = False
+        self.movie_cache = {}
 
     # ---- Persona Templates ----
 
     PERSONAS = {
         "general": {
+            "label": "普通用户",
+            "description": "年龄18-60，各种职业，各类题材",
             "age_range": (18, 60),
             "occupations": ["学生", "上班族", "自由职业", "教师", "工程师", "设计师"],
             "interests": ["电影", "电视剧", "纪录片", "综艺"],
+            "favorite_genres": "电影、电视剧",
         },
         "movie_geek": {
+            "label": "电影发烧友",
+            "description": "年龄20-35，科技/创意职业，科幻悬疑动作",
             "age_range": (20, 35),
             "occupations": ["程序员", "设计师", "学生", "影评人"],
             "interests": ["科幻", "悬疑", "动作", "惊悚", "犯罪"],
+            "favorite_genres": "科幻、悬疑、动作",
         },
         "anime_fan": {
+            "label": "动漫爱好者",
+            "description": "年龄16-30，学生/创作者，动漫二次元",
             "age_range": (16, 30),
             "occupations": ["学生", "画师", "自由职业", "UP主"],
             "interests": ["动漫", "二次元", "奇幻", "冒险", "喜剧"],
+            "favorite_genres": "动漫、二次元、奇幻",
         },
         "casual_viewer": {
+            "label": "休闲观众",
+            "description": "年龄25-55，稳定职业，剧情纪录片喜剧",
             "age_range": (25, 55),
             "occupations": ["教师", "医生", "公务员", "工程师", "会计"],
             "interests": ["剧情", "纪录片", "喜剧", "爱情", "家庭"],
+            "favorite_genres": "剧情、纪录片、喜剧",
         },
     }
+
+    def load_custom_personas(self) -> dict:
+        """Load custom persona templates from DB and merge into a lookup dict."""
+        import db as database
+        try:
+            rows = database.get_all_custom_personas()
+        except Exception:
+            return {}
+        custom = {}
+        import json
+        for row in rows:
+            name = row.get("name", "")
+            if not name:
+                continue
+            try:
+                occupations = json.loads(row.get("occupations_json", "[]"))
+                interests = json.loads(row.get("interests_json", "[]"))
+            except (json.JSONDecodeError, TypeError):
+                occupations = []
+                interests = []
+            gender_ratio = row.get("gender_ratio", "equal")
+            custom[name] = {
+                "label": row.get("label", name),
+                "description": row.get("description", ""),
+                "age_range": (row.get("age_min", 18), row.get("age_max", 60)),
+                "occupations": occupations,
+                "interests": interests,
+                "gender_ratio": gender_ratio,
+                "is_custom": True,
+            }
+        return custom
+
+    def get_all_personas(self) -> dict:
+        """Return merged built-in + custom personas."""
+        merged = dict(self.PERSONAS)
+        merged.update(self.load_custom_personas())
+        return merged
 
     # ---- Agent Creation ----
 
     def generate_persona(self, persona_type: str = "general") -> dict:
-        """Generate a random agent persona."""
+        """Generate a random agent persona from built-in or custom template."""
         import json
         import uuid
 
-        preset = self.PERSONAS.get(persona_type, self.PERSONAS["general"])
+        # Try built-in first, then custom personas
+        all_personas = self.get_all_personas()
+        preset = all_personas.get(persona_type, all_personas.get("general", self.PERSONAS["general"]))
         age = random.randint(*preset["age_range"])
-        occupation = random.choice(preset["occupations"])
-        gender = random.choice([1, 2])
+        occupation = random.choice(preset["occupations"]) if preset.get("occupations") else "观众"
+
+        # Support gender_ratio for custom personas
+        gender_ratio = preset.get("gender_ratio", "equal")
+        if gender_ratio == "male":
+            gender = 1
+        elif gender_ratio == "female":
+            gender = 2
+        else:
+            gender = random.choice([1, 2])
+
         interests = random.sample(
             preset["interests"],
             k=min(3, len(preset["interests"]))
-        )
+        ) if preset.get("interests") else ["电影"]
 
         short_id = uuid.uuid4().hex[:8]
+        favorite_genres = preset.get("favorite_genres", "、".join(interests))
+
+        username = f"agent_{short_id}"
         return {
-            "username": f"agent_{short_id}",
+            "username": username,
             "password": f"pass_{uuid.uuid4().hex[:12]}",
             "nickname": self._random_nickname(),
             "age": age,
@@ -85,7 +149,50 @@ class AgentManager:
             "occupation": occupation,
             "interests_json": json.dumps(interests, ensure_ascii=False),
             "interests": interests,
+            "favorite_genres": favorite_genres,
+            "email": f"{username}@example.com",
         }
+
+    def create_agent_with_attrs(self, username: str, nickname: str,
+                                 password: str, age: int, gender: int,
+                                 occupation: str, interests_json: str,
+                                 favorite_genres: str = "",
+                                 email: str = None) -> int:
+        """Create a single agent with exact custom attributes.
+
+        Registers on the backend and saves to local DB.
+        Returns the local agent_id, or raises on failure.
+        """
+        import db as database
+
+        # Register on backend
+        result = self.api_client.register(
+            username=username,
+            password=password,
+            nickname=nickname,
+            age=age,
+            gender=gender,
+            occupation=occupation,
+            interests_json=interests_json,
+        )
+        token = result.get("token", "")
+
+        # Save to local DB
+        agent_id = database.save_agent(
+            username=username,
+            password_hash=password,
+            nickname=nickname,
+            age=age,
+            gender=gender,
+            occupation=occupation,
+            interests_json=interests_json,
+            token=token,
+            favorite_genres=favorite_genres,
+            email=email or f"{username}@example.com",
+        )
+        msg = f"[OK] Custom agent #{agent_id}: {username} ({nickname})"
+        self.log_queue.put(msg)
+        return agent_id
 
     def _random_nickname(self) -> str:
         nicknames = [
@@ -126,6 +233,8 @@ class AgentManager:
                     occupation=persona["occupation"],
                     interests_json=persona["interests_json"],
                     token=token,
+                    favorite_genres=persona.get("favorite_genres", ""),
+                    email=persona.get("email", f"{persona['username']}@example.com"),
                 )
                 agent_ids.append(agent_id)
                 msg = f"[OK] Registered agent #{agent_id}: {persona['username']} ({persona['nickname']})"
@@ -139,6 +248,139 @@ class AgentManager:
                     on_log(msg)
 
         return agent_ids
+
+    def update_local_agent(self, agent_id: int, nickname: str = None,
+                            age: int = None, gender: int = None,
+                            occupation: str = None,
+                            interests_json: str = None) -> bool:
+        """Update an agent's profile in the local DB."""
+        import db as database
+        return database.update_agent(agent_id, nickname=nickname, age=age,
+                                     gender=gender, occupation=occupation,
+                                     interests_json=interests_json)
+
+    def sync_agent_to_backend(self, agent_id: int) -> bool:
+        """Sync a local agent's profile to the JavaBackend.
+
+        Logs in the agent, then calls PUT /api/agent/profile with all fields.
+        Returns True on success.
+        """
+        import db as database
+
+        agent = database.get_agent(agent_id)
+        if not agent:
+            self.log_queue.put(f"[SYNC] Agent #{agent_id} not found in local DB")
+            return False
+
+        # Login to get fresh token
+        try:
+            auth = self.api_client.login(
+                username=agent["username"],
+                password=agent.get("password_hash", "backend_managed"),
+            )
+            token = auth.get("token", agent.get("token", ""))
+            if token:
+                database.update_agent_token(agent_id, token)
+        except Exception:
+            token = agent.get("token", "")
+            if not token:
+                self.log_queue.put(f"[SYNC] Agent #{agent_id}: cannot obtain token")
+                return False
+
+        # Push profile to backend
+        try:
+            # 若 favorite_genres 为空，从 interests_json 自动转换为 、 分隔格式
+            fg = agent.get("favorite_genres") or ""
+            if not fg.strip():
+                import json
+                try:
+                    interests = json.loads(agent.get("interests_json", "[]"))
+                    fg = '、'.join(interests)
+                except (json.JSONDecodeError, TypeError):
+                    pass
+
+            self.api_client.update_agent_profile(
+                token=token,
+                nickname=agent.get("nickname"),
+                age=agent.get("age"),
+                gender=agent.get("gender"),
+                occupation=agent.get("occupation"),
+                interests_json=agent.get("interests_json"),
+                favorite_genres=fg,
+                email=agent.get("email"),
+            )
+            self.log_queue.put(
+                f"[SYNC] Agent #{agent_id} ({agent.get('nickname', '?')}) "
+                f"profile synced to backend"
+            )
+            return True
+        except Exception as e:
+            self.log_queue.put(f"[SYNC] Agent #{agent_id} sync failed: {e}")
+            return False
+
+    def clear_agent_reviews(self, agent_id: int) -> dict:
+        """Clear all reviews for an agent from both JavaBackend and local DB.
+
+        Backend is cleared first, then local DB.
+        Returns a dict with counts from both sides.
+        """
+        import db as database
+
+        # Count local before clearing
+        conn = database.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) as cnt FROM agent_memory_reviews WHERE agent_id = ?", (agent_id,))
+        row = cursor.fetchone()
+        local_count = row["cnt"] if row else 0
+        conn.close()
+
+        result = {"local_removed": local_count, "backend_removed": 0}
+
+        agent = database.get_agent(agent_id)
+        if not agent:
+            self.log_queue.put(f"[CLEAR] Agent #{agent_id} not found in local DB")
+            return result
+
+        # 1. Clear backend first
+        token = None
+        try:
+            auth = self.api_client.login(
+                username=agent["username"],
+                password=agent.get("password_hash", "backend_managed"),
+            )
+            token = auth.get("token", agent.get("token", ""))
+            if token:
+                database.update_agent_token(agent_id, token)
+        except Exception:
+            token = agent.get("token", "")
+
+        if token:
+            try:
+                backend_result = self.api_client.clear_agent_reviews(token)
+                result["backend_removed"] = backend_result.get("total", 0)
+                self.log_queue.put(
+                    f"[CLEAR] Agent #{agent_id}: backend {result['backend_removed']} records removed"
+                )
+            except Exception as e:
+                self.log_queue.put(f"[CLEAR] Backend clear failed for Agent #{agent_id}: {e}")
+        else:
+            self.log_queue.put(f"[CLEAR] Agent #{agent_id}: no token, skipping backend")
+
+        # 2. Then clear local DB
+        conn = database.get_connection()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM agent_memory_reviews WHERE agent_id = ?", (agent_id,))
+        cursor.execute("DELETE FROM agent_memory_items WHERE agent_id = ?", (agent_id,))
+        conn.commit()
+        conn.close()
+
+        if local_count > 0:
+            self.log_queue.put(
+                f"[CLEAR] Agent #{agent_id}: removed {local_count} local + "
+                f"{result['backend_removed']} backend records"
+            )
+
+        return result
 
     # ---- Simulation ----
 
@@ -253,10 +495,6 @@ class AgentManager:
                             self.api_client.favorite_movie(token, target_id)
                         except Exception:
                             pass  # Favorite is best-effort
-                    elif target_type == "actor":
-                        self.api_client.submit_actor_review(token, target_id, review_text)
-                    elif target_type == "character":
-                        self.api_client.submit_character_review(token, target_id, review_text)
 
                     # Record in local memory
                     database.save_review(agent_id, target_type, target_id, review_text)
@@ -293,12 +531,12 @@ class AgentManager:
 
     def _pick_targets(self, agent_id: int, movie_ids: list[int],
                       actor_ids: list[int], char_ids: list[int]) -> list[tuple]:
-        """Pick content targets for an agent to review (limit to avoid over-reviewing)."""
+        """修改：让 Agent 只挑选未评论的电影，不挑选演员和角色，避免触发未建表的 500 错误"""
         import db as database
 
         targets = []
 
-        # Pick un-reviewed movies (up to 3)
+        # 挑选未评论的电影（最多3部）
         unviewed_movies = [
             mid for mid in movie_ids
             if not database.has_reviewed(agent_id, "movie", mid)
@@ -307,29 +545,26 @@ class AgentManager:
         for mid in unviewed_movies[:3]:
             targets.append(("movie", mid))
 
-        # Pick un-reviewed actors (up to 1)
-        unviewed_actors = [
-            aid for aid in actor_ids
-            if not database.has_reviewed(agent_id, "actor", aid)
-        ]
-        random.shuffle(unviewed_actors)
-        for aid in unviewed_actors[:1]:
-            targets.append(("actor", aid))
-
-        # Pick un-reviewed characters (up to 1)
-        unviewed_chars = [
-            cid for cid in char_ids
-            if not database.has_reviewed(agent_id, "character", cid)
-        ]
-        random.shuffle(unviewed_chars)
-        for cid in unviewed_chars[:1]:
-            targets.append(("character", cid))
+        # 👈 删掉（或注释掉）原先挑选 actors 和 characters 的代码
 
         random.shuffle(targets)
         return targets
 
     def _fetch_target_info(self, target_type: str, target_id: int) -> dict:
-        """Fetch basic info about a target from the backend."""
+        """获取目标的基础信息"""
+        # 核心优化：优先从本地高速缓存中匹配电影详情，100% 避免跨页拉取失败
+        if target_type == "movie" and hasattr(self, "movie_cache") and target_id in self.movie_cache:
+            item = self.movie_cache[target_id]
+            return {
+                "title": item.get("title", ""),
+                "genre": item.get("genre", ""),
+                "language": item.get("language", ""),
+                "type": item.get("mainType", ""),
+                "director": item.get("director", ""),
+                "summary": item.get("synopsis", ""),
+            }
+
+        # 降级：如果缓存未命中（或针对演员/角色），继续执行原有的网络拉取
         try:
             if target_type == "movie":
                 movies = self.api_client.get_movies(page=1, size=200)
@@ -383,6 +618,15 @@ class AgentManager:
 
     def is_running(self) -> bool:
         return self._running
+    
+    def are_all_tasks_done(self) -> bool:
+        """检查所有并行的 Agent 线程是否已全部执行完毕"""
+        if not self._running:
+            return True
+        if not self._futures:
+            return True
+        # 利用 Future 对象的 .done() 状态进行并发判断
+        return all(f.done() for f in self._futures)
 
     def get_logs(self) -> list[str]:
         """Drain all pending log messages."""

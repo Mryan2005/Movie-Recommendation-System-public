@@ -57,4 +57,7 @@ public interface UserMovieListMapper {
 
     @Delete("DELETE FROM `UserMovieList` WHERE id = #{id} AND user_id = #{userId}")
     int deleteById(@Param("id") Integer id, @Param("userId") Integer userId);
+
+    @Delete("DELETE FROM `UserMovieList` WHERE user_id = #{userId}")
+    int deleteByUserId(@Param("userId") Integer userId);
 }

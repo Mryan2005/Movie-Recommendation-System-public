@@ -2,6 +2,12 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
+  server: {
+    proxy: {
+      '/api/recommendations': 'http://localhost:8082',
+      '/api/health': 'http://localhost:8082',
+    },
+  },
   plugins: [vue(), {
     name: 'image-proxy',
     configureServer(server) {

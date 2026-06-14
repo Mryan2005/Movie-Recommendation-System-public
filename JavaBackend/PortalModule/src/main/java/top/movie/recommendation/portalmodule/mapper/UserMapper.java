@@ -28,7 +28,10 @@ public interface UserMapper {
                 city,
                 personal_signature AS personalSignature,
                 isDeleted,
-                self_introduction AS selfIntroduction
+                self_introduction AS selfIntroduction,
+                favorite_genres AS favoriteGenres,
+                is_public AS isPublic,
+                use_for_recommendation AS useForRecommendation
             FROM `User`
             WHERE isDeleted = false
               AND (username = #{account} OR email = #{account})
@@ -51,7 +54,10 @@ public interface UserMapper {
                 city,
                 personal_signature AS personalSignature,
                 isDeleted AS isDeleted,
-                self_introduction AS selfIntroduction
+                self_introduction AS selfIntroduction,
+                favorite_genres AS favoriteGenres,
+                is_public AS isPublic,
+                use_for_recommendation AS useForRecommendation
             FROM `User`
             WHERE isDeleted = false
               AND id = #{id}
@@ -79,7 +85,10 @@ public interface UserMapper {
                 city,
                 personal_signature,
                 isDeleted,
-                self_introduction
+                self_introduction,
+                favorite_genres,
+                is_public,
+                use_for_recommendation
             ) VALUES (
                 #{username},
                 #{nickname},
@@ -93,7 +102,10 @@ public interface UserMapper {
                 #{city},
                 #{personalSignature},
                 false,
-                #{selfIntroduction}
+                #{selfIntroduction},
+                #{favoriteGenres},
+                #{isPublic},
+                #{useForRecommendation}
             )
             """)
     @Options(useGeneratedKeys = true, keyProperty = "id")
@@ -101,13 +113,18 @@ public interface UserMapper {
 
     @Update("""
             UPDATE `User`
-            SET nickname = #{nickname},
+            SET username = #{username},
+                nickname = #{nickname},
+                email = #{email},
                 sex = #{sex},
                 age = #{age},
                 avatar = #{avatar},
                 city = #{city},
                 personal_signature = #{personalSignature},
                 self_introduction = #{selfIntroduction},
+                favorite_genres = #{favoriteGenres},
+                is_public = #{isPublic},
+                use_for_recommendation = #{useForRecommendation},
                 updatedAt = NOW(3)
             WHERE id = #{id}
               AND isDeleted = false
@@ -139,7 +156,10 @@ public interface UserMapper {
                 city,
                 personal_signature AS personalSignature,
                 isDeleted AS isDeleted,
-                self_introduction AS selfIntroduction
+                self_introduction AS selfIntroduction,
+                favorite_genres AS favoriteGenres,
+                is_public AS isPublic,
+                use_for_recommendation AS useForRecommendation
             FROM `User`
             <where>
                 isDeleted = false

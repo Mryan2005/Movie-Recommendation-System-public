@@ -90,13 +90,14 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
                COUNT(DISTINCT mc.id) AS user_comment_count,
                COUNT(DISTINCT ufa.actor_id) AS user_fav_actor_count,
                COUNT(DISTINCT ufr.anime_character_id) AS user_fav_role_count,
-               COUNT(DISTINCT ufm.movie_id) AS user_fav_movie_count
+               COUNT(DISTINCT ufm.movie_id) AS user_fav_movie_count,
+               COALESCE(u.favorite_genres, '') AS user_favorite_genres
         FROM User u
         LEFT JOIN movie_comment mc ON mc.user_id = u.id AND mc.is_blocked = FALSE
         LEFT JOIN UserFavoriteActor ufa ON ufa.user_id = u.id
         LEFT JOIN UserFavoriteAnimeCharacter ufr ON ufr.user_id = u.id
         LEFT JOIN UserFavoriteMovie ufm ON ufm.user_id = u.id
-        GROUP BY u.id
+        GROUP BY u.id, u.favorite_genres
     """, conn)
 
     # 电影特征
@@ -149,7 +150,21 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
                'movie_tags': '',
                'user_emotion_tag_count': 0,
                'user_top_emotion_tag': 'unknown',
-               'user_sentiment': 'neutral'}, inplace=True)
+               'user_sentiment': 'neutral',
+               'user_favorite_genres': ''}, inplace=True)
+
+    # 计算用户偏好题材与电影题材的重合数
+    import re
+    def _genre_match(row):
+        ug = row.get('user_favorite_genres', '')
+        mg = row.get('genre', '')
+        if not ug or not mg:
+            return 0
+        us = set(g.strip() for g in re.split(r'[/,、]', str(ug)) if g.strip())
+        ms = set(g.strip() for g in re.split(r'[/,、]', str(mg)) if g.strip())
+        return len(us & ms)
+    df['genre_match_score'] = df.apply(_genre_match, axis=1)
+
     df['label'] = df['label'].astype(np.float32)
     return df
 
@@ -159,30 +174,28 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
 # ============================================================
 
 def preprocess(df: pd.DataFrame, spec_path='feature_spec.pkl'):
-    """加载训练时保存的编码器，transform 而非 re-fit"""
+    """加载训练时保存的映射，transform 而非 re-fit"""
     with open(spec_path, 'rb') as f:
         spec = pickle.load(f)
 
-    label_encoders = spec['label_encoders']
+    mappings = spec['mappings']  # 修改：加载 mappings 
     scaler = spec['scaler']
     sparse_cols = spec['sparse_cols']
     dense_cols = spec['dense_cols']
 
-    # Sparse: 用训练时的 LabelEncoder transform，未见过的值映射为 0
+    # Sparse: 使用保存的 mappings 映射，未见过的值用 map().fillna(0) 自动归为 0 (unknown)
     for col in sparse_cols:
-        le = label_encoders[col]
-        known = set(le.classes_)
-        series = df[col].astype(str)
-        df[col] = series.apply(lambda x: le.transform([x])[0] if x in known else 0)
+        col_map = mappings[col]["mapping"]
+        series = df[col].fillna("unknown").astype(str)
+        df[col] = series.map(col_map).fillna(0).astype(np.int64)
 
     # Dense: 用训练时的 scaler transform
     df[dense_cols] = scaler.transform(df[dense_cols].fillna(0))
 
-    # 用训练时的 vocab size 定义 SparseFeat（保持一致）
+    # 用训练时的 mappings 定义 SparseFeat
     EMBED_DIM = 4
-    vocab_sizes = {col: len(le.classes_) + 1 for col, le in label_encoders.items()}
     sparse_features = [
-        SparseFeat(col, vocab_sizes[col], EMBED_DIM) for col in sparse_cols
+        SparseFeat(col, mappings[col]["vocab_size"], EMBED_DIM) for col in sparse_cols
     ]
     dense_features = [DenseFeat(col, 1) for col in dense_cols]
     feature_columns = sparse_features + dense_features

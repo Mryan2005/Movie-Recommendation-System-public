@@ -82,6 +82,23 @@ public class UserService {
     @Transactional
     public UserProfile updateSettings(String authorization, UserSettingsRequest request) {
         User user = userSessionService.resolveActiveUser(authorization);
+
+        // Check username uniqueness if being changed
+        if (request.username() != null && !request.username().trim().equals(user.getUsername())) {
+            String newUsername = request.username().trim();
+            if (userMapper.countActiveByUsername(newUsername) > 0) {
+                throw PortalExceptions.conflict("用户名已被占用");
+            }
+        }
+
+        // Check email uniqueness if being changed
+        if (request.email() != null && !request.email().trim().equals(user.getEmail())) {
+            String newEmail = request.email().trim();
+            if (userMapper.countActiveByEmail(newEmail) > 0) {
+                throw PortalExceptions.conflict("邮箱已被占用");
+            }
+        }
+
         applySettings(user, request);
         userMapper.updateProfile(user);
         return UserProfile.from(user);
@@ -328,9 +345,15 @@ public class UserService {
     }
 
     private void applySettings(User user, UserSettingsRequest request) {
+        if (request.username() != null) {
+            user.setUsername(request.username().trim());
+        }
         if (request.nickname() != null) {
             String nickname = request.nickname().trim();
             user.setNickname(nickname.isBlank() ? user.getUsername().trim() : nickname);
+        }
+        if (request.email() != null) {
+            user.setEmail(request.email().trim());
         }
         if (request.sex() != null) {
             user.setSex(request.sex());
@@ -349,6 +372,15 @@ public class UserService {
         }
         if (request.selfIntroduction() != null) {
             user.setSelfIntroduction(request.selfIntroduction().trim());
+        }
+        if (request.favoriteGenres() != null) {
+            user.setFavoriteGenres(request.favoriteGenres().trim());
+        }
+        if (request.isPublic() != null) {
+            user.setIsPublic(request.isPublic());
+        }
+        if (request.useForRecommendation() != null) {
+            user.setUseForRecommendation(request.useForRecommendation());
         }
     }
 
@@ -615,5 +647,33 @@ public class UserService {
             }
             movieListSchemaReady = true;
         }
+    }
+
+    /**
+     * 级联删除用户：先删所有关联数据，再软删除 User.
+     */
+    @Transactional
+    public void deactivateUser(String authorization) {
+        User user = userSessionService.resolveActiveUser(authorization);
+        int userId = user.getId();
+
+        // 收藏
+        userFavoriteMovieMapper.deleteByUserId(userId);
+        userFavoriteActorMapper.deleteByUserId(userId);
+        userFavoriteAnimeCharacterMapper.deleteByUserId(userId);
+        userFavoriteLanguageMapper.deleteByUserId(userId);
+        userCosplayRoleMapper.deleteByUserId(userId);
+
+        // 自定义内容
+        userCustomAnimeCharacterMapper.deleteByUserId(userId);
+        userCustomMovieMapper.deleteByUserId(userId);
+
+        // 片单项 & 片单
+        userMovieListItemMapper.deleteByUserId(userId);
+        userMovieListMapper.deleteByUserId(userId);
+
+        // 软删除用户
+        user.setIsDeleted(true);
+        userMapper.updateProfile(user);
     }
 }

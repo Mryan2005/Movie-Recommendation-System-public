@@ -175,6 +175,7 @@ const buildMovie = (data) => ({
   rating: null,
   ratingCount: '',
   summary: data.synopsis || '暂无简介。',
+  movieTags: data.movieTags || data.movie_tags || '',
   cast: (data.castList && data.castList.length
     ? data.castList.map((c) => ({
         id: c.actorId,
@@ -428,6 +429,7 @@ onBeforeUnmount(() => {
           <div class="mf-info">
             <p><span class="mf-info-label">导演</span>{{ movie.director }}</p>
             <p><span class="mf-info-label">上映</span>{{ movie.releaseDate }}</p>
+            <p v-if="movie.movieTags"><span class="mf-info-label">AI推断</span>{{ movie.movieTags }}</p>
             <p class="mf-synopsis">{{ movie.summary }}</p>
           </div>
 
@@ -695,7 +697,7 @@ onBeforeUnmount(() => {
 
 .mf-info-label {
   display: inline-block;
-  width: 36px;
+  width: 48px;
   color: rgba(15, 23, 42, 0.45);
   margin-right: 8px;
 }

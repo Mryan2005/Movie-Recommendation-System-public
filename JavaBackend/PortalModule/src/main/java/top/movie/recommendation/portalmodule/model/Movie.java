@@ -25,6 +25,7 @@ public class Movie {
     private String aka;
     private String imdb;
     private String releasePremiere;
+    private String movieTags;
 
     // transient: populated from MovieAndActor + Actor join
     private List<CastMember> castList;

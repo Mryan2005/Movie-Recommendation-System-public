@@ -2,13 +2,16 @@ package top.movie.recommendation.portalmodule.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import top.movie.recommendation.portalmodule.dto.PageResponse;
 import top.movie.recommendation.portalmodule.dto.PublicUserProfile;
 import top.movie.recommendation.portalmodule.exception.PortalExceptions;
 import top.movie.recommendation.portalmodule.mapper.ActorMapper;
 import top.movie.recommendation.portalmodule.mapper.AnimeCharacterMapper;
+import top.movie.recommendation.portalmodule.mapper.CharacterCommentLikeMapper;
 import top.movie.recommendation.portalmodule.mapper.CharacterCommentMapper;
 import top.movie.recommendation.portalmodule.mapper.CommentEmotionTagMapper;
+import top.movie.recommendation.portalmodule.mapper.MovieCommentLikeMapper;
 import top.movie.recommendation.portalmodule.mapper.MovieCommentMapper;
 import top.movie.recommendation.portalmodule.mapper.MovieMapper;
 import top.movie.recommendation.portalmodule.mapper.UserMapper;
@@ -34,6 +37,8 @@ public class CatalogService {
     private final MovieCommentMapper movieCommentMapper;
     private final CharacterCommentMapper characterCommentMapper;
     private final CommentEmotionTagMapper commentEmotionTagMapper;
+    private final MovieCommentLikeMapper movieCommentLikeMapper;
+    private final CharacterCommentLikeMapper characterCommentLikeMapper;
     private final EmotionClassificationService emotionClassificationService;
 
     public PageResponse<Movie> listMovies(int page, int size) {
@@ -211,21 +216,27 @@ public class CatalogService {
         }
     }
 
+    @Transactional
     public void deleteOwnComment(Integer userId, Integer commentId) {
         MovieComment comment = movieCommentMapper.findById(commentId);
         if (comment == null || !comment.getUserId().equals(userId)) {
             throw PortalExceptions.badRequest("只能删除自己的评论");
         }
+        // 级联删除关联数据
         commentEmotionTagMapper.deleteByCommentId(commentId, "movie");
+        try { movieCommentLikeMapper.deleteByCommentId(commentId); } catch (Exception ignored) {}
         movieCommentMapper.deleteById(commentId);
     }
 
+    @Transactional
     public void deleteOwnCharacterComment(Integer userId, Integer commentId) {
         CharacterComment comment = characterCommentMapper.findById(commentId);
         if (comment == null || !comment.getUserId().equals(userId)) {
             throw PortalExceptions.badRequest("只能删除自己的评论");
         }
+        // 级联删除关联数据
         commentEmotionTagMapper.deleteByCommentId(commentId, "character");
+        try { characterCommentLikeMapper.deleteByCommentId(commentId); } catch (Exception ignored) {}
         characterCommentMapper.deleteById(commentId);
     }
 

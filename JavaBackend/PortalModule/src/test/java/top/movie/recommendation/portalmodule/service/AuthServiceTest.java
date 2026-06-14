@@ -12,6 +12,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import top.movie.recommendation.portalmodule.dto.LoginRequest;
 import top.movie.recommendation.portalmodule.dto.RegisterRequest;
 import top.movie.recommendation.portalmodule.exception.BusinessException;
+import top.movie.recommendation.portalmodule.mapper.UserFavoriteActorMapper;
+import top.movie.recommendation.portalmodule.mapper.UserFavoriteAnimeCharacterMapper;
 import top.movie.recommendation.portalmodule.mapper.UserMapper;
 import top.movie.recommendation.portalmodule.model.User;
 import top.movie.recommendation.portalmodule.security.JwtProperties;
@@ -28,6 +30,10 @@ class AuthServiceTest {
 
     @Mock
     private UserMapper userMapper;
+    @Mock
+    private UserFavoriteActorMapper userFavoriteActorMapper;
+    @Mock
+    private UserFavoriteAnimeCharacterMapper userFavoriteAnimeCharacterMapper;
 
     private AuthService authService;
     private PasswordEncoder passwordEncoder;
@@ -39,7 +45,8 @@ class AuthServiceTest {
         jwtProperties.setSecret("test-secret-must-be-at-least-32-bytes-long");
         JwtTokenService jwtTokenService = new JwtTokenService(new ObjectMapper(), jwtProperties);
         UserSessionService userSessionService = new UserSessionService(userMapper, jwtTokenService);
-        authService = new AuthService(userMapper, passwordEncoder, jwtTokenService, userSessionService);
+        authService = new AuthService(userMapper, userFavoriteActorMapper, userFavoriteAnimeCharacterMapper,
+                                      passwordEncoder, jwtTokenService, userSessionService);
     }
 
     @Test
@@ -57,6 +64,9 @@ class AuthServiceTest {
                 "Tester@Example.com",
                 "password123",
                 "password123",
+                null,
+                null,
+                null,
                 null
         ));
 
@@ -74,7 +84,7 @@ class AuthServiceTest {
 
     @Test
     void registerRejectsPasswordMismatch() {
-        var request = new RegisterRequest("tester", "tester@example.com", "password123", "password124", null);
+        var request = new RegisterRequest("tester", "tester@example.com", "password123", "password124", null, null, null, null);
 
         assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOf(BusinessException.class)

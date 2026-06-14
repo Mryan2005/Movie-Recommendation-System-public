@@ -60,6 +60,37 @@ public class AgentAuthService {
         return AgentProfile.from(agentSessionService.resolveActiveAgent(authorization));
     }
 
+    @Transactional
+    public AgentProfile updateProfile(String authorization,
+                                      String nickname, Integer age, Integer gender,
+                                      String occupation, String interestsJson,
+                                      String favoriteGenres, String email) {
+        Agent agent = agentSessionService.resolveActiveAgent(authorization);
+
+        String normalizedNickname = null;
+        if (nickname != null && !nickname.isBlank()) {
+            normalizedNickname = nickname.trim();
+        }
+
+        agentMapper.updateProfile(
+                agent.getId(),
+                normalizedNickname,
+                age,
+                gender,
+                occupation != null && !occupation.isBlank() ? occupation.trim() : null,
+                interestsJson != null && !interestsJson.isBlank() ? interestsJson.trim() : null,
+                favoriteGenres != null && !favoriteGenres.isBlank() ? favoriteGenres.trim() : null,
+                email != null && !email.isBlank() ? email.trim() : null
+        );
+
+        // Reload to get updated fields
+        Agent updated = agentMapper.findById(agent.getId());
+        if (updated == null) {
+            throw PortalExceptions.notFound("代理不存在");
+        }
+        return AgentProfile.from(updated);
+    }
+
     private AgentAuthResponse createAuthResponse(Agent agent, boolean remember) {
         AgentJwtTokenService.TokenIssue tokenIssue = agentJwtTokenService.issue(agent, remember);
         return new AgentAuthResponse(tokenIssue.token(), "Bearer", tokenIssue.expiresIn(), AgentProfile.from(agent));

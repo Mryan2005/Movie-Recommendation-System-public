@@ -1,5 +1,6 @@
 package top.movie.recommendation.portalmodule.mapper;
 
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
@@ -45,4 +46,10 @@ public interface AgentCharacterReviewMapper {
             ORDER BY created_at DESC
             """)
     List<AgentCharacterReview> findByAgentId(@Param("agentId") Integer agentId);
+
+    @Delete("""
+            DELETE FROM `agent_character_review`
+            WHERE agent_id = #{agentId}
+            """)
+    int deleteByAgentId(@Param("agentId") Integer agentId);
 }

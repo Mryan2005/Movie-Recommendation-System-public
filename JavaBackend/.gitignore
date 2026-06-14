@@ -31,3 +31,5 @@ build/
 
 ### VS Code ###
 .vscode/
+/RecommendationModule/src/main/resources/python/deepfm_model.pth
+/RecommendationModule/src/main/resources/python/feature_spec.pkl

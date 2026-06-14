@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,6 +14,7 @@ import top.movie.recommendation.portalmodule.dto.ApiResponse;
 import top.movie.recommendation.portalmodule.dto.agent.AgentAuthResponse;
 import top.movie.recommendation.portalmodule.dto.agent.AgentLoginRequest;
 import top.movie.recommendation.portalmodule.dto.agent.AgentProfile;
+import top.movie.recommendation.portalmodule.dto.agent.AgentProfileUpdateRequest;
 import top.movie.recommendation.portalmodule.dto.agent.AgentRegisterRequest;
 import top.movie.recommendation.portalmodule.service.AgentAuthService;
 
@@ -42,5 +44,22 @@ public class AgentAuthController {
     @PostMapping("/logout")
     public ApiResponse<Void> logout() {
         return ApiResponse.ok("已退出登录", null);
+    }
+
+    @PutMapping("/profile")
+    public ApiResponse<AgentProfile> updateProfile(
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @Valid @RequestBody AgentProfileUpdateRequest request) {
+        AgentProfile profile = agentAuthService.updateProfile(
+                authorization,
+                request.nickname(),
+                request.age(),
+                request.gender(),
+                request.occupation(),
+                request.interestsJson(),
+                request.favoriteGenres(),
+                request.email()
+        );
+        return ApiResponse.ok("个人资料已更新", profile);
     }
 }
