@@ -14,6 +14,7 @@ public record UserProfile(
         String personalSignature,
         String selfIntroduction,
         String favoriteGenres,
+        String dislikedGenres,
         Boolean isPublic,
         Boolean useForRecommendation
 ) {
@@ -31,6 +32,7 @@ public record UserProfile(
                 user.getPersonalSignature(),
                 user.getSelfIntroduction(),
                 user.getFavoriteGenres(),
+                user.getDislikedGenres(),
                 user.getIsPublic(),
                 user.getUseForRecommendation()
         );

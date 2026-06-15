@@ -87,7 +87,8 @@ def export_user_features(conn) -> pd.DataFrame:
         COUNT(DISTINCT ufa.actor_id) AS user_fav_actor_count,
         COUNT(DISTINCT ufr.anime_character_id) AS user_fav_role_count,
         COUNT(DISTINCT ufm.movie_id) AS user_fav_movie_count,
-        COALESCE(u.favorite_genres, '') AS user_favorite_genres
+        COALESCE(u.favorite_genres, '') AS user_favorite_genres,
+        COALESCE(u.disliked_genres, '') AS user_disliked_genres
     FROM User u
     LEFT JOIN movie_comment mc ON mc.user_id = u.id AND mc.is_blocked = FALSE
     LEFT JOIN UserFavoriteActor ufa ON ufa.user_id = u.id
@@ -173,6 +174,16 @@ def compute_genre_match(user_fav_genres, movie_genre) -> int:
     return len(user_set & movie_set)
 
 
+def compute_genre_dislike_match(user_disliked_genres, movie_genre) -> int:
+    """用户不喜欢的题材与电影题材的重合数（负向惩罚）"""
+    if not user_disliked_genres or not movie_genre:
+        return 0
+    import re
+    disliked_set = set(g.strip() for g in re.split(r'[/,、]', user_disliked_genres) if g.strip())
+    movie_set = set(g.strip() for g in re.split(r'[/,、]', movie_genre) if g.strip())
+    return -len(disliked_set & movie_set)
+
+
 # ============================================================
 # 2. 数据集构建
 # ============================================================
@@ -225,7 +236,8 @@ def build_dataset(conn) -> pd.DataFrame:
                'user_emotion_tag_count': 0,
                'user_top_emotion_tag': 'unknown',
                'user_sentiment': 'neutral',
-               'user_favorite_genres': ''}, inplace=True)
+               'user_favorite_genres': '',
+               'user_disliked_genres': ''}, inplace=True)
 
     # 计算用户偏好题材与电影题材的重合数（冷启动关键特征）
     print("[7/7] 计算 genre_match_score（用户-电影题材重合度）...")
@@ -234,6 +246,13 @@ def build_dataset(conn) -> pd.DataFrame:
     )
     match_stats = df['genre_match_score'].describe()
     print(f"  genre_match_score: mean={match_stats['mean']:.2f}, max={match_stats['max']:.0f}")
+
+    # 计算用户不喜欢的题材与电影题材的重合数（负向惩罚）
+    df['genre_dislike_match_score'] = df.apply(
+        lambda r: compute_genre_dislike_match(r['user_disliked_genres'], r['genre']), axis=1
+    )
+    dislike_stats = df['genre_dislike_match_score'].describe()
+    print(f"  genre_dislike_match_score: mean={dislike_stats['mean']:.2f}, min={dislike_stats['min']:.0f}")
 
     df['label'] = df['label'].astype(np.float32)
     return df
@@ -245,8 +264,8 @@ def build_dataset(conn) -> pd.DataFrame:
 
 def preprocess_features(df: pd.DataFrame):
     EMBED_DIM = 4
-    sparse_cols = ['user_id', 'movie_id', 'genre', 'main_type', 'language', 'director', 'country_region', 'movie_tags', 'user_top_emotion_tag', 'user_sentiment', 'user_favorite_genres']
-    dense_cols = ['user_avg_rating', 'user_comment_count', 'user_fav_actor_count', 'user_fav_role_count', 'user_fav_movie_count', 'movie_avg_rating', 'movie_comment_count', 'movie_fav_count', 'runtime', 'user_emotion_tag_count', 'genre_match_score']
+    sparse_cols = ['user_id', 'movie_id', 'genre', 'main_type', 'language', 'director', 'country_region', 'movie_tags', 'user_top_emotion_tag', 'user_sentiment', 'user_favorite_genres', 'user_disliked_genres']
+    dense_cols = ['user_avg_rating', 'user_comment_count', 'user_fav_actor_count', 'user_fav_role_count', 'user_fav_movie_count', 'movie_avg_rating', 'movie_comment_count', 'movie_fav_count', 'runtime', 'user_emotion_tag_count', 'genre_match_score', 'genre_dislike_match_score']
 
     # 1. 手动构建支持 OOV 的映射字典 (0 预留给 "unknown")
     mappings = {}

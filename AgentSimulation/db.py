@@ -18,7 +18,7 @@ def get_connection():
 def init_db():
     conn = get_connection()
     conn.executescript("""
-        CREATE TABLE IF NOT EXISTS agents (agent_id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, nickname TEXT DEFAULT '', age INTEGER DEFAULT 0, gender INTEGER DEFAULT 0, occupation TEXT DEFAULT '', interests_json TEXT DEFAULT '[]', password_hash TEXT NOT NULL, token TEXT, is_active INTEGER DEFAULT 1, favorite_genres TEXT DEFAULT '', email TEXT DEFAULT '');
+        CREATE TABLE IF NOT EXISTS agents (agent_id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, nickname TEXT DEFAULT '', age INTEGER DEFAULT 0, gender INTEGER DEFAULT 0, occupation TEXT DEFAULT '', interests_json TEXT DEFAULT '[]', password_hash TEXT NOT NULL, token TEXT, is_active INTEGER DEFAULT 1, favorite_genres TEXT DEFAULT '', email TEXT DEFAULT '', disliked_genres TEXT DEFAULT '');
         CREATE TABLE IF NOT EXISTS agent_memory_reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, agent_id INTEGER NOT NULL, target_type TEXT NOT NULL, target_id INTEGER NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS agent_memory_items (agent_id INTEGER NOT NULL, target_type TEXT NOT NULL, target_id INTEGER NOT NULL, UNIQUE(agent_id, target_type, target_id));
     """)
@@ -31,11 +31,15 @@ def init_db():
         conn.execute("ALTER TABLE agents ADD COLUMN email TEXT DEFAULT ''")
     except:
         pass
+    try:
+        conn.execute("ALTER TABLE agents ADD COLUMN disliked_genres TEXT DEFAULT ''")
+    except:
+        pass
     conn.commit(); conn.close()
 
-def save_agent(username, password_hash, nickname="", age=0, gender=0, occupation="", interests_json="[]", token=None, favorite_genres="", email=""):
+def save_agent(username, password_hash, nickname="", age=0, gender=0, occupation="", interests_json="[]", token=None, favorite_genres="", email="", disliked_genres=""):
     conn = get_connection(); c = conn.cursor()
-    c.execute("INSERT INTO agents (username,nickname,age,gender,occupation,interests_json,password_hash,token,is_active,favorite_genres,email) VALUES (?,?,?,?,?,?,?,?,1,?,?)", (username,nickname,age,gender,occupation,interests_json,password_hash,token,favorite_genres,email))
+    c.execute("INSERT INTO agents (username,nickname,age,gender,occupation,interests_json,password_hash,token,is_active,favorite_genres,email,disliked_genres) VALUES (?,?,?,?,?,?,?,?,1,?,?,?)", (username,nickname,age,gender,occupation,interests_json,password_hash,token,favorite_genres,email,disliked_genres))
     conn.commit(); aid = c.lastrowid; conn.close(); return aid
 
 def get_agent(agent_id):
@@ -95,7 +99,8 @@ def init_db():
             token TEXT,
             is_active INTEGER DEFAULT 1,
             favorite_genres TEXT DEFAULT '',
-            email TEXT DEFAULT ''
+            email TEXT DEFAULT '',
+            disliked_genres TEXT DEFAULT ''
         );
 
         CREATE TABLE IF NOT EXISTS agent_memory_reviews (
@@ -140,6 +145,11 @@ def init_db():
         conn.commit()
     except:
         pass
+    try:
+        conn.execute("ALTER TABLE agents ADD COLUMN disliked_genres TEXT DEFAULT ''")
+        conn.commit()
+    except:
+        pass
     conn.close()
 
 
@@ -148,15 +158,16 @@ def init_db():
 def save_agent(username: str, password_hash: str, nickname: str = "",
                age: int = 0, gender: int = 0, occupation: str = "",
                interests_json: str = "[]", token: Optional[str] = None,
-               favorite_genres: str = "", email: str = "") -> int:
+               favorite_genres: str = "", email: str = "",
+               disliked_genres: str = "") -> int:
     """Insert a new agent and return its ID."""
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("""
         INSERT INTO agents (username, nickname, age, gender, occupation,
-                           interests_json, password_hash, token, is_active, favorite_genres, email)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-    """, (username, nickname, age, gender, occupation, interests_json, password_hash, token, favorite_genres, email))
+                           interests_json, password_hash, token, is_active, favorite_genres, email, disliked_genres)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+    """, (username, nickname, age, gender, occupation, interests_json, password_hash, token, favorite_genres, email, disliked_genres))
     conn.commit()
     agent_id = cursor.lastrowid
     conn.close()
@@ -215,7 +226,8 @@ def update_agent(agent_id: int, nickname: str = None, age: int = None,
                  gender: int = None, occupation: str = None,
                  interests_json: str = None,
                  favorite_genres: str = None,
-                 email: str = None) -> bool:
+                 email: str = None,
+                 disliked_genres: str = None) -> bool:
     """Update an agent's profile fields. Only non-None fields are updated. Returns True if updated."""
     conn = get_connection()
     cursor = conn.cursor()
@@ -243,6 +255,9 @@ def update_agent(agent_id: int, nickname: str = None, age: int = None,
     if email is not None:
         updates.append("email = ?")
         params.append(email)
+    if disliked_genres is not None:
+        updates.append("disliked_genres = ?")
+        params.append(disliked_genres)
 
     if not updates:
         conn.close()

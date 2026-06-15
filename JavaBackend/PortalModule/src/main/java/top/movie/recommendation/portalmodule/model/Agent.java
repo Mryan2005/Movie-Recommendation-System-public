@@ -15,6 +15,9 @@ public class Agent {
     private Integer gender;
     private String occupation;
     private String interestsJson;
+    private String favoriteGenres;
+    private String dislikedGenres;
+    private String email;
     private String token;
     private Boolean isActive;
     private LocalDateTime createdAt;

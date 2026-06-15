@@ -22,6 +22,7 @@ public class User {
     private Boolean isDeleted;
     private String selfIntroduction;
     private String favoriteGenres;
+    private String dislikedGenres;
     private Boolean isPublic;
     private Boolean useForRecommendation;
 }

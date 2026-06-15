@@ -30,6 +30,9 @@ public record AgentProfileUpdateRequest(
         @Size(max = 500, message = "喜欢的电影题材过长")
         String favoriteGenres,
 
+        @Size(max = 500, message = "不喜欢的电影题材过长")
+        String dislikedGenres,
+
         @Size(max = 255, message = "邮箱不能超过 255 个字符")
         String email
 ) {}

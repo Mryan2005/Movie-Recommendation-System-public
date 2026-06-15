@@ -58,6 +58,7 @@ public class AgentAuthController {
                 request.occupation(),
                 request.interestsJson(),
                 request.favoriteGenres(),
+                request.dislikedGenres(),
                 request.email()
         );
         return ApiResponse.ok("个人资料已更新", profile);

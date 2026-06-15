@@ -19,8 +19,10 @@ const account = ref({
 })
 
 const GENRE_OPTIONS = [
-  '动作', '冒险', '奇幻', '科幻', '悬疑', '推理', '恐怖', '惊悚', '战争', '历史',
-  '犯罪', '校园', '青春', '职场', '日常', '音乐', '体育', '浪漫', '喜剧', '治愈',
+  '动作', '冒险', '奇幻', '科幻', '悬疑', '推理', '恐怖', '惊悚',
+  '战争', '历史', '犯罪', '校园', '青春', '职场', '日常', '音乐',
+  '体育', '浪漫', '喜剧', '治愈', '爱情', '剧情', '纪录片', '动漫',
+  '二次元', '家庭', '武侠', '古装', '都市',
 ]
 
 const selectedGenres = ref(new Set(['科幻', '悬疑']))
@@ -32,11 +34,39 @@ const toggleGenre = (genre) => {
   } else {
     next.add(genre)
   }
+  // 不能同时喜欢和不喜欢
+  if (dislikedGenres.value.has(genre)) {
+    const d = new Set(dislikedGenres.value)
+    d.delete(genre)
+    dislikedGenres.value = d
+  }
   selectedGenres.value = next
 }
 
 const genresDisplay = computed(() =>
   [...selectedGenres.value].join('、') || '未选择'
+)
+
+const dislikedGenres = ref(new Set())
+
+const toggleDislikedGenre = (genre) => {
+  const next = new Set(dislikedGenres.value)
+  if (next.has(genre)) {
+    next.delete(genre)
+  } else {
+    next.add(genre)
+  }
+  // 不能同时喜欢和不喜欢
+  if (selectedGenres.value.has(genre)) {
+    const s = new Set(selectedGenres.value)
+    s.delete(genre)
+    selectedGenres.value = s
+  }
+  dislikedGenres.value = next
+}
+
+const dislikedGenresDisplay = computed(() =>
+  [...dislikedGenres.value].join('、') || '未选择'
 )
 
 // ---- 演员搜索 ----
@@ -107,7 +137,7 @@ const selectedRolesLabel = computed(() =>
 
 const steps = [
   { id: 1, title: '账号与密码', desc: '填写基本登录信息' },
-  { id: 2, title: '感兴趣的电影', desc: '喜欢的题材/片单' },
+  { id: 2, title: '电影偏好', desc: '喜欢的题材 / 不喜欢的题材' },
   { id: 3, title: '角色与演员', desc: '关注的角色/演员' },
 ]
 
@@ -140,6 +170,7 @@ const submit = async () => {
       confirmPassword: account.value.confirm,
       nickname: account.value.nickname || account.value.username,
       favoriteGenres: [...selectedGenres.value].join('、'),
+      dislikedGenres: [...dislikedGenres.value].join('、'),
       favoriteActorIds: selectedActors.value.map((a) => a.id),
       favoriteRoleIds: selectedRoles.value.map((r) => r.id),
     })
@@ -210,13 +241,29 @@ const handleNext = () => {
             :key="genre"
             type="button"
             class="genre-chip"
-            :class="{ active: selectedGenres.has(genre) }"
+            :class="{ active: selectedGenres.has(genre), disliked: dislikedGenres.has(genre) }"
             @click="toggleGenre(genre)"
           >
             {{ genre }}
           </button>
         </div>
         <p class="muted">已选：{{ genresDisplay }}</p>
+      </div>
+      <div class="field">
+        <label>不喜欢的电影题材（可多选）</label>
+        <div class="genre-chips">
+          <button
+            v-for="genre in GENRE_OPTIONS"
+            :key="genre"
+            type="button"
+            class="genre-chip dislike-chip"
+            :class="{ active: dislikedGenres.has(genre), liked: selectedGenres.has(genre) }"
+            @click="toggleDislikedGenre(genre)"
+          >
+            {{ genre }}
+          </button>
+        </div>
+        <p class="muted">已选：{{ dislikedGenresDisplay }}</p>
       </div>
     </div>
 

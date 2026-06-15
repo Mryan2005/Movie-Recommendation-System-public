@@ -21,6 +21,9 @@ public interface AgentMapper {
                 gender,
                 occupation,
                 interests_json AS interestsJson,
+                favorite_genres AS favoriteGenres,
+                disliked_genres AS dislikedGenres,
+                email,
                 token,
                 is_active AS isActive,
                 createdAt,              
@@ -42,6 +45,9 @@ public interface AgentMapper {
                 gender,
                 occupation,
                 interests_json AS interestsJson,
+                favorite_genres AS favoriteGenres,
+                disliked_genres AS dislikedGenres,
+                email,
                 token,
                 is_active AS isActive,
                 createdAt,              
@@ -114,6 +120,7 @@ public interface AgentMapper {
             <if test="occupation != null">, occupation = #{occupation}</if>
             <if test="interestsJson != null">, interests_json = #{interestsJson}</if>
             <if test="favoriteGenres != null">, favorite_genres = #{favoriteGenres}</if>
+            <if test="dislikedGenres != null">, disliked_genres = #{dislikedGenres}</if>
             <if test="email != null">, email = #{email}</if>
             WHERE id = #{id}
               AND is_active = true
@@ -126,5 +133,6 @@ public interface AgentMapper {
                       @Param("occupation") String occupation,
                       @Param("interestsJson") String interestsJson,
                       @Param("favoriteGenres") String favoriteGenres,
+                      @Param("dislikedGenres") String dislikedGenres,
                       @Param("email") String email);
 }

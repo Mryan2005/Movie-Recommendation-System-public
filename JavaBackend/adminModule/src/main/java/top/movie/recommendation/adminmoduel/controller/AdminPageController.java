@@ -52,7 +52,8 @@ public class AdminPageController {
                                AdminUserService adminUserService,
                                AdminActorService adminActorService,
                                AdminAnimeCharacterService adminAnimeCharacterService,
-                               AdminCommunityService adminCommunityService) {
+                               AdminCommunityService adminCommunityService,
+                               AdminFeedbackService adminFeedbackService) {
         this.adminService = adminService;
         this.adminOverviewService = adminOverviewService;
         this.adminMovieService = adminMovieService;

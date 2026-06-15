@@ -86,6 +86,7 @@ public class RecommendationService {
 
         // 4. 编码
         String userGenres = Objects.toString(userFeat.getOrDefault("user_favorite_genres", ""), "");
+        String userDislikedGenres = Objects.toString(userFeat.getOrDefault("user_disliked_genres", ""), "");
         List<float[]> featureRows = new ArrayList<>();
         for (int mid : movieIds) {
             Map<String, Object> feat = new LinkedHashMap<>(userFeat);
@@ -94,6 +95,7 @@ public class RecommendationService {
 
             String mg = Objects.toString(movieFeat.getOrDefault("genre", ""), "");
             feat.put("genre_match_score", computeGenreMatch(userGenres, mg));
+            feat.put("genre_dislike_match_score", computeGenreDislikeMatch(userDislikedGenres, mg));
 
             featureRows.add(featureBuilder.encode(feat));
         }
@@ -201,6 +203,29 @@ public class RecommendationService {
         return match;
     }
 
+    /**
+     * 计算用户不喜欢的题材与电影题材的重合数（负向惩罚信号）
+     */
+    private static int computeGenreDislikeMatch(String userDislikedGenres, String movieGenre) {
+        if (userDislikedGenres == null || userDislikedGenres.isEmpty() || movieGenre == null || movieGenre.isEmpty()) {
+            return 0;
+        }
+        Set<String> dislikeSet = new HashSet<>();
+        for (String g : userDislikedGenres.split("[/,、]")) {
+            String trimmed = g.trim();
+            if (!trimmed.isEmpty()) {
+                dislikeSet.add(trimmed);
+            }
+        }
+        int match = 0;
+        for (String g : movieGenre.split("[/,、]")) {
+            if (dislikeSet.contains(g.trim())) {
+                match++;
+            }
+        }
+        return -match;
+    }
+
     // ---- DB queries ----
 
     private Map<String, Object> fetchUser(int userId) {
@@ -212,6 +237,7 @@ public class RecommendationService {
                    COUNT(DISTINCT ufr.anime_character_id) AS user_fav_role_count,
                    COUNT(DISTINCT ufm.movie_id) AS user_fav_movie_count,
                    COALESCE(u.favorite_genres, '') AS user_favorite_genres,
+                   COALESCE(u.disliked_genres, '') AS user_disliked_genres,
                    COALESCE(u.use_for_recommendation, TRUE) AS use_for_recommendation
             FROM User u
             LEFT JOIN movie_comment mc ON mc.user_id = u.id AND mc.is_blocked = FALSE
@@ -219,7 +245,7 @@ public class RecommendationService {
             LEFT JOIN UserFavoriteAnimeCharacter ufr ON ufr.user_id = u.id
             LEFT JOIN UserFavoriteMovie ufm ON ufm.user_id = u.id
             WHERE u.id = ?
-            GROUP BY u.id, u.favorite_genres
+            GROUP BY u.id, u.favorite_genres, u.disliked_genres
         """;
         List<Map<String, Object>> rows = jdbc.queryForList(sql, userId);
         return rows.isEmpty() ? Map.of() : rows.get(0);

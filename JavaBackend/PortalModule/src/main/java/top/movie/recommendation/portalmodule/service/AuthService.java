@@ -62,6 +62,11 @@ public class AuthService {
             user.setFavoriteGenres(request.favoriteGenres().trim());
         }
 
+        // 保存不喜欢的电影题材
+        if (request.dislikedGenres() != null && !request.dislikedGenres().isBlank()) {
+            user.setDislikedGenres(request.dislikedGenres().trim());
+        }
+
         userMapper.insert(user);
 
         // 保存喜欢的演员
