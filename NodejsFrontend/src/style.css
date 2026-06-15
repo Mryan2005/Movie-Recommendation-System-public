@@ -528,6 +528,27 @@ a {
   border-color: #3b82f6;
 }
 
+.genre-chip.disliked {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.genre-chip.dislike-chip.active {
+  background: #ef4444;
+  color: #ffffff;
+  border-color: #ef4444;
+}
+
+.genre-chip.dislike-chip.liked {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.genre-chip.dislike-chip:hover {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
 .toggle-row {
   display: flex;
   align-items: center;
@@ -804,6 +825,11 @@ a {
   border-radius: 10px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.02);
+  cursor: pointer;
+}
+
+.pill-card .thumb.small {
+  background-position: top;
 }
 
 .thumb {

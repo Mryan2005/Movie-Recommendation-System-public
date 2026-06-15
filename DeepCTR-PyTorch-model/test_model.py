@@ -91,13 +91,14 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
                COUNT(DISTINCT ufa.actor_id) AS user_fav_actor_count,
                COUNT(DISTINCT ufr.anime_character_id) AS user_fav_role_count,
                COUNT(DISTINCT ufm.movie_id) AS user_fav_movie_count,
-               COALESCE(u.favorite_genres, '') AS user_favorite_genres
+               COALESCE(u.favorite_genres, '') AS user_favorite_genres,
+               COALESCE(u.disliked_genres, '') AS user_disliked_genres
         FROM User u
         LEFT JOIN movie_comment mc ON mc.user_id = u.id AND mc.is_blocked = FALSE
         LEFT JOIN UserFavoriteActor ufa ON ufa.user_id = u.id
         LEFT JOIN UserFavoriteAnimeCharacter ufr ON ufr.user_id = u.id
         LEFT JOIN UserFavoriteMovie ufm ON ufm.user_id = u.id
-        GROUP BY u.id, u.favorite_genres
+        GROUP BY u.id, u.favorite_genres, u.disliked_genres
     """, conn)
 
     # 电影特征
@@ -151,7 +152,8 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
                'user_emotion_tag_count': 0,
                'user_top_emotion_tag': 'unknown',
                'user_sentiment': 'neutral',
-               'user_favorite_genres': ''}, inplace=True)
+               'user_favorite_genres': '',
+               'user_disliked_genres': ''}, inplace=True)
 
     # 计算用户偏好题材与电影题材的重合数
     import re
@@ -164,6 +166,17 @@ def export_test_data(conn, limit=20000) -> pd.DataFrame:
         ms = set(g.strip() for g in re.split(r'[/,、]', str(mg)) if g.strip())
         return len(us & ms)
     df['genre_match_score'] = df.apply(_genre_match, axis=1)
+
+    # 计算用户不喜欢的题材与电影题材的重合数（负向惩罚）
+    def _genre_dislike_match(row):
+        dg = row.get('user_disliked_genres', '')
+        mg = row.get('genre', '')
+        if not dg or not mg:
+            return 0
+        ds = set(g.strip() for g in re.split(r'[/,、]', str(dg)) if g.strip())
+        ms = set(g.strip() for g in re.split(r'[/,、]', str(mg)) if g.strip())
+        return -len(ds & ms)
+    df['genre_dislike_match_score'] = df.apply(_genre_dislike_match, axis=1)
 
     df['label'] = df['label'].astype(np.float32)
     return df

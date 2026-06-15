@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { getAnimeCharacter, getUserPreferences, updateFavoriteAnimeCharacters } from '../services/authApi'
+import { getAnimeCharacter, getUserPreferences, updateFavoriteAnimeCharacters, submitFeedback } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
 import { proxyImage } from '../utils/profileMapping'
 
@@ -21,6 +21,51 @@ const favoriteLoading = ref(false)
 const favoriteMessage = ref('')
 const favoriteError = ref('')
 const isFavorited = ref(false)
+
+const showFeedbackForm = ref(false)
+const feedbackContent = ref('')
+const feedbackLoading = ref(false)
+const feedbackMessage = ref('')
+const feedbackError = ref('')
+const feedbackTimeout = ref(null)
+
+const toggleFeedbackForm = () => {
+  if (!auth.state.token) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  showFeedbackForm.value = !showFeedbackForm.value
+  feedbackContent.value = ''
+  feedbackMessage.value = ''
+  feedbackError.value = ''
+}
+
+const submitFeedbackHandler = async () => {
+  if (!feedbackContent.value.trim()) return
+  if (!role.value?.id || !auth.state.token) return
+  feedbackLoading.value = true
+  feedbackMessage.value = ''
+  feedbackError.value = ''
+  try {
+    await submitFeedback(auth.state.token, {
+      targetId: role.value.id,
+      targetType: 'character',
+      targetName: role.value.name,
+      content: feedbackContent.value.trim(),
+    })
+    feedbackMessage.value = '感谢您的纠错反馈！'
+    feedbackContent.value = ''
+    if (feedbackTimeout.value) clearTimeout(feedbackTimeout.value)
+    feedbackTimeout.value = setTimeout(() => {
+      showFeedbackForm.value = false
+      feedbackMessage.value = ''
+    }, 2000)
+  } catch (err) {
+    feedbackError.value = err.message || '提交失败，请稍后重试'
+  } finally {
+    feedbackLoading.value = false
+  }
+}
 
 const parseTraits = (raw) => {
   if (!raw) return []
@@ -201,6 +246,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   stopResizeListeners()
+  if (feedbackTimeout.value) clearTimeout(feedbackTimeout.value)
 })
 
 const close = () => {
@@ -279,6 +325,32 @@ const close = () => {
           <div v-if="role.appearance" class="rd-appearance-section">
             <h4 class="rd-section-head">外貌描述</h4>
             <p class="rd-appearance">{{ role.appearance }}</p>
+          </div>
+
+          <div class="rd-feedback-section">
+            <button class="ghost-btn tiny" type="button" @click="toggleFeedbackForm">
+              {{ showFeedbackForm ? '取消纠错' : '📝 内容纠错' }}
+            </button>
+            <div v-if="showFeedbackForm" class="rd-feedback-form">
+              <textarea
+                v-model="feedbackContent"
+                placeholder="请描述内容中的错误，例如：角色简介有误、属性信息不正确…"
+                class="rd-feedback-textarea"
+                rows="3"
+              ></textarea>
+              <div class="rd-feedback-actions">
+                <button
+                  class="rd-submit-btn"
+                  type="button"
+                  :disabled="feedbackLoading || !feedbackContent.trim()"
+                  @click="submitFeedbackHandler"
+                >
+                  {{ feedbackLoading ? '提交中...' : '提交' }}
+                </button>
+              </div>
+              <p v-if="feedbackMessage" class="alert success" style="margin-top:6px;">{{ feedbackMessage }}</p>
+              <p v-if="feedbackError" class="alert error" style="margin-top:6px;">{{ feedbackError }}</p>
+            </div>
           </div>
 
           <div v-if="role.abilities?.length" class="rd-abilities-section">
@@ -496,6 +568,36 @@ const close = () => {
 .rd-abilities-section {
   border-bottom: 1px solid rgba(15, 23, 42, 0.10);
   padding-bottom: 12px;
+}
+
+/* ── Feedback section ── */
+.rd-feedback-section {
+  border-bottom: 1px solid rgba(15, 23, 42, 0.10);
+  padding-bottom: 12px;
+}
+.rd-feedback-form {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rd-feedback-textarea {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  background: rgba(15, 23, 42, 0.04);
+  color: #1e293b;
+  font-size: 13px;
+  outline: none;
+  resize: vertical;
+  font-family: inherit;
+}
+.rd-feedback-textarea::placeholder {
+  color: rgba(15, 23, 42, 0.38);
+}
+.rd-feedback-actions {
+  display: flex;
+  gap: 6px;
 }
 
 .rd-summary,

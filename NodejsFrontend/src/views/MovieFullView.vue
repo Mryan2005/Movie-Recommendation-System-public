@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { getMovie, getMovieCharacters, getUserPreferences, updateFavoriteMovies, listMovieListItems, addMovieListItem, createMovieComment, listMovieComments, toggleCommentLike, deleteMovieComment } from '../services/authApi'
+import { getMovie, getMovieCharacters, getUserPreferences, updateFavoriteMovies, listMovieListItems, addMovieListItem, createMovieComment, listMovieComments, toggleCommentLike, deleteMovieComment, submitFeedback } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
 import { proxyImage } from '../utils/profileMapping'
 
@@ -28,6 +28,13 @@ const playlistLoading = ref(false)
 const playlistMessage = ref('')
 const playlistError = ref('')
 const playlistTimeout = ref(null)
+
+const showFeedbackForm = ref(false)
+const feedbackContent = ref('')
+const feedbackLoading = ref(false)
+const feedbackMessage = ref('')
+const feedbackError = ref('')
+const feedbackTimeout = ref(null)
 
 const comments = ref([])
 const commentsLoading = ref(false)
@@ -126,6 +133,44 @@ const goToMovie = (movieId) => {
   if (!movieId) return
   actorModal.value = null
   router.push(`/movie/${movieId}`)
+}
+
+const toggleFeedbackForm = () => {
+  if (!auth.state.token) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  showFeedbackForm.value = !showFeedbackForm.value
+  feedbackContent.value = ''
+  feedbackMessage.value = ''
+  feedbackError.value = ''
+}
+
+const submitFeedbackHandler = async () => {
+  if (!feedbackContent.value.trim()) return
+  if (!movie.value?.id || !auth.state.token) return
+  feedbackLoading.value = true
+  feedbackMessage.value = ''
+  feedbackError.value = ''
+  try {
+    await submitFeedback(auth.state.token, {
+      targetId: movie.value.id,
+      targetType: 'movie',
+      targetName: movie.value.title,
+      content: feedbackContent.value.trim(),
+    })
+    feedbackMessage.value = '感谢您的纠错反馈！'
+    feedbackContent.value = ''
+    if (feedbackTimeout.value) clearTimeout(feedbackTimeout.value)
+    feedbackTimeout.value = setTimeout(() => {
+      showFeedbackForm.value = false
+      feedbackMessage.value = ''
+    }, 2000)
+  } catch (err) {
+    feedbackError.value = err.message || '提交失败，请稍后重试'
+  } finally {
+    feedbackLoading.value = false
+  }
 }
 
 const formatTime = (dateStr) => {
@@ -335,6 +380,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   if (playlistTimeout.value) clearTimeout(playlistTimeout.value)
+  if (feedbackTimeout.value) clearTimeout(feedbackTimeout.value)
 })
 </script>
 
@@ -431,6 +477,32 @@ onBeforeUnmount(() => {
             <p><span class="mf-info-label">上映</span>{{ movie.releaseDate }}</p>
             <p v-if="movie.movieTags"><span class="mf-info-label">AI推断</span>{{ movie.movieTags }}</p>
             <p class="mf-synopsis">{{ movie.summary }}</p>
+          </div>
+
+          <div class="mf-feedback-section">
+            <button class="ghost-btn tiny" type="button" @click="toggleFeedbackForm">
+              {{ showFeedbackForm ? '取消纠错' : '📝 内容纠错' }}
+            </button>
+            <div v-if="showFeedbackForm" class="mf-feedback-form">
+              <textarea
+                v-model="feedbackContent"
+                placeholder="请描述内容中的错误，例如：上映日期有误、导演信息不正确…"
+                class="mf-feedback-textarea"
+                rows="3"
+              ></textarea>
+              <div class="mf-feedback-actions">
+                <button
+                  class="ad-submit-btn"
+                  type="button"
+                  :disabled="feedbackLoading || !feedbackContent.trim()"
+                  @click="submitFeedbackHandler"
+                >
+                  {{ feedbackLoading ? '提交中...' : '提交' }}
+                </button>
+              </div>
+              <p v-if="feedbackMessage" class="alert success" style="margin-top:6px;">{{ feedbackMessage }}</p>
+              <p v-if="feedbackError" class="alert error" style="margin-top:6px;">{{ feedbackError }}</p>
+            </div>
           </div>
 
           <div v-if="movie.cast?.length" class="mf-cast">
@@ -975,5 +1047,35 @@ a.md-cast-name:hover { color: #2563eb; }
 .mf-playlist-footer a {
   color: var(--primary, #3b82f6);
   text-decoration: none;
+}
+
+/* ── Feedback section ── */
+.mf-feedback-section {
+  border-top: 1px solid rgba(15, 23, 42, 0.10);
+  padding-top: 12px;
+}
+.mf-feedback-form {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mf-feedback-textarea {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.15);
+  background: rgba(15, 23, 42, 0.04);
+  color: #1e293b;
+  font-size: 13px;
+  outline: none;
+  resize: vertical;
+  font-family: inherit;
+}
+.mf-feedback-textarea::placeholder {
+  color: rgba(15, 23, 42, 0.38);
+}
+.mf-feedback-actions {
+  display: flex;
+  gap: 6px;
 }
 </style>

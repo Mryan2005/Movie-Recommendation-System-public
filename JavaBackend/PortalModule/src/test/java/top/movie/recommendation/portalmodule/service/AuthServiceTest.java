@@ -67,6 +67,7 @@ class AuthServiceTest {
                 null,
                 null,
                 null,
+                null,
                 null
         ));
 
@@ -84,7 +85,7 @@ class AuthServiceTest {
 
     @Test
     void registerRejectsPasswordMismatch() {
-        var request = new RegisterRequest("tester", "tester@example.com", "password123", "password124", null, null, null, null);
+        var request = new RegisterRequest("tester", "tester@example.com", "password123", "password124", null, null, null, null, null);
 
         assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOf(BusinessException.class)

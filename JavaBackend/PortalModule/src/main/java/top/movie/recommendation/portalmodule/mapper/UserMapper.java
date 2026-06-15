@@ -30,6 +30,7 @@ public interface UserMapper {
                 isDeleted,
                 self_introduction AS selfIntroduction,
                 favorite_genres AS favoriteGenres,
+                disliked_genres AS dislikedGenres,
                 is_public AS isPublic,
                 use_for_recommendation AS useForRecommendation
             FROM `User`
@@ -56,6 +57,7 @@ public interface UserMapper {
                 isDeleted AS isDeleted,
                 self_introduction AS selfIntroduction,
                 favorite_genres AS favoriteGenres,
+                disliked_genres AS dislikedGenres,
                 is_public AS isPublic,
                 use_for_recommendation AS useForRecommendation
             FROM `User`
@@ -87,6 +89,7 @@ public interface UserMapper {
                 isDeleted,
                 self_introduction,
                 favorite_genres,
+                disliked_genres,
                 is_public,
                 use_for_recommendation
             ) VALUES (
@@ -104,6 +107,7 @@ public interface UserMapper {
                 false,
                 #{selfIntroduction},
                 #{favoriteGenres},
+                #{dislikedGenres},
                 #{isPublic},
                 #{useForRecommendation}
             )
@@ -123,6 +127,7 @@ public interface UserMapper {
                 personal_signature = #{personalSignature},
                 self_introduction = #{selfIntroduction},
                 favorite_genres = #{favoriteGenres},
+                disliked_genres = #{dislikedGenres},
                 is_public = #{isPublic},
                 use_for_recommendation = #{useForRecommendation},
                 updatedAt = NOW(3)
@@ -158,6 +163,7 @@ public interface UserMapper {
                 isDeleted AS isDeleted,
                 self_introduction AS selfIntroduction,
                 favorite_genres AS favoriteGenres,
+                disliked_genres AS dislikedGenres,
                 is_public AS isPublic,
                 use_for_recommendation AS useForRecommendation
             FROM `User`

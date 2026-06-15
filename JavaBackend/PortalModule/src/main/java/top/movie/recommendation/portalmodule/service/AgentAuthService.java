@@ -64,7 +64,8 @@ public class AgentAuthService {
     public AgentProfile updateProfile(String authorization,
                                       String nickname, Integer age, Integer gender,
                                       String occupation, String interestsJson,
-                                      String favoriteGenres, String email) {
+                                      String favoriteGenres, String dislikedGenres,
+                                      String email) {
         Agent agent = agentSessionService.resolveActiveAgent(authorization);
 
         String normalizedNickname = null;
@@ -80,6 +81,7 @@ public class AgentAuthService {
                 occupation != null && !occupation.isBlank() ? occupation.trim() : null,
                 interestsJson != null && !interestsJson.isBlank() ? interestsJson.trim() : null,
                 favoriteGenres != null && !favoriteGenres.isBlank() ? favoriteGenres.trim() : null,
+                dislikedGenres != null && !dislikedGenres.isBlank() ? dislikedGenres.trim() : null,
                 email != null && !email.isBlank() ? email.trim() : null
         );
 

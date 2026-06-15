@@ -376,6 +376,9 @@ public class UserService {
         if (request.favoriteGenres() != null) {
             user.setFavoriteGenres(request.favoriteGenres().trim());
         }
+        if (request.dislikedGenres() != null) {
+            user.setDislikedGenres(request.dislikedGenres().trim());
+        }
         if (request.isPublic() != null) {
             user.setIsPublic(request.isPublic());
         }

@@ -9,7 +9,10 @@ public record AgentProfile(
         Integer age,
         Integer gender,
         String occupation,
-        String interestsJson
+        String interestsJson,
+        String favoriteGenres,
+        String dislikedGenres,
+        String email
 ) {
 
     public static AgentProfile from(Agent agent) {
@@ -20,7 +23,10 @@ public record AgentProfile(
                 agent.getAge(),
                 agent.getGender(),
                 agent.getOccupation(),
-                agent.getInterestsJson()
+                agent.getInterestsJson(),
+                agent.getFavoriteGenres(),
+                agent.getDislikedGenres(),
+                agent.getEmail()
         );
     }
 }

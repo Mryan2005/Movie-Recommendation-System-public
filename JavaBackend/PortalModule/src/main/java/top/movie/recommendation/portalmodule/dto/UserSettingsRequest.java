@@ -42,6 +42,9 @@ public record UserSettingsRequest(
         @Size(max = 500, message = "喜欢的电影题材过长")
         String favoriteGenres,
 
+        @Size(max = 500, message = "不喜欢的电影题材过长")
+        String dislikedGenres,
+
         Boolean isPublic,
 
         Boolean useForRecommendation

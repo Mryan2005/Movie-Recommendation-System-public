@@ -174,7 +174,8 @@ class AgentApiClient:
                              occupation: str = None,
                              interests_json: str = None,
                              favorite_genres: str = None,
-                             email: str = None) -> dict:
+                             email: str = None,
+                             disliked_genres: str = None) -> dict:
         """Update agent profile on the backend. Only non-None fields are sent."""
         body = {}
         if nickname is not None:
@@ -191,6 +192,8 @@ class AgentApiClient:
             body["favoriteGenres"] = favorite_genres
         if email is not None:
             body["email"] = email
+        if disliked_genres is not None:
+            body["dislikedGenres"] = disliked_genres
 
         response = self.session.put(
             self._url("/api/agent/profile"),

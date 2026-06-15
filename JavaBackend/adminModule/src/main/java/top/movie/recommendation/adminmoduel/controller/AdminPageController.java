@@ -18,11 +18,13 @@ import top.movie.recommendation.adminmoduel.dto.AdminOverviewResponse;
 import top.movie.recommendation.adminmoduel.dto.OverviewChartItem;
 import top.movie.recommendation.adminmoduel.entity.Actor;
 import top.movie.recommendation.adminmoduel.entity.Admin;
+import top.movie.recommendation.adminmoduel.entity.ContentFeedback;
 import top.movie.recommendation.adminmoduel.entity.AdminRole;
 import top.movie.recommendation.adminmoduel.entity.AnimeCharacter;
 import top.movie.recommendation.adminmoduel.entity.Movie;
 import top.movie.recommendation.adminmoduel.entity.User;
 import top.movie.recommendation.adminmoduel.service.AdminCommunityService;
+import top.movie.recommendation.adminmoduel.service.AdminFeedbackService;
 import top.movie.recommendation.adminmoduel.service.AdminActorService;
 import top.movie.recommendation.adminmoduel.service.AdminAnimeCharacterService;
 import top.movie.recommendation.adminmoduel.service.AdminMovieService;
@@ -42,6 +44,7 @@ public class AdminPageController {
     private final AdminActorService adminActorService;
     private final AdminAnimeCharacterService adminAnimeCharacterService;
     private final AdminCommunityService adminCommunityService;
+    private final AdminFeedbackService adminFeedbackService;
 
     public AdminPageController(AdminService adminService,
                                AdminOverviewService adminOverviewService,
@@ -49,7 +52,8 @@ public class AdminPageController {
                                AdminUserService adminUserService,
                                AdminActorService adminActorService,
                                AdminAnimeCharacterService adminAnimeCharacterService,
-                               AdminCommunityService adminCommunityService) {
+                               AdminCommunityService adminCommunityService,
+                               AdminFeedbackService adminFeedbackService) {
         this.adminService = adminService;
         this.adminOverviewService = adminOverviewService;
         this.adminMovieService = adminMovieService;
@@ -57,6 +61,7 @@ public class AdminPageController {
         this.adminActorService = adminActorService;
         this.adminAnimeCharacterService = adminAnimeCharacterService;
         this.adminCommunityService = adminCommunityService;
+        this.adminFeedbackService = adminFeedbackService;
     }
 
     @GetMapping("/login")
@@ -1064,6 +1069,44 @@ public class AdminPageController {
         }
         redirectAttributes.addFlashAttribute("successMessage", "删除管理员成功");
         return "redirect:/admin/admins";
+    }
+
+    @GetMapping("/feedback")
+    public String feedback(@RequestParam(value = "tab", defaultValue = "pending") String tab,
+                          @RequestParam(value = "page", defaultValue = "1") int page,
+                          @RequestParam(value = "size", defaultValue = "20") int size,
+                          Model model, HttpSession session) {
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        String activeNav = "resolved".equals(tab) ? "feedback-resolved" : "feedback-pending";
+        applyAdminContext(model, session, activeNav);
+        int status = "resolved".equals(tab) ? 1 : 0;
+        model.addAttribute("feedbacks", adminFeedbackService.getFeedbacksByStatus(status, page, size));
+        model.addAttribute("totalCount", adminFeedbackService.countByStatus(status));
+        model.addAttribute("totalPages", Math.max(1, (int) Math.ceil((double) adminFeedbackService.countByStatus(status) / size)));
+        model.addAttribute("currentPage", page);
+        model.addAttribute("pageSize", size);
+        model.addAttribute("tab", tab);
+        return "admin/feedback";
+    }
+
+    @PostMapping("/feedback/{id}/resolve")
+    public String resolveFeedback(@PathVariable("id") Integer id,
+                                  HttpSession session,
+                                  RedirectAttributes redirectAttributes) {
+        String redirect = guardAccess(session, AdminService.ROLE_CONTENT_ADMIN);
+        if (redirect != null) {
+            return redirect;
+        }
+        Integer adminId = getAdminId(session);
+        if (!adminFeedbackService.resolveFeedback(id, adminId)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "标记已解决失败");
+        } else {
+            redirectAttributes.addFlashAttribute("successMessage", "已标记为已解决");
+        }
+        return "redirect:/admin/feedback?tab=pending";
     }
 
     private void applyAdminContext(Model model, HttpSession session, String activeNav) {

@@ -43,9 +43,10 @@ PERSONA_DESCRIPTIONS = {
 # ---- Custom Agent Dialog ----
 
 ALL_INTERESTS = [
-    "科幻", "悬疑", "动作", "惊悚", "犯罪", "喜剧", "爱情", "剧情",
-    "纪录片", "奇幻", "冒险", "动漫", "二次元", "家庭", "战争", "历史",
-    "武侠", "古装", "都市", "青春", "恐怖", "音乐", "体育",
+    "动作", "冒险", "奇幻", "科幻", "悬疑", "推理", "恐怖", "惊悚",
+    "战争", "历史", "犯罪", "校园", "青春", "职场", "日常", "音乐",
+    "体育", "浪漫", "喜剧", "治愈", "爱情", "剧情", "纪录片", "动漫",
+    "二次元", "家庭", "武侠", "古装", "都市",
 ]
 
 COMMON_OCCUPATIONS = [
@@ -71,8 +72,8 @@ class CustomAgentDialog(QDialog):
             self.setWindowTitle(f"✏️ 编辑 Agent #{self.edit_agent_id}")
         else:
             self.setWindowTitle("✏️ 自定义 Agent")
-        self.resize(520, 580)
-        self.setMinimumSize(420, 460)
+        self.resize(600, 750)
+        self.setMinimumSize(480, 600)
         self._setup_ui(agent_data)
         self._apply_styles()
 
@@ -139,8 +140,8 @@ class CustomAgentDialog(QDialog):
 
         layout.addWidget(basic_group)
 
-        # --- Interests ---
-        interest_group = QGroupBox("兴趣标签（勾选即可，最多6个）")
+        # --- Interests (喜欢的电影题材) ---
+        interest_group = QGroupBox("喜欢的电影题材（勾选即可）")
         interest_layout = QVBoxLayout(interest_group)
 
         # Quick buttons for common interests
@@ -186,10 +187,6 @@ class CustomAgentDialog(QDialog):
 
         interest_layout.addLayout(check_grid)
 
-        # 创建模式下初始化同步兴趣→题材；编辑模式保留已有值
-        if not self.edit_mode:
-            self._sync_genres_from_interests()
-
         custom_interest_layout = QHBoxLayout()
         self.custom_interest_edit = QLineEdit()
         self.custom_interest_edit.setPlaceholderText("输入自定义兴趣标签...")
@@ -201,14 +198,61 @@ class CustomAgentDialog(QDialog):
 
         layout.addWidget(interest_group)
 
-        # --- Favorite genres ---
-        genres_group = QGroupBox("喜欢的电影题材")
-        genres_layout = QVBoxLayout(genres_group)
-        default_genres = agent_data.get("favorite_genres", "") if agent_data else ""
-        self.genres_edit = QLineEdit(default_genres)
-        self.genres_edit.setPlaceholderText("如：科幻、悬疑、喜剧…（顿号或逗号分隔）")
-        genres_layout.addWidget(self.genres_edit)
-        layout.addWidget(genres_group)
+        # Hidden field to store favorite_genres value
+        self.genres_edit = QLineEdit()
+        self.genres_edit.setVisible(False)
+        if not self.edit_mode:
+            self._sync_genres_from_interests()
+        elif agent_data:
+            self.genres_edit.setText(agent_data.get("favorite_genres", ""))
+
+        # --- Disliked genres ---
+        disliked_group = QGroupBox("不喜欢的电影题材（勾选即可）")
+        disliked_layout = QVBoxLayout(disliked_group)
+
+        # Parse pre-filled disliked genres
+        prefill_disliked = []
+        if agent_data:
+            raw = agent_data.get("disliked_genres", "")
+            if raw:
+                prefill_disliked = [g.strip() for g in raw.replace(',', '、').split('、') if g.strip()]
+
+        self.disliked_genres_edit = QLineEdit()
+        self.disliked_genres_edit.setVisible(False)  # hidden, stores the computed value
+
+        self.dislike_checks = {}
+        dcheck_grid = QVBoxLayout()
+        drow_widgets = []
+        for i, name in enumerate(ALL_INTERESTS):
+            cb = QCheckBox(name)
+            if name in prefill_disliked:
+                cb.setChecked(True)
+            cb.stateChanged.connect(self._sync_disliked_genres_from_checks)
+            self.dislike_checks[name] = cb
+            if i % 4 == 0:
+                drow_layout = QHBoxLayout()
+                drow_widgets.append(drow_layout)
+            drow_layout.addWidget(cb)
+
+        for rl in drow_widgets:
+            rl.addStretch()
+            dcheck_grid.addLayout(rl)
+
+        # Add custom disliked items not in the standard list
+        for name in prefill_disliked:
+            if name not in self.dislike_checks:
+                cb = QCheckBox(name)
+                cb.setChecked(True)
+                cb.stateChanged.connect(self._sync_disliked_genres_from_checks)
+                self.dislike_checks[name] = cb
+                if drow_widgets:
+                    last_rl = drow_widgets[-1]
+                    last_rl.takeAt(last_rl.count() - 1)
+                    last_rl.addWidget(cb)
+                    last_rl.addStretch()
+
+        disliked_layout.addLayout(dcheck_grid)
+        layout.addWidget(disliked_group)
 
         # --- Buttons ---
         btn_layout = QHBoxLayout()
@@ -262,6 +306,33 @@ class CustomAgentDialog(QDialog):
         """勾选兴趣时同步更新 favorite_genres 字段（、分隔）"""
         selected = self._get_selected_interests()
         self.genres_edit.setText('、'.join(selected))
+        # 取消不喜欢的题材中已勾选为喜欢的
+        for name in selected:
+            if name in self.dislike_checks and self.dislike_checks[name].isChecked():
+                self.dislike_checks[name].blockSignals(True)
+                self.dislike_checks[name].setChecked(False)
+                self.dislike_checks[name].blockSignals(False)
+        self._sync_disliked_genres_from_checks()
+
+    def _get_selected_dislikes(self) -> list[str]:
+        return [name for name, cb in self.dislike_checks.items() if cb.isChecked()]
+
+    def _sync_disliked_genres_from_checks(self):
+        """勾选不喜欢的题材时同步更新 disliked_genres 字段"""
+        selected = self._get_selected_dislikes()
+        self.disliked_genres_edit.setText('、'.join(selected))
+        # 取消喜欢的题材中已勾选为不喜欢的
+        for name in selected:
+            if name in self.interest_checks and self.interest_checks[name].isChecked():
+                self.interest_checks[name].blockSignals(True)
+                self.interest_checks[name].setChecked(False)
+                self.interest_checks[name].blockSignals(False)
+        self._sync_genres_from_interests_silent()
+
+    def _sync_genres_from_interests_silent(self):
+        """静默同步，不触发互斥逻辑"""
+        selected = self._get_selected_interests()
+        self.genres_edit.setText('、'.join(selected))
 
     def _get_form_data(self) -> dict:
         import json
@@ -275,6 +346,7 @@ class CustomAgentDialog(QDialog):
             "interests_json": json.dumps(interests, ensure_ascii=False),
             "interests": interests,
             "favorite_genres": self.genres_edit.text().strip(),
+            "disliked_genres": self.disliked_genres_edit.text().strip(),
             "email": self.email_edit.text().strip(),
         }
 
@@ -297,6 +369,7 @@ class CustomAgentDialog(QDialog):
                     occupation=data["occupation"],
                     interests_json=data["interests_json"],
                     favorite_genres=data["favorite_genres"],
+                    disliked_genres=data.get("disliked_genres", ""),
                     email=data.get("email", ""),
                 )
                 if updated:
@@ -326,6 +399,7 @@ class CustomAgentDialog(QDialog):
                     interests_json=data["interests_json"],
                     favorite_genres=data["favorite_genres"],
                     email=data.get("email", ""),
+                    disliked_genres=data.get("disliked_genres", ""),
                 )
                 QMessageBox.information(
                     self, "创建成功",
@@ -1128,6 +1202,7 @@ class SimulationWindow(QMainWindow):
 
 ⭐ 兴趣标签: {', '.join(interests) if interests else '—'}
 🎬 喜欢的电影题材: {agent.get('favorite_genres', '—') or '—'}
+🚫 不喜欢的电影题材: {agent.get('disliked_genres', '—') or '—'}
 
 📊 统计:
   • 已提交评论: {review_count} 条

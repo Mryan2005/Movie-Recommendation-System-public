@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理后台 - 纠错反馈</title>
+  <link rel="stylesheet" th:href="@{/admin/layui/layui.css}">
+  <link rel="stylesheet" th:href="@{/admin/styles.css}">
+</head>
+<body class="layui-layout-body">
+<div class="layui-layout layui-layout-admin">
+  <div th:replace="~{admin/fragments :: header(${activeNav}, ${adminUsername})}"></div>
+  <div th:replace="~{admin/fragments :: sidebar(${activeNav})}"></div>
+
+  <div class="layui-body">
+    <div class="admin-content">
+      <h2 style="margin-top:0;">纠错反馈</h2>
+
+      <div th:if="${successMessage}" class="layui-alert layui-alert-success" th:text="${successMessage}" style="margin-bottom:16px;"></div>
+      <div th:if="${errorMessage}" class="layui-alert layui-alert-danger" th:text="${errorMessage}" style="margin-bottom:16px;"></div>
+
+      <!-- Tab switcher -->
+      <div style="margin-bottom:16px;">
+        <a th:href="@{/admin/feedback(tab=pending)}"
+           th:class="${tab == 'pending' ? 'layui-btn layui-btn-normal' : 'layui-btn layui-btn-primary'}">待办</a>
+        <a th:href="@{/admin/feedback(tab=resolved)}"
+           th:class="${tab == 'resolved' ? 'layui-btn layui-btn-normal' : 'layui-btn layui-btn-primary'}">已完成</a>
+      </div>
+
+      <div class="layui-card admin-card">
+        <div class="layui-card-header">
+          <span th:text="${tab == 'resolved' ? '已完成反馈' : '待办反馈'}"></span>
+          <span class="admin-count-badge" th:text="${totalCount}" style="margin-left:8px;"></span>
+        </div>
+        <div class="layui-card-body">
+          <table class="layui-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>用户</th>
+                <th>目标类型</th>
+                <th>目标名称</th>
+                <th>纠错内容</th>
+                <th>提交时间</th>
+                <th th:if="${tab == 'resolved'}">处理时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:if="${#lists.isEmpty(feedbacks)}">
+                <td colspan="8" style="text-align:center;color:#999;">
+                  <span th:text="${tab == 'resolved' ? '暂无已完成的反馈' : '暂无待办反馈'}"></span>
+                </td>
+              </tr>
+              <tr th:each="fb : ${feedbacks}">
+                <td th:text="${fb.id}">1</td>
+                <td>
+                  <span th:if="${fb.nickname}" th:text="${fb.nickname}">昵称</span>
+                  <span th:unless="${fb.nickname}" th:text="${fb.username ?: '用户' + fb.userId}">用户</span>
+                </td>
+                <td>
+                  <span th:if="${fb.targetType == 'movie'}" class="admin-tag admin-tag-movie">影视</span>
+                  <span th:if="${fb.targetType == 'actor'}" class="admin-tag admin-tag-actor">演员</span>
+                  <span th:if="${fb.targetType == 'character'}" class="admin-tag admin-tag-character">角色</span>
+                </td>
+                <td th:text="${fb.targetName}">目标名称</td>
+                <td style="max-width:300px;word-break:break-all;" th:text="${fb.content}">纠错内容</td>
+                <td th:text="${#temporals.format(fb.createdAt, 'yyyy-MM-dd HH:mm')}">2026-06-15 12:00</td>
+                <td th:if="${tab == 'resolved'}" th:text="${fb.resolvedAt != null ? #temporals.format(fb.resolvedAt, 'yyyy-MM-dd HH:mm') : '-'}">2026-06-15 12:00</td>
+                <td>
+                  <form th:if="${tab == 'pending'}" th:action="@{/admin/feedback/{id}/resolve(id=${fb.id})}" method="post" style="display:inline;">
+                    <button type="submit" class="layui-btn layui-btn-xs layui-btn-normal">标记已解决</button>
+                  </form>
+                  <span th:if="${tab == 'resolved'}" style="color:#52c41a;">✓ 已解决</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <!-- Pagination -->
+          <div th:if="${totalPages > 1}" class="admin-pagination">
+            <a th:href="@{/admin/feedback(tab=${tab}, page=1, size=${pageSize})}" class="layui-btn layui-btn-xs layui-btn-primary">首页</a>
+            <a th:if="${currentPage > 1}"
+               th:href="@{/admin/feedback(tab=${tab}, page=${currentPage - 1}, size=${pageSize})}"
+               class="layui-btn layui-btn-xs layui-btn-primary">上一页</a>
+            <span style="margin:0 8px;font-size:13px;">
+              第 <span th:text="${currentPage}">1</span> / <span th:text="${totalPages}">1</span> 页
+            </span>
+            <a th:if="${currentPage < totalPages}"
+               th:href="@{/admin/feedback(tab=${tab}, page=${currentPage + 1}, size=${pageSize})}"
+               class="layui-btn layui-btn-xs layui-btn-primary">下一页</a>
+            <a th:href="@{/admin/feedback(tab=${tab}, page=${totalPages}, size=${pageSize})}" class="layui-btn layui-btn-xs layui-btn-primary">末页</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div th:replace="~{admin/fragments :: footer}"></div>
+</div>
+</body>
+</html>

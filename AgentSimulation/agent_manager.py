@@ -157,7 +157,8 @@ class AgentManager:
                                  password: str, age: int, gender: int,
                                  occupation: str, interests_json: str,
                                  favorite_genres: str = "",
-                                 email: str = None) -> int:
+                                 email: str = None,
+                                 disliked_genres: str = "") -> int:
         """Create a single agent with exact custom attributes.
 
         Registers on the backend and saves to local DB.
@@ -189,6 +190,7 @@ class AgentManager:
             token=token,
             favorite_genres=favorite_genres,
             email=email or f"{username}@example.com",
+            disliked_genres=disliked_genres,
         )
         msg = f"[OK] Custom agent #{agent_id}: {username} ({nickname})"
         self.log_queue.put(msg)
@@ -307,6 +309,7 @@ class AgentManager:
                 occupation=agent.get("occupation"),
                 interests_json=agent.get("interests_json"),
                 favorite_genres=fg,
+                disliked_genres=agent.get("disliked_genres"),
                 email=agent.get("email"),
             )
             self.log_queue.put(
