@@ -50,6 +50,18 @@
           </dl>
         </li>
         <li class="layui-nav-item layui-nav-itemed"
+            th:if="${#lists.contains(adminRoles, '超级管理员') or #lists.contains(adminRoles, '系统管理员') or #lists.contains(adminRoles, '内容管理员')}">
+          <a href="javascript:;">纠错反馈</a>
+          <dl class="layui-nav-child">
+            <dd th:classappend="${activeNav == 'feedback-pending'} ? 'layui-this' : ''">
+              <a th:href="@{/admin/feedback(tab=pending)}">待处理</a>
+            </dd>
+            <dd th:classappend="${activeNav == 'feedback-resolved'} ? 'layui-this' : ''">
+              <a th:href="@{/admin/feedback(tab=resolved)}">已处理</a>
+            </dd>
+          </dl>
+        </li>
+        <li class="layui-nav-item layui-nav-itemed"
             th:if="${#lists.contains(adminRoles, '超级管理员') or #lists.contains(adminRoles, '系统管理员') or #lists.contains(adminRoles, '社区管理员')}">
           <a href="javascript:;">社区管理</a>
           <dl class="layui-nav-child">

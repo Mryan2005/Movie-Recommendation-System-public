@@ -252,3 +252,9 @@ const requestRecommend = (path) =>
 
 export const getRecommendations = (userId, topK = 20, type = '') =>
   requestRecommend(`/api/recommendations?userId=${userId}&topK=${topK}${type ? `&type=${encodeURIComponent(type)}` : ''}`)
+
+export const submitFeedback = (token, payload) =>
+  requestWithAuth('/api/feedback', token, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })

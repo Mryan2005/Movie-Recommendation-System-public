@@ -159,3 +159,40 @@ body {
   font-size: 13px;
   text-align: center;
 }
+
+.admin-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.admin-tag-movie {
+  background: #e6f7ff;
+  color: #1890ff;
+}
+.admin-tag-actor {
+  background: #fff7e6;
+  color: #fa8c16;
+}
+.admin-tag-character {
+  background: #f6ffed;
+  color: #52c41a;
+}
+
+.admin-count-badge {
+  background: rgba(15, 23, 42, 0.08);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.admin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 16px;
+}
