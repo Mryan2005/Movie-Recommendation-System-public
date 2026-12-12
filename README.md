@@ -381,6 +381,8 @@ Movie-Recommendation-System/
 │
 ├── NodejsFrontend/                    # Vue 3 前端
 │   └── src/
+│       ├── components/                # 通用弹窗、纠错表单和个人中心组件
+│       ├── composables/               # 跨页面的交互和状态逻辑
 │       ├── router/                    # 路由配置
 │       ├── services/                  # API 调用
 │       ├── stores/                    # 状态管理
@@ -396,24 +398,28 @@ Movie-Recommendation-System/
 │   └── deepfm_model.pth               # 训练好的模型权重
 │
 ├── AgentSimulation/                   # 虚拟用户模拟器
-│   ├── main.py                        # GUI 入口
+│   ├── main.py                        # GUI 入口和主窗口
+│   ├── dialogs.py                     # 自定义用户与人设管理
+│   ├── simulation.py                  # 影片抽样和模拟任务调度
 │   ├── agent_manager.py               # Agent 生命周期
 │   ├── api_client.py                  # HTTP 客户端
 │   ├── deepseek_client.py             # DeepSeek 影评生成
 │   ├── db.py                          # SQLite 本地存储
 │   └── models.py                      # 数据类定义
 │
-├── prisma/                            # 数据库 Schema
+├── prisma/prisma/                     # 数据库 Schema
 │   ├── schema.prisma                  # 完整数据模型
 │   └── migrations/                    # 迁移文件
 │
-├── docs/                              # 文档
-│   ├── api.md                         # API 接口文档
-│   ├── 系统文档.md                     # 系统设计文档
-│   └── 系统测试.md                     # 测试文档
-│
-└── sqls/                              # SQL 建表语句（MyBatis 参考）
+└── docs/                              # 文档
+    ├── api.md                         # API 接口文档
+    ├── 系统文档.md                     # 系统设计文档
+    └── 系统测试.md                     # 测试文档
 ```
+
+## 回归测试
+
+[系统测试文档](docs/系统测试.md#本地回归测试) 提供前端、Java 和模拟器测试命令，以及使用独立测试库运行集成测试的说明。
 
 ## 常见问题
 
