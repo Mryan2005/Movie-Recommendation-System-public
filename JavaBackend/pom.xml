@@ -26,6 +26,14 @@
     <!-- 【魔法关键 1】必须声明为 pom 类型 -->
     <packaging>pom</packaging>
 
+    <licenses>
+        <license>
+            <name>GNU General Public License v3.0 only</name>
+            <url>https://www.gnu.org/licenses/gpl-3.0.html</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
     <!-- 【留给未来】等你创建了子模块，这里会自动生成 <modules> 标签 -->
 
     <properties>
