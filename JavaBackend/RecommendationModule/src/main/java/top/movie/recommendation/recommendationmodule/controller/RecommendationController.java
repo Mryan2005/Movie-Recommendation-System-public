@@ -1,8 +1,9 @@
 package top.movie.recommendation.recommendationmodule.controller;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import top.movie.recommendation.recommendationmodule.dto.ApiResponse;
 import top.movie.recommendation.recommendationmodule.service.RecommendationService;
 
@@ -15,8 +16,6 @@ import java.util.Map;
 @RequestMapping("/api")
 public class RecommendationController {
 
-    private static final Logger log = LoggerFactory.getLogger(RecommendationController.class);
-
     private final RecommendationService recommendationService;
 
     public RecommendationController(RecommendationService recommendationService) {
@@ -27,7 +26,8 @@ public class RecommendationController {
      * 获取个性化推荐.
      *
      * @param userId 用户 ID
-     * @param topK   Top-K 数量（默认 20）
+     * @param topK   推荐数量，必须为正数，默认 20
+     * @param type   可选电影类型
      */
     @GetMapping("/recommendations")
     public ApiResponse<Map<String, Object>> getRecommendations(
@@ -35,7 +35,9 @@ public class RecommendationController {
             @RequestParam(defaultValue = "20") int topK,
             @RequestParam(required = false) String type
     ) {
-        log.info("Recommendation request: userId={}, topK={}, type={}", userId, topK, type);
+        if (topK <= 0) {
+            return ApiResponse.error(400, "topK must be positive");
+        }
         Map<String, Object> result = recommendationService.getRecommendations(userId, topK, type);
 
         if (result.containsKey("error")) {
