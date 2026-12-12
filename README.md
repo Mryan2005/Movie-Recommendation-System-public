@@ -75,7 +75,7 @@
 ### 推荐模型 (Python)
 
 - **Python 3.10+**（推荐 3.11）
-- **PyTorch 2.0+**（如需 GPU 训练，安装 CUDA 版本）
+- **PyTorch 2.4+**（如需 GPU 训练，安装 CUDA 版本）
 - 其余依赖见 [`requirements-all.txt`](requirements-all.txt)
 
 ### Agent 模拟器 (Python)
@@ -114,6 +114,7 @@ pip install -r requirements-all.txt
 | `SPRING_DATASOURCE_URL` | 可选的 JDBC 地址，默认连接本机 3306 端口的 `movie_demo` |
 | `ADMIN_JWT_SECRET` | 管理后台的签名密钥 |
 | `AUTH_JWT_SECRET`、`AGENT_JWT_SECRET` | 用户与模拟器的签名密钥，留空时服务会生成临时密钥，重启后旧令牌失效 |
+| `RECOMMENDATION_MODEL_DIR` | 可选，指向包含匹配的模型和特征规格的私有导出目录，留空时使用内置模型 |
 | `DEEPSEEK_API_KEY` | 使用 DeepSeek 功能时设置 |
 | `DB_HOST`、`DB_PORT`、`DB_NAME`、`DB_USER`、`DB_PASSWORD` | Python 训练、测试和标签脚本使用的 MySQL 连接参数，账号与密码可沿用上面的 Spring 变量 |
 
@@ -146,7 +147,7 @@ cd JavaBackend/PortalModule
 mvn spring-boot:run
 ```
 
-> **注意**：RecommendationModule 需要 `deepfm_traced.pt` 和 `feature_spec.json` 在 classpath 中才能正常启动。训练脚本会自动生成这两个文件。
+> 推荐服务默认读取内置的 `deepfm_traced.pt` 和 `feature_spec.json`。部署重训模型时，可通过 `RECOMMENDATION_MODEL_DIR` 指定外部目录。
 
 ### 5. 启动前端
 
@@ -160,26 +161,17 @@ npm run dev
 
 ### 6. 训练推荐模型（可选，离线操作）
 
+先在运行环境中配置数据库变量。以下命令将训练与部署文件分别写入不同目录。
+
 ```bash
 cd DeepCTR-PyTorch-model
-
-# 安装依赖（如已执行步骤2则可跳过）
-pip install -r ../requirements-all.txt
-
-# 训练并导出模型
-python export_and_train.py --epochs 20
-
-# 导出 TorchScript
-python export_torchscript.py
-
-# 测试模型效果
-python test_model.py --model deepfm_model.pth --topk 20
+python -m pip install -r requirements.txt
+python export_and_train.py --epochs 20 --output-dir runs/v1
+python test_model.py --model runs/v1/deepfm_model.pth --topk 20
+python export_torchscript.py --model runs/v1/deepfm_model.pth --output-dir runs/v1/serving
 ```
 
-训练完成后，将生成的 `deepfm_traced.pt` 和 `feature_spec.json` 复制到：
-```
-JavaBackend/RecommendationModule/src/main/resources/python/
-```
+将推荐服务的 `RECOMMENDATION_MODEL_DIR` 设置为 `runs/v1/serving` 的绝对路径并重启。规格文件包含训练词表，真实数据训练的产物应保留在私有目录。详见[训练、评估与部署](DeepCTR-PyTorch-model/README.md)。
 
 ## 模块说明
 
@@ -202,7 +194,7 @@ JavaBackend/RecommendationModule/src/main/resources/python/
 推荐引擎，独立部署：
 | 接口 | 说明 |
 |------|------|
-| `GET /api/recommendations?userId=N&topK=20&type=电影` | 个性化推荐 |
+| `GET /api/recommendations?userId=1&topK=20&type=电影` | 个性化推荐 |
 | `GET /api/health` | 模型健康检查 |
 
 ### adminModule (8080)
@@ -234,7 +226,7 @@ Vue 3 单页应用，主要页面：
 ```
 export_and_train.py    → 从 MySQL 提取特征 → 训练 DeepFM → 导出 .pth + feature_spec.json
 export_torchscript.py  → .pth 转 TorchScript → deepfm_traced.pt
-test_model.py          → 评估 MAE/RMSE/Precision@K/HitRate@K
+test_model.py          → 评估 MAE、RMSE、Precision、HitRate、Recall 和 NDCG
 ```
 
 ### AgentSimulation
@@ -292,8 +284,8 @@ Authorization: Bearer <token>
 | 场景 | 策略 |
 |------|------|
 | 用户未登录 | 随机推荐（按类型过滤） |
-| 用户关闭推荐 | 全随机推荐 |
-| 系统无训练数据 | 全随机推荐 |
+| 用户关闭推荐 | 按请求类型随机推荐 |
+| 系统没有可用评分或评论 | 按请求类型随机推荐 |
 | 正常模式 | DeepFM 模型推理 |
 | 新用户（数据少） | 依赖 genre_match_score 信号 |
 
@@ -312,7 +304,7 @@ Authorization: Bearer <token>
   export_torchscript.py 导出 .pt
        │
        ▼
-  复制到 RecommendationModule/resources
+  指定 RECOMMENDATION_MODEL_DIR
        │
        ▼
   重启 RecommendationModule 生效
@@ -394,8 +386,8 @@ Movie-Recommendation-System/
 │   ├── export_torchscript.py          # TorchScript 导出
 │   ├── test_model.py                  # 模型评估
 │   ├── train.py                       # 通用训练脚本
-│   ├── feature_spec.json              # 特征编码规范
-│   └── deepfm_model.pth               # 训练好的模型权重
+│   ├── recommender/                   # 样本划分、特征、训练、评估与模型导出
+│   └── tests/                         # 合成数据与模型回归测试
 │
 ├── AgentSimulation/                   # 虚拟用户模拟器
 │   ├── main.py                        # GUI 入口和主窗口
@@ -427,10 +419,10 @@ Movie-Recommendation-System/
 确认 MySQL 服务已启动，并检查启动环境中的 `SPRING_DATASOURCE_*` 变量是否正确。
 
 ### Q: RecommendationModule 启动报 "deepfm_traced.pt not found"？
-需要先运行 `DeepCTR-PyTorch-model` 目录下的训练和导出脚本，然后将生成的 `.pt` 文件复制到 `RecommendationModule/src/main/resources/python/`。
+检查 `RECOMMENDATION_MODEL_DIR` 中是否同时存在导出的 `deepfm_traced.pt` 和 `feature_spec.json`，且来自同一次导出。若使用内置模型，请取消外部目录配置并检查构建资源。
 
 ### Q: 推荐结果总是相同的？
-推荐模块在 Top(K×3) 中随机采样，每次刷新会得到不同结果。如果数据量少，随机采样池小，可能出现重复。这是设计如此，可通过增加候选池大小调整。
+推荐模块在预测分最高的 3K 部候选中随机抽取 K 部。不同请求可能抽到相同影片，候选较少时尤其常见。
 
 ### Q: 如何切换推荐模型的类型过滤？
 调用推荐 API 时传入 `type` 参数：`电影` / `电视剧` / `动画`。首页三栏推荐分别使用这三种类型。

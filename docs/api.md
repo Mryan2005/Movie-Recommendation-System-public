@@ -599,6 +599,43 @@ JWT 为无状态认证，服务端不保存会话；前端收到成功响应后�
 }
 ```
 
+## RecommendationModule 接口
+
+推荐引擎默认监听 `http://localhost:8082`。以下接口沿用统一响应体。业务失败时需查看 `success` 和 `code`，例如非正的 `topK` 会得到 HTTP 200 和业务码 400。
+
+### 获取推荐
+
+`GET /api/recommendations?userId=1&topK=8&type=电影`
+
+| 参数 | 约束 |
+|---|---|
+| `userId` | 必填整数。找不到用户、用户已注销或关闭个性化时按类型随机推荐 |
+| `topK` | 可选正整数，默认 20。非正数返回 `topK must be positive` |
+| `type` | 可选。动画优先匹配题材，电视剧排除动画，电影排除前两类。空值不限制类型 |
+
+个性化推荐从最多 200 部未评分、未评论的候选中打分，从前 3K 名中无放回随机抽取最多 K 部。返回顺序可能随刷新变化。候选为空时沿用业务码 500 和 `No candidate movies`。
+
+```json
+{
+  "success": true,
+  "code": 0,
+  "message": "success",
+  "data": {
+    "user_id": 1,
+    "top_k": 1,
+    "recommendations": [
+      {"movie_id": 7, "predicted_rating": 4.12, "title": "示例影片", "movie_tags": "剧情"}
+    ]
+  }
+}
+```
+
+示例按 `topK=1` 展示。没有可用训练历史或用户不适用个性化时，响应内另有 `mode` 字段，取值为 `random`，`user_id` 为 -1，`predicted_rating` 固定为 3.0。
+
+### 模型健康检查
+
+`GET /api/health` 返回模型加载状态。已加载时业务码为 0，服务报告未就绪时为 503。健康检查不验证数据库连接。
+
 # 管理后台 API
 
 默认服务地址：`http://localhost:8080`
