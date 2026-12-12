@@ -1,132 +1,39 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, onMounted } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
-import { getMovie, getUserPreferences, updateFavoriteMovies, listMovieListItems, addMovieListItem, submitFeedback } from '../services/authApi'
+import ContentFeedback from '../components/ContentFeedback.vue'
+import { useDetailResize } from '../composables/useDetailResize'
+import { useFavorites } from '../composables/useFavorites'
+import { useMoviePlaylists } from '../composables/useMoviePlaylists'
+import { getMovie } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
-import { proxyImage } from '../utils/profileMapping'
+import { buildMovieDetail } from '../utils/profileMapping'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 
-const createThumb = (label, color = '#1e3a8a') =>
-  `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='200'><rect width='100%' height='100%' rx='10' fill='${color}'/><text x='50%' y='52%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='16' font-family='Inter, sans-serif'>${label}</text></svg>`
-  )}`
-
 const movie = ref(null)
 const loading = ref(true)
 const error = ref('')
-const favoriteLoading = ref(false)
-const favoriteMessage = ref('')
-const favoriteError = ref('')
-const isFavorited = ref(false)
 
-const showPlaylistPicker = ref(false)
-const userMovieLists = ref([])
-const playlistLoading = ref(false)
-const playlistMessage = ref('')
-const playlistError = ref('')
-const playlistTimeout = ref(null)
+const { modalStyle, startResize } = useDetailResize()
 
-const comments = ref([
-  { user: 'FilmGeek', rating: 5, text: 'IMAX 体验震撼，配乐和场面全程高能。', time: '1 天前' },
-  { user: 'Aria', rating: 4, text: '叙事更紧凑，想二刷。', time: '3 天前' },
-])
+const {
+  isFavorited, favoriteLoading, favoriteMessage, favoriteError,
+  checkFavoriteStatus, addToFavorites, removeFromFavorites,
+} = useFavorites('movie', movie)
 
-const showFeedbackForm = ref(false)
-const feedbackContent = ref('')
-const feedbackLoading = ref(false)
-const feedbackMessage = ref('')
-const feedbackError = ref('')
-const feedbackTimeout = ref(null)
-
-const toggleFeedbackForm = () => {
-  if (!auth.state.token) {
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  showFeedbackForm.value = !showFeedbackForm.value
-  feedbackContent.value = ''
-  feedbackMessage.value = ''
-  feedbackError.value = ''
-}
-
-const submitFeedbackHandler = async () => {
-  if (!feedbackContent.value.trim()) return
-  if (!movie.value?.id || !auth.state.token) return
-  feedbackLoading.value = true
-  feedbackMessage.value = ''
-  feedbackError.value = ''
-  try {
-    await submitFeedback(auth.state.token, {
-      targetId: movie.value.id,
-      targetType: 'movie',
-      targetName: movie.value.title,
-      content: feedbackContent.value.trim(),
-    })
-    feedbackMessage.value = '感谢您的纠错反馈！'
-    feedbackContent.value = ''
-    if (feedbackTimeout.value) clearTimeout(feedbackTimeout.value)
-    feedbackTimeout.value = setTimeout(() => {
-      showFeedbackForm.value = false
-      feedbackMessage.value = ''
-    }, 2000)
-  } catch (err) {
-    feedbackError.value = err.message || '提交失败，请稍后重试'
-  } finally {
-    feedbackLoading.value = false
-  }
-}
-
-const newComment = ref({ user: '', rating: 5, text: '' })
-
-const submitComment = () => {
-  if (!newComment.value.user || !newComment.value.text) return
-  comments.value.unshift({
-    user: newComment.value.user,
-    rating: newComment.value.rating,
-    text: newComment.value.text,
-    time: '刚刚',
-  })
-  newComment.value = { user: '', rating: 5, text: '' }
-}
+const {
+  showPlaylistPicker, userMovieLists, playlistLoading, playlistMessage, playlistError,
+  loadUserMovieLists, togglePlaylistPicker, addToPlaylist,
+} = useMoviePlaylists(movie)
 
 const starsForRating = (rating) => {
   if (!rating) return ''
   const filled = Math.round(rating / 2)
   return '★'.repeat(filled) + '☆'.repeat(5 - filled)
 }
-
-const buildMovie = (data) => ({
-  id: data.id,
-  title: data.title,
-  originalTitle: data.aka || '',
-  year: data.releasePremiere?.slice(0, 4) || '',
-  duration: data.runtime ? `${data.runtime} 分钟` : '',
-  genres: [data.genre, data.mainType].filter(Boolean),
-  director: data.director || '',
-  rating: null,
-  ratingCount: '',
-  summary: data.synopsis || '暂无简介。',
-  movieTags: data.movieTags || data.movie_tags || '',
-  cast: (data.castList && data.castList.length
-    ? data.castList.map((c) => ({
-        id: c.actorId,
-        name: c.name,
-        role: c.role || '',
-        image: c.imageUrl ? proxyImage(c.imageUrl) : createThumb(c.name, '#1e3a8a'),
-      }))
-    : (data.cast || '').split(/[、/,，]/).map((name) => {
-        name = name.trim()
-        return name ? { id: null, name, role: '', image: createThumb(name, '#1e3a8a') } : null
-      }).filter(Boolean)
-  ),
-  image: data.posterImageUrl ? proxyImage(data.posterImageUrl) : createThumb(data.title),
-  country: data.countryRegion || '',
-  language: data.language || '',
-  releaseDate: data.releasePremiere || '',
-})
 
 const fetchMovie = async () => {
   const id = Number(route.params.id)
@@ -142,7 +49,7 @@ const fetchMovie = async () => {
   favoriteMessage.value = ''
   try {
     const data = await getMovie(id)
-    movie.value = buildMovie(data)
+    movie.value = buildMovieDetail(data)
   } catch (err) {
     error.value = err.message || '加载电影详情失败'
   } finally {
@@ -150,172 +57,28 @@ const fetchMovie = async () => {
   }
 }
 
-const checkFavoriteStatus = async () => {
-  if (!movie.value?.id || !auth.state.token) return
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
-    isFavorited.value = existingIds.includes(movie.value.id)
-  } catch (e) {
-    // silently fail — button defaults to "add" state
-  }
+const comments = ref([
+  { user: 'FilmGeek', rating: 5, text: 'IMAX 体验震撼，配乐和场面全程高能。', time: '1 天前' },
+  { user: 'Aria', rating: 4, text: '叙事更紧凑，想二刷。', time: '3 天前' },
+])
+
+const newComment = ref({ user: '', rating: 5, text: '' })
+
+const submitComment = () => {
+  if (!newComment.value.user || !newComment.value.text) return
+  comments.value.unshift({
+    user: newComment.value.user,
+    rating: newComment.value.rating,
+    text: newComment.value.text,
+    time: '刚刚',
+  })
+  newComment.value = { user: '', rating: 5, text: '' }
 }
-
-const addMovieToFavorites = async () => {
-  if (!movie.value?.id) return
-  if (!auth.state.token) {
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  favoriteLoading.value = true
-  favoriteError.value = ''
-  favoriteMessage.value = ''
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
-    const ids = Array.from(new Set([...existingIds, movie.value.id]))
-    await updateFavoriteMovies(auth.state.token, ids, auth.state.tokenType)
-    isFavorited.value = true
-    favoriteMessage.value = '已标记为看过且喜欢'
-  } catch (err) {
-    favoriteError.value = err.message || '收藏失败，请稍后重试'
-  } finally {
-    favoriteLoading.value = false
-  }
-}
-
-const removeMovieFromFavorites = async () => {
-  if (!movie.value?.id) return
-  if (!auth.state.token) {
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  favoriteLoading.value = true
-  favoriteError.value = ''
-  favoriteMessage.value = ''
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
-    const ids = existingIds.filter((id) => id !== movie.value.id)
-    await updateFavoriteMovies(auth.state.token, ids, auth.state.tokenType)
-    isFavorited.value = false
-    favoriteMessage.value = '已取消喜欢'
-  } catch (err) {
-    favoriteError.value = err.message || '取消收藏失败，请稍后重试'
-  } finally {
-    favoriteLoading.value = false
-  }
-}
-
-const loadUserMovieLists = async () => {
-  if (!auth.state.token) return
-  try {
-    const response = await listMovieListItems(auth.state.token, auth.state.tokenType)
-    userMovieLists.value = response || []
-  } catch (e) {
-    // silently fail — user can still see the button
-  }
-}
-
-const togglePlaylistPicker = () => {
-  showPlaylistPicker.value = !showPlaylistPicker.value
-  if (showPlaylistPicker.value && !userMovieLists.value.length) {
-    loadUserMovieLists()
-  }
-}
-
-const addToPlaylist = async (listId, listName) => {
-  if (!auth.state.token || !movie.value?.id) return
-  playlistLoading.value = true
-  playlistMessage.value = ''
-  playlistError.value = ''
-  try {
-    await addMovieListItem(
-      auth.state.token,
-      { listId, movieId: movie.value.id, note: '' },
-      auth.state.tokenType
-    )
-    const targetList = userMovieLists.value.find((l) => l.id === listId)
-    if (targetList) {
-      if (!targetList.items) targetList.items = []
-      targetList.items.push({ movieId: movie.value.id })
-    }
-    playlistMessage.value = `已添加到「${listName}」`
-    showPlaylistPicker.value = false
-    if (playlistTimeout.value) clearTimeout(playlistTimeout.value)
-    playlistTimeout.value = setTimeout(() => { playlistMessage.value = '' }, 3000)
-  } catch (e) {
-    playlistError.value = e.message || '添加失败'
-  } finally {
-    playlistLoading.value = false
-  }
-}
-
-const DEFAULT_SIZE = { width: 911, height: 568 }
-const MIN_SIZE = { width: 620, height: 360 }
-const MAX_SIZE = { width: 1200, height: 800 }
-
-const modalSize = ref({ ...DEFAULT_SIZE })
-const resizeState = ref({ active: false, startX: 0, startY: 0, startW: 0, startH: 0 })
-
-const clampSize = (w, h) => {
-  const maxW = typeof window !== 'undefined' ? Math.min(MAX_SIZE.width, window.innerWidth - 32) : MAX_SIZE.width
-  const maxH = typeof window !== 'undefined' ? Math.min(MAX_SIZE.height, window.innerHeight - 32) : MAX_SIZE.height
-  return {
-    width: Math.min(Math.max(w, MIN_SIZE.width), Math.max(maxW, MIN_SIZE.width)),
-    height: Math.min(Math.max(h, MIN_SIZE.height), Math.max(maxH, MIN_SIZE.height)),
-  }
-}
-
-const handleResizeMove = (e) => {
-  if (!resizeState.value.active) return
-  const dx = e.clientX - resizeState.value.startX
-  const dy = e.clientY - resizeState.value.startY
-  modalSize.value = clampSize(resizeState.value.startW + dx, resizeState.value.startH + dy)
-}
-
-const stopResizeListeners = () => {
-  if (typeof window === 'undefined') return
-  window.removeEventListener('mousemove', handleResizeMove)
-  window.removeEventListener('mouseup', stopResize)
-}
-
-const stopResize = () => {
-  resizeState.value.active = false
-  stopResizeListeners()
-}
-
-const startResize = (e) => {
-  e.preventDefault()
-  resizeState.value = {
-    active: true,
-    startX: e.clientX,
-    startY: e.clientY,
-    startW: modalSize.value.width,
-    startH: modalSize.value.height,
-  }
-  if (typeof window !== 'undefined') {
-    window.addEventListener('mousemove', handleResizeMove)
-    window.addEventListener('mouseup', stopResize)
-  }
-}
-
-const modalStyle = computed(() => ({
-  width: `${modalSize.value.width}px`,
-  height: `${modalSize.value.height}px`,
-}))
 
 onMounted(async () => {
-  modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
   await fetchMovie()
   loadUserMovieLists()
   checkFavoriteStatus()
-})
-
-onBeforeUnmount(() => {
-  stopResizeListeners()
-  if (playlistTimeout.value) clearTimeout(playlistTimeout.value)
-  if (feedbackTimeout.value) clearTimeout(feedbackTimeout.value)
 })
 
 const close = () => {
@@ -358,7 +121,7 @@ const close = () => {
               class="ghost-btn tiny danger"
               type="button"
               :disabled="favoriteLoading"
-              @click="removeMovieFromFavorites"
+              @click="removeFromFavorites"
             >
               {{ favoriteLoading ? '处理中...' : '取消喜欢' }}
             </button>
@@ -367,7 +130,7 @@ const close = () => {
               class="ghost-btn tiny"
               type="button"
               :disabled="favoriteLoading"
-              @click="addMovieToFavorites"
+              @click="addToFavorites"
             >
               {{ favoriteLoading ? '处理中...' : '看过且喜欢' }}
             </button>
@@ -426,31 +189,7 @@ const close = () => {
             <p class="md-synopsis">{{ movie.summary }}</p>
           </div>
 
-          <div class="md-feedback-section">
-            <button class="ghost-btn tiny" type="button" @click="toggleFeedbackForm">
-              {{ showFeedbackForm ? '取消纠错' : '📝 内容纠错' }}
-            </button>
-            <div v-if="showFeedbackForm" class="md-feedback-form">
-              <textarea
-                v-model="feedbackContent"
-                placeholder="请描述内容中的错误，例如：上映日期有误、导演信息不正确…"
-                class="md-feedback-textarea"
-                rows="3"
-              ></textarea>
-              <div class="md-feedback-actions">
-                <button
-                  class="md-submit-btn"
-                  type="button"
-                  :disabled="feedbackLoading || !feedbackContent.trim()"
-                  @click="submitFeedbackHandler"
-                >
-                  {{ feedbackLoading ? '提交中...' : '提交' }}
-                </button>
-              </div>
-              <p v-if="feedbackMessage" class="alert success" style="margin-top:6px;">{{ feedbackMessage }}</p>
-              <p v-if="feedbackError" class="alert error" style="margin-top:6px;">{{ feedbackError }}</p>
-            </div>
-          </div>
+          <ContentFeedback class="md-feedback-section" type="movie" :item="movie" />
 
           <div v-if="movie.cast?.length" class="md-cast">
             <h4 class="md-section-head">主演</h4>
@@ -904,29 +643,5 @@ const close = () => {
 .md-feedback-section {
   border-top: 1px solid rgba(15, 23, 42, 0.10);
   padding-top: 10px;
-}
-.md-feedback-form {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.md-feedback-textarea {
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(15, 23, 42, 0.15);
-  background: rgba(15, 23, 42, 0.04);
-  color: #1e293b;
-  font-size: 13px;
-  outline: none;
-  resize: vertical;
-  font-family: inherit;
-}
-.md-feedback-textarea::placeholder {
-  color: rgba(15, 23, 42, 0.38);
-}
-.md-feedback-actions {
-  display: flex;
-  gap: 6px;
 }
 </style>

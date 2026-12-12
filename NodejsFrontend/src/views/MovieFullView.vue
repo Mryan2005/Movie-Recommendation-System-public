@@ -1,90 +1,36 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { getMovie, getMovieCharacters, getUserPreferences, updateFavoriteMovies, listMovieListItems, addMovieListItem, createMovieComment, listMovieComments, toggleCommentLike, deleteMovieComment, submitFeedback } from '../services/authApi'
+import { ref, onMounted } from 'vue'
+import { RouterLink, useRouter, useRoute } from 'vue-router'
+import ContentFeedback from '../components/ContentFeedback.vue'
+import { useComments } from '../composables/useComments'
+import { useFavorites } from '../composables/useFavorites'
+import { useMoviePlaylists } from '../composables/useMoviePlaylists'
+import { getMovie, getActor, getMovieCharacters } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
-import { proxyImage } from '../utils/profileMapping'
+import { buildActorWithPosters, buildMovieDetail, createMovieThumb, formatFilmRole, proxyImage } from '../utils/profileMapping'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 
-const createThumb = (label, color = '#1e3a8a') =>
-  `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='200'><rect width='100%' height='100%' rx='10' fill='${color}'/><text x='50%' y='52%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='16' font-family='Inter, sans-serif'>${label}</text></svg>`
-  )}`
-
 const movie = ref(null)
 const loading = ref(true)
 const error = ref('')
-const favoriteLoading = ref(false)
-const favoriteMessage = ref('')
-const favoriteError = ref('')
-const isFavorited = ref(false)
 
-const showPlaylistPicker = ref(false)
-const userMovieLists = ref([])
-const playlistLoading = ref(false)
-const playlistMessage = ref('')
-const playlistError = ref('')
-const playlistTimeout = ref(null)
+const {
+  isFavorited, favoriteLoading, favoriteMessage, favoriteError,
+  checkFavoriteStatus, addToFavorites, removeFromFavorites,
+} = useFavorites('movie', movie)
 
-const showFeedbackForm = ref(false)
-const feedbackContent = ref('')
-const feedbackLoading = ref(false)
-const feedbackMessage = ref('')
-const feedbackError = ref('')
-const feedbackTimeout = ref(null)
+const {
+  showPlaylistPicker, userMovieLists, playlistLoading, playlistMessage, playlistError,
+  loadUserMovieLists, togglePlaylistPicker, addToPlaylist,
+} = useMoviePlaylists(movie)
 
-const comments = ref([])
-const commentsLoading = ref(false)
-const newComment = ref({ rating: 5, text: '' })
-const sortMode = ref('newest')
-
-const loadComments = async (movieId) => {
-  commentsLoading.value = true
-  try {
-    const data = await listMovieComments(movieId, sortMode.value, auth.state.token)
-    comments.value = (data || []).map((c) => ({
-      id: c.id,
-      userId: c.userId,
-      user: c.nickname || c.username || '匿名',
-      rating: c.rating,
-      text: c.content,
-      time: formatTime(c.createdAt),
-      likesCount: c.likesCount || 0,
-      liked: c.likedByCurrentUser || false,
-      emotionTag: c.emotionTag || '',
-      sentiment: c.sentiment || '',
-    }))
-  } catch {
-    comments.value = []
-  } finally {
-    commentsLoading.value = false
-  }
-}
-
-const setSort = (mode) => {
-  sortMode.value = mode
-  if (movie.value) loadComments(movie.value.id)
-}
-
-const toggleLike = async (comment) => {
-  if (!auth.state.token || !movie.value) return
-  try {
-    await toggleCommentLike(auth.state.token, comment.id)
-    await loadComments(movie.value.id)
-  } catch { /* silently fail */ }
-}
-
-const deleteComment = async (comment) => {
-  if (!auth.state.token || !movie.value) return
-  if (!confirm('确定删除该评论吗？')) return
-  try {
-    await deleteMovieComment(auth.state.token, comment.id)
-    await loadComments(movie.value.id)
-  } catch { /* silently fail */ }
-}
+const {
+  comments, commentError, newComment, sortMode, currentUserId,
+  loadComments, setSort, submitComment, toggleLike, deleteComment,
+} = useComments('movie', () => movie.value?.id)
 
 const animeCharacters = ref([])
 const isAnime = (data) => {
@@ -96,8 +42,6 @@ const loadAnimeCharacters = async (movieId) => {
   catch { animeCharacters.value = [] }
 }
 
-const currentUserId = computed(() => auth.state.user?.id)
-
 // ── Actor detail modal ──
 const actorModal = ref(null)
 const actorModalLoading = ref(false)
@@ -108,19 +52,7 @@ const openActorDetail = async (actor) => {
   actorModal.value = null
   try {
     const data = await getActor(actor.id)
-    actorModal.value = {
-      id: data.id,
-      name: data.name,
-      image: data.imageUrl ? proxyImage(data.imageUrl) : createThumb(data.name),
-      bio: data.introduction || '暂无简介。',
-      films: (data.filmList || []).map((f) => ({
-        movieId: f.movieId,
-        title: f.title,
-        year: f.year || '',
-        role: f.role || '',
-        poster: f.posterImageUrl ? proxyImage(f.posterImageUrl) : createThumb(f.title, '#1e3a8a'),
-      })),
-    }
+    actorModal.value = buildActorWithPosters(data, createMovieThumb)
   } catch { actorModal.value = null }
   finally { actorModalLoading.value = false }
 }
@@ -135,109 +67,11 @@ const goToMovie = (movieId) => {
   router.push(`/movie/${movieId}`)
 }
 
-const toggleFeedbackForm = () => {
-  if (!auth.state.token) {
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  showFeedbackForm.value = !showFeedbackForm.value
-  feedbackContent.value = ''
-  feedbackMessage.value = ''
-  feedbackError.value = ''
-}
-
-const submitFeedbackHandler = async () => {
-  if (!feedbackContent.value.trim()) return
-  if (!movie.value?.id || !auth.state.token) return
-  feedbackLoading.value = true
-  feedbackMessage.value = ''
-  feedbackError.value = ''
-  try {
-    await submitFeedback(auth.state.token, {
-      targetId: movie.value.id,
-      targetType: 'movie',
-      targetName: movie.value.title,
-      content: feedbackContent.value.trim(),
-    })
-    feedbackMessage.value = '感谢您的纠错反馈！'
-    feedbackContent.value = ''
-    if (feedbackTimeout.value) clearTimeout(feedbackTimeout.value)
-    feedbackTimeout.value = setTimeout(() => {
-      showFeedbackForm.value = false
-      feedbackMessage.value = ''
-    }, 2000)
-  } catch (err) {
-    feedbackError.value = err.message || '提交失败，请稍后重试'
-  } finally {
-    feedbackLoading.value = false
-  }
-}
-
-const formatTime = (dateStr) => {
-  if (!dateStr) return ''
-  const d = new Date(dateStr)
-  const now = new Date()
-  const diff = now - d
-  const minutes = Math.floor(diff / 60000)
-  if (minutes < 1) return '刚刚'
-  if (minutes < 60) return `${minutes} 分钟前`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours} 小时前`
-  const days = Math.floor(hours / 24)
-  if (days < 30) return `${days} 天前`
-  return d.toLocaleDateString('zh-CN')
-}
-
-const submitComment = async () => {
-  if (!newComment.value.text) return
-  if (!auth.state.token) return
-  try {
-    await createMovieComment(auth.state.token, movie.value.id, {
-      rating: newComment.value.rating,
-      content: newComment.value.text,
-    })
-    newComment.value = { rating: 5, text: '' }
-    await loadComments(movie.value.id)
-  } catch {
-    // silently fail
-  }
-}
-
 const starsForRating = (rating) => {
   if (!rating) return ''
   const filled = Math.round(rating / 2)
   return '★'.repeat(filled) + '☆'.repeat(5 - filled)
 }
-
-const buildMovie = (data) => ({
-  id: data.id,
-  title: data.title,
-  originalTitle: data.aka || '',
-  year: data.releasePremiere?.slice(0, 4) || '',
-  duration: data.runtime ? `${data.runtime} 分钟` : '',
-  genres: [data.genre, data.mainType].filter(Boolean),
-  director: data.director || '',
-  rating: null,
-  ratingCount: '',
-  summary: data.synopsis || '暂无简介。',
-  movieTags: data.movieTags || data.movie_tags || '',
-  cast: (data.castList && data.castList.length
-    ? data.castList.map((c) => ({
-        id: c.actorId,
-        name: c.name,
-        role: c.role || '',
-        image: c.imageUrl ? proxyImage(c.imageUrl) : createThumb(c.name, '#1e3a8a'),
-      }))
-    : (data.cast || '').split(/[、/,，]/).map((name) => {
-        name = name.trim()
-        return name ? { id: null, name, role: '', image: createThumb(name, '#1e3a8a') } : null
-      }).filter(Boolean)
-  ),
-  image: data.posterImageUrl ? proxyImage(data.posterImageUrl) : createThumb(data.title),
-  country: data.countryRegion || '',
-  language: data.language || '',
-  releaseDate: data.releasePremiere || '',
-})
 
 const fetchMovie = async () => {
   const id = Number(route.params.id)
@@ -253,114 +87,13 @@ const fetchMovie = async () => {
   favoriteMessage.value = ''
   try {
     const data = await getMovie(id)
-    movie.value = buildMovie(data)
-    loadComments(id)
+    movie.value = buildMovieDetail(data)
+    loadComments()
     if (isAnime(data)) loadAnimeCharacters(id)
   } catch (err) {
     error.value = err.message || '加载电影详情失败'
   } finally {
     loading.value = false
-  }
-}
-
-const checkFavoriteStatus = async () => {
-  if (!movie.value?.id || !auth.state.token) return
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
-    isFavorited.value = existingIds.includes(movie.value.id)
-  } catch (e) {
-    // silently fail
-  }
-}
-
-const addMovieToFavorites = async () => {
-  if (!movie.value?.id) return
-  if (!auth.state.token) {
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  favoriteLoading.value = true
-  favoriteError.value = ''
-  favoriteMessage.value = ''
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
-    const ids = Array.from(new Set([...existingIds, movie.value.id]))
-    await updateFavoriteMovies(auth.state.token, ids, auth.state.tokenType)
-    isFavorited.value = true
-    favoriteMessage.value = '已标记为看过且喜欢'
-  } catch (err) {
-    favoriteError.value = err.message || '收藏失败，请稍后重试'
-  } finally {
-    favoriteLoading.value = false
-  }
-}
-
-const removeMovieFromFavorites = async () => {
-  if (!movie.value?.id) return
-  if (!auth.state.token) {
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  favoriteLoading.value = true
-  favoriteError.value = ''
-  favoriteMessage.value = ''
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const existingIds = (prefs?.favoriteMovies || []).map((item) => item.id).filter(Boolean)
-    const ids = existingIds.filter((id) => id !== movie.value.id)
-    await updateFavoriteMovies(auth.state.token, ids, auth.state.tokenType)
-    isFavorited.value = false
-    favoriteMessage.value = '已取消喜欢'
-  } catch (err) {
-    favoriteError.value = err.message || '取消收藏失败，请稍后重试'
-  } finally {
-    favoriteLoading.value = false
-  }
-}
-
-const loadUserMovieLists = async () => {
-  if (!auth.state.token) return
-  try {
-    const response = await listMovieListItems(auth.state.token, auth.state.tokenType)
-    userMovieLists.value = response || []
-  } catch (e) {
-    // silently fail
-  }
-}
-
-const togglePlaylistPicker = () => {
-  showPlaylistPicker.value = !showPlaylistPicker.value
-  if (showPlaylistPicker.value && !userMovieLists.value.length) {
-    loadUserMovieLists()
-  }
-}
-
-const addToPlaylist = async (listId, listName) => {
-  if (!auth.state.token || !movie.value?.id) return
-  playlistLoading.value = true
-  playlistMessage.value = ''
-  playlistError.value = ''
-  try {
-    await addMovieListItem(
-      auth.state.token,
-      { listId, movieId: movie.value.id, note: '' },
-      auth.state.tokenType
-    )
-    const targetList = userMovieLists.value.find((l) => l.id === listId)
-    if (targetList) {
-      if (!targetList.items) targetList.items = []
-      targetList.items.push({ movieId: movie.value.id })
-    }
-    playlistMessage.value = `已添加到「${listName}」`
-    showPlaylistPicker.value = false
-    if (playlistTimeout.value) clearTimeout(playlistTimeout.value)
-    playlistTimeout.value = setTimeout(() => { playlistMessage.value = '' }, 3000)
-  } catch (e) {
-    playlistError.value = e.message || '添加失败'
-  } finally {
-    playlistLoading.value = false
   }
 }
 
@@ -376,11 +109,6 @@ onMounted(async () => {
   await fetchMovie()
   loadUserMovieLists()
   checkFavoriteStatus()
-})
-
-onBeforeUnmount(() => {
-  if (playlistTimeout.value) clearTimeout(playlistTimeout.value)
-  if (feedbackTimeout.value) clearTimeout(feedbackTimeout.value)
 })
 </script>
 
@@ -414,7 +142,7 @@ onBeforeUnmount(() => {
               class="ghost-btn tiny danger"
               type="button"
               :disabled="favoriteLoading"
-              @click="removeMovieFromFavorites"
+              @click="removeFromFavorites"
             >
               {{ favoriteLoading ? '处理中...' : '取消喜欢' }}
             </button>
@@ -423,7 +151,7 @@ onBeforeUnmount(() => {
               class="ghost-btn tiny"
               type="button"
               :disabled="favoriteLoading"
-              @click="addMovieToFavorites"
+              @click="addToFavorites"
             >
               {{ favoriteLoading ? '处理中...' : '看过且喜欢' }}
             </button>
@@ -479,31 +207,7 @@ onBeforeUnmount(() => {
             <p class="mf-synopsis">{{ movie.summary }}</p>
           </div>
 
-          <div class="mf-feedback-section">
-            <button class="ghost-btn tiny" type="button" @click="toggleFeedbackForm">
-              {{ showFeedbackForm ? '取消纠错' : '📝 内容纠错' }}
-            </button>
-            <div v-if="showFeedbackForm" class="mf-feedback-form">
-              <textarea
-                v-model="feedbackContent"
-                placeholder="请描述内容中的错误，例如：上映日期有误、导演信息不正确…"
-                class="mf-feedback-textarea"
-                rows="3"
-              ></textarea>
-              <div class="mf-feedback-actions">
-                <button
-                  class="ad-submit-btn"
-                  type="button"
-                  :disabled="feedbackLoading || !feedbackContent.trim()"
-                  @click="submitFeedbackHandler"
-                >
-                  {{ feedbackLoading ? '提交中...' : '提交' }}
-                </button>
-              </div>
-              <p v-if="feedbackMessage" class="alert success" style="margin-top:6px;">{{ feedbackMessage }}</p>
-              <p v-if="feedbackError" class="alert error" style="margin-top:6px;">{{ feedbackError }}</p>
-            </div>
-          </div>
+          <ContentFeedback class="mf-feedback-section" type="movie" :item="movie" />
 
           <div v-if="movie.cast?.length" class="mf-cast">
             <h4 class="mf-section-head">主演</h4>
@@ -520,7 +224,7 @@ onBeforeUnmount(() => {
             <h4 class="mf-section-head">动漫角色</h4>
             <div class="mf-cast-list">
               <div v-for="c in animeCharacters" :key="c.id" class="mf-cast-item">
-                <RouterLink :to="`/role/${c.id}`" class="mf-cast-thumb" :style="{ backgroundImage: `url(${proxyImage(c.imageUrl) || createThumb(c.name, '#1e3a8a')})` }"></RouterLink>
+                <RouterLink :to="`/role/${c.id}`" class="mf-cast-thumb" :style="{ backgroundImage: `url(${proxyImage(c.imageUrl) || createMovieThumb(c.name)})` }"></RouterLink>
                 <RouterLink :to="`/role/${c.id}`" class="mf-cast-name">{{ c.name }}</RouterLink>
               </div>
             </div>
@@ -543,6 +247,7 @@ onBeforeUnmount(() => {
             <p v-else class="muted" style="margin-bottom:10px;">
               <RouterLink to="/login">登录</RouterLink> 后即可发表评论
             </p>
+            <p v-if="commentError" class="alert error">{{ commentError }}</p>
             <ul class="ad-comment-list">
               <li v-for="(c, i) in comments" :key="i" class="ad-comment-item">
                 <RouterLink v-if="c.userId" :to="`/users/${c.userId}`" class="ad-comment-user"><strong>{{ c.user }}</strong></RouterLink>
@@ -597,7 +302,7 @@ onBeforeUnmount(() => {
                 <div v-for="film in actorModal.films" :key="film.title" class="md-cast-item" role="button" tabindex="0" @click="goToMovie(film.movieId)">
                   <div class="md-cast-thumb" :style="{ backgroundImage: `url(${film.poster})` }"></div>
                   <div class="md-cast-name">{{ film.title }}</div>
-                  <div v-if="film.role" class="md-cast-role">{{ film.role === '演员' || film.role === '配音' || film.role === '导演' ? film.role : `饰 ${film.role}` }}</div>
+                  <div v-if="film.role" class="md-cast-role">{{ formatFilmRole(film.role, 'compact') }}</div>
                   <div v-else class="md-cast-role">{{ film.year }}</div>
                 </div>
               </div>
@@ -1053,29 +758,5 @@ a.md-cast-name:hover { color: #2563eb; }
 .mf-feedback-section {
   border-top: 1px solid rgba(15, 23, 42, 0.10);
   padding-top: 12px;
-}
-.mf-feedback-form {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.mf-feedback-textarea {
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(15, 23, 42, 0.15);
-  background: rgba(15, 23, 42, 0.04);
-  color: #1e293b;
-  font-size: 13px;
-  outline: none;
-  resize: vertical;
-  font-family: inherit;
-}
-.mf-feedback-textarea::placeholder {
-  color: rgba(15, 23, 42, 0.38);
-}
-.mf-feedback-actions {
-  display: flex;
-  gap: 6px;
 }
 </style>

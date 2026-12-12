@@ -1,9 +1,12 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { getAnimeCharacter, getUserPreferences, updateFavoriteAnimeCharacters, submitFeedback } from '../services/authApi'
+import { ref, onMounted } from 'vue'
+import { RouterLink, useRouter, useRoute } from 'vue-router'
+import ContentFeedback from '../components/ContentFeedback.vue'
+import { useDetailResize } from '../composables/useDetailResize'
+import { useFavorites } from '../composables/useFavorites'
+import { getAnimeCharacter } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
-import { proxyImage } from '../utils/profileMapping'
+import { parseTraits, proxyImage } from '../utils/profileMapping'
 
 const router = useRouter()
 const route = useRoute()
@@ -17,63 +20,13 @@ const createThumb = (label, color = '#1e3a8a') =>
 const role = ref(null)
 const loading = ref(false)
 const error = ref('')
-const favoriteLoading = ref(false)
-const favoriteMessage = ref('')
-const favoriteError = ref('')
-const isFavorited = ref(false)
 
-const showFeedbackForm = ref(false)
-const feedbackContent = ref('')
-const feedbackLoading = ref(false)
-const feedbackMessage = ref('')
-const feedbackError = ref('')
-const feedbackTimeout = ref(null)
+const { modalStyle, startResize } = useDetailResize()
 
-const toggleFeedbackForm = () => {
-  if (!auth.state.token) {
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  showFeedbackForm.value = !showFeedbackForm.value
-  feedbackContent.value = ''
-  feedbackMessage.value = ''
-  feedbackError.value = ''
-}
-
-const submitFeedbackHandler = async () => {
-  if (!feedbackContent.value.trim()) return
-  if (!role.value?.id || !auth.state.token) return
-  feedbackLoading.value = true
-  feedbackMessage.value = ''
-  feedbackError.value = ''
-  try {
-    await submitFeedback(auth.state.token, {
-      targetId: role.value.id,
-      targetType: 'character',
-      targetName: role.value.name,
-      content: feedbackContent.value.trim(),
-    })
-    feedbackMessage.value = '感谢您的纠错反馈！'
-    feedbackContent.value = ''
-    if (feedbackTimeout.value) clearTimeout(feedbackTimeout.value)
-    feedbackTimeout.value = setTimeout(() => {
-      showFeedbackForm.value = false
-      feedbackMessage.value = ''
-    }, 2000)
-  } catch (err) {
-    feedbackError.value = err.message || '提交失败，请稍后重试'
-  } finally {
-    feedbackLoading.value = false
-  }
-}
-
-const parseTraits = (raw) => {
-  if (!raw) return []
-  return raw
-    .split(/[，,]/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-}
+const {
+  isFavorited, favoriteLoading, favoriteMessage, favoriteError,
+  checkFavoriteStatus, addToFavorites, removeFromFavorites,
+} = useFavorites('role', role)
 
 const buildRole = (data) => ({
   id: data.id,
@@ -109,63 +62,6 @@ const fetchRole = async () => {
   }
 }
 
-const checkFavoriteStatus = async () => {
-  if (!role.value?.id || !auth.state.token) return
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const existingIds = (prefs?.favoriteRoles || []).map((item) => item.id).filter(Boolean)
-    isFavorited.value = existingIds.includes(role.value.id)
-  } catch (e) {
-    // silently fail
-  }
-}
-
-const addRoleToFavorites = async () => {
-  if (!role.value?.id) return
-  if (!auth.state.token) {
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  favoriteLoading.value = true
-  favoriteError.value = ''
-  favoriteMessage.value = ''
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const existingIds = (prefs?.favoriteRoles || []).map((item) => item.id).filter(Boolean)
-    const ids = Array.from(new Set([...existingIds, role.value.id]))
-    await updateFavoriteAnimeCharacters(auth.state.token, ids, auth.state.tokenType)
-    isFavorited.value = true
-    favoriteMessage.value = '已添加到喜欢的角色'
-  } catch (err) {
-    favoriteError.value = err.message || '收藏失败，请稍后重试'
-  } finally {
-    favoriteLoading.value = false
-  }
-}
-
-const removeRoleFromFavorites = async () => {
-  if (!role.value?.id) return
-  if (!auth.state.token) {
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  favoriteLoading.value = true
-  favoriteError.value = ''
-  favoriteMessage.value = ''
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const existingIds = (prefs?.favoriteRoles || []).map((item) => item.id).filter(Boolean)
-    const ids = existingIds.filter((id) => id !== role.value.id)
-    await updateFavoriteAnimeCharacters(auth.state.token, ids, auth.state.tokenType)
-    isFavorited.value = false
-    favoriteMessage.value = '已从喜欢的角色中移除'
-  } catch (err) {
-    favoriteError.value = err.message || '移除失败，请稍后重试'
-  } finally {
-    favoriteLoading.value = false
-  }
-}
-
 const comments = ref([
   { user: 'SciFiFan', rating: 5, text: '角色弧线完整，气质契合。', time: '5 小时前' },
   { user: 'MovieLover', rating: 4, text: '内心戏与动作戏结合得很好。', time: '昨天' },
@@ -184,69 +80,9 @@ const submitComment = () => {
   newComment.value = { user: '', rating: 5, text: '' }
 }
 
-const DEFAULT_SIZE = { width: 911, height: 568 }
-const MIN_SIZE = { width: 620, height: 360 }
-const MAX_SIZE = { width: 1200, height: 800 }
-
-const modalSize = ref({ ...DEFAULT_SIZE })
-const resizeState = ref({ active: false, startX: 0, startY: 0, startW: 0, startH: 0 })
-
-const clampSize = (w, h) => {
-  const maxW = typeof window !== 'undefined' ? Math.min(MAX_SIZE.width, window.innerWidth - 32) : MAX_SIZE.width
-  const maxH = typeof window !== 'undefined' ? Math.min(MAX_SIZE.height, window.innerHeight - 32) : MAX_SIZE.height
-  return {
-    width: Math.min(Math.max(w, MIN_SIZE.width), Math.max(maxW, MIN_SIZE.width)),
-    height: Math.min(Math.max(h, MIN_SIZE.height), Math.max(maxH, MIN_SIZE.height)),
-  }
-}
-
-const handleResizeMove = (e) => {
-  if (!resizeState.value.active) return
-  const dx = e.clientX - resizeState.value.startX
-  const dy = e.clientY - resizeState.value.startY
-  modalSize.value = clampSize(resizeState.value.startW + dx, resizeState.value.startH + dy)
-}
-
-const stopResizeListeners = () => {
-  if (typeof window === 'undefined') return
-  window.removeEventListener('mousemove', handleResizeMove)
-  window.removeEventListener('mouseup', stopResize)
-}
-
-const stopResize = () => {
-  resizeState.value.active = false
-  stopResizeListeners()
-}
-
-const startResize = (e) => {
-  e.preventDefault()
-  resizeState.value = {
-    active: true,
-    startX: e.clientX,
-    startY: e.clientY,
-    startW: modalSize.value.width,
-    startH: modalSize.value.height,
-  }
-  if (typeof window !== 'undefined') {
-    window.addEventListener('mousemove', handleResizeMove)
-    window.addEventListener('mouseup', stopResize)
-  }
-}
-
-const modalStyle = computed(() => ({
-  width: `${modalSize.value.width}px`,
-  height: `${modalSize.value.height}px`,
-}))
-
 onMounted(async () => {
-  modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
   await fetchRole()
   checkFavoriteStatus()
-})
-
-onBeforeUnmount(() => {
-  stopResizeListeners()
-  if (feedbackTimeout.value) clearTimeout(feedbackTimeout.value)
 })
 
 const close = () => {
@@ -279,7 +115,7 @@ const close = () => {
               class="ghost-btn tiny danger"
               type="button"
               :disabled="favoriteLoading"
-              @click="removeRoleFromFavorites"
+              @click="removeFromFavorites"
             >
               {{ favoriteLoading ? '处理中...' : '取消收藏' }}
             </button>
@@ -288,7 +124,7 @@ const close = () => {
               class="ghost-btn tiny"
               type="button"
               :disabled="favoriteLoading"
-              @click="addRoleToFavorites"
+              @click="addToFavorites"
             >
               {{ favoriteLoading ? '添加中...' : '添加到喜欢的角色' }}
             </button>
@@ -327,31 +163,7 @@ const close = () => {
             <p class="rd-appearance">{{ role.appearance }}</p>
           </div>
 
-          <div class="rd-feedback-section">
-            <button class="ghost-btn tiny" type="button" @click="toggleFeedbackForm">
-              {{ showFeedbackForm ? '取消纠错' : '📝 内容纠错' }}
-            </button>
-            <div v-if="showFeedbackForm" class="rd-feedback-form">
-              <textarea
-                v-model="feedbackContent"
-                placeholder="请描述内容中的错误，例如：角色简介有误、属性信息不正确…"
-                class="rd-feedback-textarea"
-                rows="3"
-              ></textarea>
-              <div class="rd-feedback-actions">
-                <button
-                  class="rd-submit-btn"
-                  type="button"
-                  :disabled="feedbackLoading || !feedbackContent.trim()"
-                  @click="submitFeedbackHandler"
-                >
-                  {{ feedbackLoading ? '提交中...' : '提交' }}
-                </button>
-              </div>
-              <p v-if="feedbackMessage" class="alert success" style="margin-top:6px;">{{ feedbackMessage }}</p>
-              <p v-if="feedbackError" class="alert error" style="margin-top:6px;">{{ feedbackError }}</p>
-            </div>
-          </div>
+          <ContentFeedback class="rd-feedback-section" type="role" :item="role" />
 
           <div v-if="role.abilities?.length" class="rd-abilities-section">
             <h4 class="rd-section-head">能力 / 技能</h4>
@@ -574,30 +386,6 @@ const close = () => {
 .rd-feedback-section {
   border-bottom: 1px solid rgba(15, 23, 42, 0.10);
   padding-bottom: 12px;
-}
-.rd-feedback-form {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.rd-feedback-textarea {
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(15, 23, 42, 0.15);
-  background: rgba(15, 23, 42, 0.04);
-  color: #1e293b;
-  font-size: 13px;
-  outline: none;
-  resize: vertical;
-  font-family: inherit;
-}
-.rd-feedback-textarea::placeholder {
-  color: rgba(15, 23, 42, 0.38);
-}
-.rd-feedback-actions {
-  display: flex;
-  gap: 6px;
 }
 
 .rd-summary,

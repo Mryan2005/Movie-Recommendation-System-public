@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
+import { mapComment } from '../utils/comments'
 import { useAuthStore } from '../stores/authStore'
 import { listMyComments, deleteMovieComment } from '../services/authApi'
 
@@ -17,15 +18,9 @@ const loadComments = async () => {
   try {
     const data = await listMyComments(auth.state.token)
     comments.value = (data || []).map((c) => ({
-      id: c.id,
+      ...mapComment(c),
       movieId: c.movieId,
       movieTitle: c.movieTitle || '未知电影',
-      rating: c.rating,
-      text: c.content,
-      time: formatTime(c.createdAt),
-      likesCount: c.likesCount || 0,
-      emotionTag: c.emotionTag || '',
-      sentiment: c.sentiment || '',
     }))
   } catch (e) {
     error.value = e.message || '加载评论失败'
@@ -34,28 +29,13 @@ const loadComments = async () => {
   }
 }
 
-const formatTime = (dateStr) => {
-  if (!dateStr) return ''
-  const d = new Date(dateStr)
-  const now = new Date()
-  const diff = now - d
-  const minutes = Math.floor(diff / 60000)
-  if (minutes < 1) return '刚刚'
-  if (minutes < 60) return `${minutes} 分钟前`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours} 小时前`
-  const days = Math.floor(hours / 24)
-  if (days < 30) return `${days} 天前`
-  return d.toLocaleDateString('zh-CN')
-}
-
 const deleteComment = async (comment) => {
   if (!auth.state.token || !confirm('确定删除该评论吗？')) return
   try {
     await deleteMovieComment(auth.state.token, comment.id)
     comments.value = comments.value.filter((c) => c.id !== comment.id)
-  } catch {
-    // silently fail
+  } catch (err) {
+    error.value = err.message || '删除评论失败'
   }
 }
 

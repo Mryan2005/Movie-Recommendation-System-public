@@ -1,9 +1,12 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
-import { getAnimeCharacter, getAnimeCharacterMovies, getUserPreferences, updateFavoriteAnimeCharacters, createCharacterComment, listCharacterComments, toggleCharacterCommentLike, deleteCharacterComment, submitFeedback } from '../services/authApi'
+import ContentFeedback from '../components/ContentFeedback.vue'
+import { useComments } from '../composables/useComments'
+import { useFavorites } from '../composables/useFavorites'
+import { getAnimeCharacter, getAnimeCharacterMovies } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
-import { proxyImage } from '../utils/profileMapping'
+import { parseTraits, proxyImage } from '../utils/profileMapping'
 
 const router = useRouter()
 const route = useRoute()
@@ -18,54 +21,16 @@ const role = ref(null)
 const movies = ref([])
 const loading = ref(true)
 const error = ref('')
-const isFavorited = ref(false)
-const favoriteLoading = ref(false)
-const favoriteMessage = ref('')
 
-const showFeedbackForm = ref(false)
-const feedbackContent = ref('')
-const feedbackLoading = ref(false)
-const feedbackMessage = ref('')
-const feedbackError = ref('')
-const feedbackTimeout = ref(null)
+const {
+  isFavorited, favoriteLoading, favoriteMessage,
+  checkFavoriteStatus, addToFavorites, removeFromFavorites,
+} = useFavorites('role', role, { compact: true })
 
-const toggleFeedbackForm = () => {
-  if (!auth.state.token) {
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  showFeedbackForm.value = !showFeedbackForm.value
-  feedbackContent.value = ''
-  feedbackMessage.value = ''
-  feedbackError.value = ''
-}
-
-const submitFeedbackHandler = async () => {
-  if (!feedbackContent.value.trim()) return
-  if (!role.value?.id || !auth.state.token) return
-  feedbackLoading.value = true
-  feedbackMessage.value = ''
-  feedbackError.value = ''
-  try {
-    await submitFeedback(auth.state.token, {
-      targetId: role.value.id,
-      targetType: 'character',
-      targetName: role.value.name,
-      content: feedbackContent.value.trim(),
-    })
-    feedbackMessage.value = '感谢您的纠错反馈！'
-    feedbackContent.value = ''
-    if (feedbackTimeout.value) clearTimeout(feedbackTimeout.value)
-    feedbackTimeout.value = setTimeout(() => {
-      showFeedbackForm.value = false
-      feedbackMessage.value = ''
-    }, 2000)
-  } catch (err) {
-    feedbackError.value = err.message || '提交失败，请稍后重试'
-  } finally {
-    feedbackLoading.value = false
-  }
-}
+const {
+  comments, commentError, newComment, sortMode, currentUserId,
+  loadComments, setSort, submitComment, toggleLike, deleteComment,
+} = useComments('character', () => role.value?.id)
 
 const buildRole = (data) => ({
   id: data.id,
@@ -73,7 +38,7 @@ const buildRole = (data) => ({
   image: data.imageUrl ? proxyImage(data.imageUrl) : createThumb(data.name),
   source: data.attributes || '',
   summary: data.content || '暂无简介。',
-  traits: (data.attributes || '').split(/[，,]/).map((t) => t.trim()).filter(Boolean),
+  traits: parseTraits(data.attributes),
 })
 
 const fetchRole = async () => {
@@ -85,97 +50,10 @@ const fetchRole = async () => {
     role.value = buildRole(data)
     getAnimeCharacterMovies(id).then((m) => { movies.value = m || [] }).catch(() => {})
     checkFavoriteStatus()
-    loadComments(id)
+    loadComments()
   } catch (e) { error.value = e.message || '加载失败' }
   finally { loading.value = false }
 }
-
-const checkFavoriteStatus = async () => {
-  if (!role.value?.id || !auth.state.token) return
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const existingIds = (prefs?.favoriteRoles || []).map((item) => item.id).filter(Boolean)
-    isFavorited.value = existingIds.includes(role.value.id)
-  } catch { /* silent */ }
-}
-
-const addToFavorites = async () => {
-  if (!role.value?.id) return
-  if (!auth.state.token) { router.push({ name: 'login', query: { redirect: route.fullPath } }); return }
-  favoriteLoading.value = true
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const ids = Array.from(new Set([...(prefs?.favoriteRoles || []).map((i) => i.id).filter(Boolean), role.value.id]))
-    await updateFavoriteAnimeCharacters(auth.state.token, ids, auth.state.tokenType)
-    isFavorited.value = true
-    favoriteMessage.value = '已添加到喜欢的角色'
-  } catch (e) { favoriteMessage.value = e.message || '操作失败' }
-  finally { favoriteLoading.value = false }
-}
-
-const removeFromFavorites = async () => {
-  if (!role.value?.id) return
-  if (!auth.state.token) { router.push({ name: 'login', query: { redirect: route.fullPath } }); return }
-  favoriteLoading.value = true
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const ids = (prefs?.favoriteRoles || []).map((i) => i.id).filter(Boolean).filter((id) => id !== role.value.id)
-    await updateFavoriteAnimeCharacters(auth.state.token, ids, auth.state.tokenType)
-    isFavorited.value = false
-    favoriteMessage.value = '已取消收藏'
-  } catch (e) { favoriteMessage.value = e.message || '操作失败' }
-  finally { favoriteLoading.value = false }
-}
-
-const comments = ref([])
-const commentsLoading = ref(false)
-const newComment = ref({ rating: 5, text: '' })
-const sortMode = ref('newest')
-
-const loadComments = async (characterId) => {
-  commentsLoading.value = true
-  try {
-    const data = await listCharacterComments(characterId, sortMode.value, auth.state.token)
-    comments.value = (data || []).map((c) => ({ id: c.id, userId: c.userId, user: c.nickname || c.username || '匿名', rating: c.rating, text: c.content, time: formatTime(c.createdAt), likesCount: c.likesCount || 0, liked: c.likedByCurrentUser || false, emotionTag: c.emotionTag || '', sentiment: c.sentiment || '' }))
-  } catch { comments.value = [] } finally { commentsLoading.value = false }
-}
-
-const formatTime = (dateStr) => {
-  if (!dateStr) return ''
-  const d = new Date(dateStr), now = new Date(), diff = now - d
-  const m = Math.floor(diff / 60000)
-  if (m < 1) return '刚刚'
-  if (m < 60) return `${m} 分钟前`
-  const h = Math.floor(m / 60)
-  if (h < 24) return `${h} 小时前`
-  const days = Math.floor(h / 24)
-  if (days < 30) return `${days} 天前`
-  return d.toLocaleDateString('zh-CN')
-}
-
-const submitComment = async () => {
-  if (!newComment.value.text || !auth.state.token || !role.value) return
-  try { await createCharacterComment(auth.state.token, role.value.id, { rating: newComment.value.rating, content: newComment.value.text }); newComment.value = { rating: 5, text: '' }; await loadComments(role.value.id) }
-  catch { /* silent */ }
-}
-
-const currentUserId = computed(() => auth.state.user?.id)
-
-const deleteComment = async (comment) => {
-  if (!auth.state.token || !role.value) return
-  if (!confirm('确定删除该评论吗？')) return
-  try {
-    await deleteCharacterComment(auth.state.token, comment.id)
-    await loadComments(role.value.id)
-  } catch { /* silent */ }
-}
-
-const toggleLike = async (c) => {
-  if (!auth.state.token || !role.value) return
-  try { await toggleCharacterCommentLike(auth.state.token, c.id); await loadComments(role.value.id) } catch { /* silent */ }
-}
-
-const setSort = (mode) => { sortMode.value = mode; if (role.value) loadComments(role.value.id) }
 
 const goBack = () => {
   if (window.history.length > 1) router.back()
@@ -216,31 +94,7 @@ onMounted(() => fetchRole())
             <h4 class="rf-section-head">角色简介</h4>
             <p class="rf-text">{{ role.summary }}</p>
           </div>
-          <div class="rf-feedback-section">
-            <button class="ghost-btn tiny" type="button" @click="toggleFeedbackForm">
-              {{ showFeedbackForm ? '取消纠错' : '📝 内容纠错' }}
-            </button>
-            <div v-if="showFeedbackForm" class="rf-feedback-form">
-              <textarea
-                v-model="feedbackContent"
-                placeholder="请描述内容中的错误，例如：角色简介有误、属性信息不正确…"
-                class="rf-feedback-textarea"
-                rows="3"
-              ></textarea>
-              <div class="rf-feedback-actions">
-                <button
-                  class="rf-submit-btn"
-                  type="button"
-                  :disabled="feedbackLoading || !feedbackContent.trim()"
-                  @click="submitFeedbackHandler"
-                >
-                  {{ feedbackLoading ? '提交中...' : '提交' }}
-                </button>
-              </div>
-              <p v-if="feedbackMessage" class="alert success" style="margin-top:6px;">{{ feedbackMessage }}</p>
-              <p v-if="feedbackError" class="alert error" style="margin-top:6px;">{{ feedbackError }}</p>
-            </div>
-          </div>
+          <ContentFeedback class="rf-feedback-section" type="role" :item="role" />
 
           <div class="rf-comments">
           <h4 class="rf-section-head">观众评论 <span class="rf-count-badge">{{ comments.length }}</span>
@@ -255,6 +109,7 @@ onMounted(() => fetchRole())
             <button class="rf-submit-btn" type="button" @click="submitComment">发布</button>
           </div>
           <p v-else class="muted" style="margin-bottom:10px;"><RouterLink to="/login">登录</RouterLink> 后即可发表评论</p>
+          <p v-if="commentError" class="alert error">{{ commentError }}</p>
           <ul class="rf-comment-list">
             <li v-for="(c, i) in comments" :key="i" class="rf-comment-item">
               <RouterLink v-if="c.userId" :to="`/users/${c.userId}`" class="rf-comment-user"><strong>{{ c.user }}</strong></RouterLink>
@@ -303,30 +158,6 @@ onMounted(() => fetchRole())
   border-top: 1px solid rgba(15, 23, 42, 0.10);
   padding-top: 16px;
   margin-top: 4px;
-}
-.rf-feedback-form {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.rf-feedback-textarea {
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(15, 23, 42, 0.15);
-  background: rgba(15, 23, 42, 0.04);
-  color: #1e293b;
-  font-size: 13px;
-  outline: none;
-  resize: vertical;
-  font-family: inherit;
-}
-.rf-feedback-textarea::placeholder {
-  color: rgba(15, 23, 42, 0.38);
-}
-.rf-feedback-actions {
-  display: flex;
-  gap: 6px;
 }
 .rf-submit-btn {
   padding: 6px 14px;

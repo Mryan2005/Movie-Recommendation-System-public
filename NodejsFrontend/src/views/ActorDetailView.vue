@@ -1,9 +1,12 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
-import { getActor, getUserPreferences, updateFavoriteActors, submitFeedback } from '../services/authApi'
+import { ref, onMounted, watch, nextTick } from 'vue'
+import { RouterLink, useRouter, useRoute } from 'vue-router'
+import ContentFeedback from '../components/ContentFeedback.vue'
+import { useDetailResize } from '../composables/useDetailResize'
+import { useFavorites } from '../composables/useFavorites'
+import { getActor } from '../services/authApi'
 import { useAuthStore } from '../stores/authStore'
-import { proxyImage } from '../utils/profileMapping'
+import { buildActorDetail, formatFilmRole } from '../utils/profileMapping'
 
 const router = useRouter()
 const route = useRoute()
@@ -22,82 +25,16 @@ const emit = defineEmits(['close'])
 const modalRef = ref(null)
 const closeBtnRef = ref(null)
 
-const createThumb = (label, color = '#1e3a8a') =>
-  `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='140' height='180'><rect width='100%' height='100%' rx='12' fill='${color}'/><text x='50%' y='52%' dominant-baseline='middle' text-anchor='middle' fill='white' font-size='18' font-family='Inter, sans-serif'>${label}</text></svg>`
-  )}`
-
 const actor = ref(props.actor)
 const loading = ref(false)
 const error = ref('')
-const favoriteLoading = ref(false)
-const favoriteMessage = ref('')
-const favoriteError = ref('')
-const isFavorited = ref(false)
 
-const showFeedbackForm = ref(false)
-const feedbackContent = ref('')
-const feedbackLoading = ref(false)
-const feedbackMessage = ref('')
-const feedbackError = ref('')
-const feedbackTimeout = ref(null)
+const { modalStyle, startResize } = useDetailResize()
 
-const toggleFeedbackForm = () => {
-  if (!auth.state.token) {
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  showFeedbackForm.value = !showFeedbackForm.value
-  feedbackContent.value = ''
-  feedbackMessage.value = ''
-  feedbackError.value = ''
-}
-
-const submitFeedbackHandler = async () => {
-  if (!feedbackContent.value.trim()) return
-  if (!actor.value?.id || !auth.state.token) return
-  feedbackLoading.value = true
-  feedbackMessage.value = ''
-  feedbackError.value = ''
-  try {
-    await submitFeedback(auth.state.token, {
-      targetId: actor.value.id,
-      targetType: 'actor',
-      targetName: actor.value.name,
-      content: feedbackContent.value.trim(),
-    })
-    feedbackMessage.value = '感谢您的纠错反馈！'
-    feedbackContent.value = ''
-    if (feedbackTimeout.value) clearTimeout(feedbackTimeout.value)
-    feedbackTimeout.value = setTimeout(() => {
-      showFeedbackForm.value = false
-      feedbackMessage.value = ''
-    }, 2000)
-  } catch (err) {
-    feedbackError.value = err.message || '提交失败，请稍后重试'
-  } finally {
-    feedbackLoading.value = false
-  }
-}
-
-const buildActor = (data) => ({
-  id: data.id,
-  name: data.name,
-  image: data.imageUrl ? proxyImage(data.imageUrl) : createThumb(data.name),
-  bio: data.introduction || '暂无简介。',
-  enName: '',
-  nationality: '',
-  birthdate: '',
-  birthplace: '',
-  occupation: '',
-  highlights: [],
-  films: (data.filmList || []).map((f) => ({
-    movieId: f.movieId,
-    title: f.title,
-    year: f.year || '',
-    role: f.role || '',
-  })),
-})
+const {
+  isFavorited, favoriteLoading, favoriteMessage, favoriteError,
+  checkFavoriteStatus, addToFavorites, removeFromFavorites,
+} = useFavorites('actor', actor)
 
 const fetchActor = async () => {
   if (props.inline) return
@@ -110,68 +47,11 @@ const fetchActor = async () => {
   error.value = ''
   try {
     const data = await getActor(id)
-    actor.value = buildActor(data)
+    actor.value = buildActorDetail(data)
   } catch (err) {
     error.value = err.message || '加载演员详情失败'
   } finally {
     loading.value = false
-  }
-}
-
-const checkFavoriteStatus = async () => {
-  if (!actor.value?.id || !auth.state.token) return
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const existingIds = (prefs?.favoriteActors || []).map((item) => item.id).filter(Boolean)
-    isFavorited.value = existingIds.includes(actor.value.id)
-  } catch (e) {
-    // silently fail
-  }
-}
-
-const addActorToFavorites = async () => {
-  if (!actor.value?.id) return
-  if (!auth.state.token) {
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  favoriteLoading.value = true
-  favoriteError.value = ''
-  favoriteMessage.value = ''
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const existingIds = (prefs?.favoriteActors || []).map((item) => item.id).filter(Boolean)
-    const ids = Array.from(new Set([...existingIds, actor.value.id]))
-    await updateFavoriteActors(auth.state.token, ids, auth.state.tokenType)
-    isFavorited.value = true
-    favoriteMessage.value = '已添加到喜欢的演员'
-  } catch (err) {
-    favoriteError.value = err.message || '收藏失败，请稍后重试'
-  } finally {
-    favoriteLoading.value = false
-  }
-}
-
-const removeActorFromFavorites = async () => {
-  if (!actor.value?.id) return
-  if (!auth.state.token) {
-    router.push({ name: 'login', query: { redirect: route.fullPath } })
-    return
-  }
-  favoriteLoading.value = true
-  favoriteError.value = ''
-  favoriteMessage.value = ''
-  try {
-    const prefs = await getUserPreferences(auth.state.token, auth.state.tokenType)
-    const existingIds = (prefs?.favoriteActors || []).map((item) => item.id).filter(Boolean)
-    const ids = existingIds.filter((id) => id !== actor.value.id)
-    await updateFavoriteActors(auth.state.token, ids, auth.state.tokenType)
-    isFavorited.value = false
-    favoriteMessage.value = '已从喜欢的演员中移除'
-  } catch (err) {
-    favoriteError.value = err.message || '移除失败，请稍后重试'
-  } finally {
-    favoriteLoading.value = false
   }
 }
 
@@ -193,70 +73,10 @@ const submitComment = () => {
   newComment.value = { user: '', rating: 5, text: '' }
 }
 
-const DEFAULT_SIZE = { width: 911, height: 568 }
-const MIN_SIZE = { width: 620, height: 360 }
-const MAX_SIZE = { width: 1200, height: 800 }
-
-const modalSize = ref({ ...DEFAULT_SIZE })
-const resizeState = ref({ active: false, startX: 0, startY: 0, startW: 0, startH: 0 })
-
-const clampSize = (w, h) => {
-  const maxW = typeof window !== 'undefined' ? Math.min(MAX_SIZE.width, window.innerWidth - 32) : MAX_SIZE.width
-  const maxH = typeof window !== 'undefined' ? Math.min(MAX_SIZE.height, window.innerHeight - 32) : MAX_SIZE.height
-  return {
-    width: Math.min(Math.max(w, MIN_SIZE.width), Math.max(maxW, MIN_SIZE.width)),
-    height: Math.min(Math.max(h, MIN_SIZE.height), Math.max(maxH, MIN_SIZE.height)),
-  }
-}
-
-const handleResizeMove = (e) => {
-  if (!resizeState.value.active) return
-  const dx = e.clientX - resizeState.value.startX
-  const dy = e.clientY - resizeState.value.startY
-  modalSize.value = clampSize(resizeState.value.startW + dx, resizeState.value.startH + dy)
-}
-
-const stopResizeListeners = () => {
-  if (typeof window === 'undefined') return
-  window.removeEventListener('mousemove', handleResizeMove)
-  window.removeEventListener('mouseup', stopResize)
-}
-
-const stopResize = () => {
-  resizeState.value.active = false
-  stopResizeListeners()
-}
-
-const startResize = (e) => {
-  e.preventDefault()
-  resizeState.value = {
-    active: true,
-    startX: e.clientX,
-    startY: e.clientY,
-    startW: modalSize.value.width,
-    startH: modalSize.value.height,
-  }
-  if (typeof window !== 'undefined') {
-    window.addEventListener('mousemove', handleResizeMove)
-    window.addEventListener('mouseup', stopResize)
-  }
-}
-
-const modalStyle = computed(() => ({
-  width: `${modalSize.value.width}px`,
-  height: `${modalSize.value.height}px`,
-}))
-
 onMounted(async () => {
-  modalSize.value = clampSize(DEFAULT_SIZE.width, DEFAULT_SIZE.height)
   await fetchActor()
   focusModal()
   checkFavoriteStatus()
-})
-
-onBeforeUnmount(() => {
-  stopResizeListeners()
-  if (feedbackTimeout.value) clearTimeout(feedbackTimeout.value)
 })
 
 const close = () => {
@@ -327,7 +147,7 @@ watch(
               class="ghost-btn tiny danger"
               type="button"
               :disabled="favoriteLoading"
-              @click="removeActorFromFavorites"
+              @click="removeFromFavorites"
             >
               {{ favoriteLoading ? '处理中...' : '取消收藏' }}
             </button>
@@ -336,7 +156,7 @@ watch(
               class="ghost-btn tiny"
               type="button"
               :disabled="favoriteLoading"
-              @click="addActorToFavorites"
+              @click="addToFavorites"
             >
               {{ favoriteLoading ? '添加中...' : '添加到喜欢的演员' }}
             </button>
@@ -374,31 +194,7 @@ watch(
             <p class="ad-bio">{{ actor.bio || '暂无简介。' }}</p>
           </div>
 
-          <div class="ad-feedback-section">
-            <button class="ghost-btn tiny" type="button" @click="toggleFeedbackForm">
-              {{ showFeedbackForm ? '取消纠错' : '📝 内容纠错' }}
-            </button>
-            <div v-if="showFeedbackForm" class="ad-feedback-form">
-              <textarea
-                v-model="feedbackContent"
-                placeholder="请描述内容中的错误，例如：简介信息有误、作品列表不完整…"
-                class="ad-feedback-textarea"
-                rows="3"
-              ></textarea>
-              <div class="ad-feedback-actions">
-                <button
-                  class="ad-submit-btn"
-                  type="button"
-                  :disabled="feedbackLoading || !feedbackContent.trim()"
-                  @click="submitFeedbackHandler"
-                >
-                  {{ feedbackLoading ? '提交中...' : '提交' }}
-                </button>
-              </div>
-              <p v-if="feedbackMessage" class="alert success" style="margin-top:6px;">{{ feedbackMessage }}</p>
-              <p v-if="feedbackError" class="alert error" style="margin-top:6px;">{{ feedbackError }}</p>
-            </div>
-          </div>
+          <ContentFeedback class="ad-feedback-section" type="actor" :item="actor" />
 
           <div class="ad-films-section">
             <h4 class="ad-section-head">主要作品</h4>
@@ -407,7 +203,7 @@ watch(
                 <span class="ad-film-year">{{ film.year }}</span>
                 <RouterLink v-if="film.movieId" :to="`/movie/${film.movieId}`" class="ad-film-title">{{ film.title }}</RouterLink>
                 <span v-else class="ad-film-title">{{ film.title }}</span>
-                <span v-if="film.role" class="ad-film-role">{{ ['配音','导演','演员','编剧','自己','制片人','编剧','摄影','剪辑','音乐','作曲','监制','摄影指导','原著作者','联合执导','总导演','联合导演','演出','Co-director'].includes(film.role) ? film.role : `饰 ${film.role}` }}</span>
+                <span v-if="film.role" class="ad-film-role">{{ formatFilmRole(film.role) }}</span>
               </li>
             </ul>
             <p v-else class="muted">暂无作品信息</p>
@@ -588,30 +384,6 @@ watch(
 .ad-feedback-section {
   border-bottom: 1px solid rgba(15, 23, 42, 0.10);
   padding-bottom: 12px;
-}
-.ad-feedback-form {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.ad-feedback-textarea {
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(15, 23, 42, 0.15);
-  background: rgba(15, 23, 42, 0.04);
-  color: #1e293b;
-  font-size: 13px;
-  outline: none;
-  resize: vertical;
-  font-family: inherit;
-}
-.ad-feedback-textarea::placeholder {
-  color: rgba(15, 23, 42, 0.38);
-}
-.ad-feedback-actions {
-  display: flex;
-  gap: 6px;
 }
 
 .ad-bio {
