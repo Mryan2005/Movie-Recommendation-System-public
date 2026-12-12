@@ -1,1 +1,12 @@
+# Local training data, user vocabularies, checkpoints and evaluation reports
 *.pth
+*.pt
+*.pkl
+*.npz
+*.csv
+feature_spec.json
+training_history.json
+data/
+output/
+runs/
+.pytest_cache/

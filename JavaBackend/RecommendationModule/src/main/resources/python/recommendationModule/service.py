@@ -1,166 +1,126 @@
+"""Candidate ranking shared by the application and the single-score JSON runner."""
+
 from __future__ import annotations
 
 import logging
 import uuid
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from collections.abc import Iterable
+from itertools import islice
+from pathlib import Path
+from typing import Any
 
-import numpy as np
 import torch
 
-from .model_loader import FeatureProcessor, ModelBundle, ModelLoader
+from .model_loader import FeatureProcessor, ModelLoader, score_batch
 
 logger = logging.getLogger("recommendationModule")
+Row = dict[str, Any]
 
 
 class RecommendService:
     def __init__(
         self,
-        model_path: Optional[str] = None,
-        feature_spec_path: Optional[str] = None,
-        device: Optional[str] = None,
-        feature_name_map: Optional[Dict[str, str]] = None,
+        model_path: str | Path | None = None,
+        feature_spec_path: str | Path | None = None,
+        device: str | None = None,
+        feature_name_map: dict[str, str] | None = None,
         batch_size: int = 256,
     ) -> None:
+        if batch_size <= 0:
+            raise ValueError("batch_size must be positive")
         self.batch_size = batch_size
         self.feature_name_map = feature_name_map or {}
-        self.model: Optional[torch.nn.Module] = None
+        self.model: torch.nn.Module | None = None
         self.feature_spec = None
         self.feature_names: list[str] = []
-        self.device: Optional[torch.device] = None
-        self.processor: Optional[FeatureProcessor] = None
+        self.device: torch.device | None = None
+        self.processor: FeatureProcessor | None = None
         if model_path:
             self.load_model(model_path, feature_spec_path=feature_spec_path, device=device)
 
     def load_model(
-        self, model_path: str, feature_spec_path: Optional[str] = None, device: Optional[str] = None
+        self,
+        model_path: str | Path,
+        feature_spec_path: str | Path | None = None,
+        device: str | None = None,
     ) -> None:
-        loader = ModelLoader(feature_spec_path=feature_spec_path, device=device)
-        bundle = loader.load(model_path)
-        self._configure_from_bundle(bundle)
-
-    def _configure_from_bundle(self, bundle: ModelBundle) -> None:
+        """Replace the current model after its metadata and weights have been verified."""
+        bundle = ModelLoader(feature_spec_path, device).load(model_path)
+        self.processor = FeatureProcessor(bundle.feature_spec, self.feature_name_map, bundle.feature_names)
         self.model = bundle.model
         self.feature_spec = bundle.feature_spec
         self.feature_names = bundle.feature_names
         self.device = bundle.device
-        self.processor = FeatureProcessor(
-            bundle.feature_spec,
-            feature_name_map=self.feature_name_map,
-            feature_names=self.feature_names,
-        )
 
-    def predict(self, user_features: Any, item_features: Any) -> List[Any]:
-        """Score user-item pairs for single or batched feature inputs."""
-        rows, group_sizes = self._combine_features(user_features, item_features)
-        scores = self._predict_rows(rows)
-        return self._group_scores(scores, group_sizes)
+    @torch.inference_mode()
+    def predict_rows(self, rows: Iterable[Row]) -> list[float]:
+        """Evaluate one float32 score per row using the same forward path for .pt and .pth."""
+        if self.model is None or self.processor is None:
+            raise RuntimeError("Model not loaded")
+        scores = []
+        iterator = iter(rows)
+        while batch := list(islice(iterator, self.batch_size)):
+            matrix = self.processor.build_matrix(batch)
+            values = score_batch(self.model, torch.as_tensor(matrix, device=self.device))
+            scores.extend(values.tolist())
+        return scores
+
+    def predict(self, user_features: Row | Iterable[Row], item_features: list) -> list:
+        """Score one user's items, aligned pairs or a list of item groups per user."""
+        users = [user_features] if isinstance(user_features, dict) else list(user_features)
+        if not isinstance(item_features, list):
+            raise ValueError("item_features must be a list")
+        if item_features and isinstance(item_features[0], list):
+            groups = item_features
+        elif len(users) == 1:
+            groups = [item_features]
+        else:
+            groups = [[item] for item in item_features]
+        if len(groups) != len(users):
+            raise ValueError("item_features must align with user_features")
+
+        scores = self.predict_rows(
+            {**user, **item} for user, group in zip(users, groups, strict=True) for item in group
+        )
+        if len(groups) <= 1:
+            return scores
+        iterator = iter(scores)
+        return [list(islice(iterator, len(group))) for group in groups]
 
     def rank_candidates(
         self,
-        user_input: Dict[str, Any],
-        candidate_items: List[Dict[str, Any]],
-        top_k: int = 10,
-        request_id: Optional[str] = None,
-    ) -> Dict[str, Any]:
-        """Rank candidate items for a user and return Top-K results."""
-        if not self.model or not self.processor:
-            raise RuntimeError("Model not loaded")
-        request_id = request_id or str(uuid.uuid4())
+        user_input: Row,
+        candidate_items: list[Row],
+        top_k: int | None = 10,
+        request_id: str | None = None,
+    ) -> Row:
+        """Rank candidate items for one user, retaining source order for ties."""
+        if top_k is not None and (type(top_k) is not int or top_k <= 0):
+            raise ValueError("top_k must be a positive integer")
         user_id = user_input.get("user_id")
         user_features = dict(user_input.get("user_features", {}))
         context = user_input.get("context", {})
         if isinstance(context, dict):
             user_features.update(context)
-        if user_id is not None and "user_id" not in user_features:
-            user_features["user_id"] = user_id
-        items = []
-        for item in candidate_items:
-            merged_item = dict(item)
-            if (
-                self.feature_spec
-                and "movie_id" in self.feature_spec.sparse_features
-                and "item_id" in merged_item
-                and "movie_id" not in merged_item
-            ):
-                merged_item["movie_id"] = merged_item["item_id"]
-            items.append({**user_features, **merged_item})
-        logger.info("ranking candidates", extra={"request_id": request_id, "user_id": user_id})
-        scores = self._predict_rows(items)
+        if user_id is not None:
+            user_features.setdefault("user_id", user_id)
+        logger.info(
+            "ranking candidates",
+            extra={"request_id": request_id or str(uuid.uuid4()), "candidate_count": len(candidate_items)},
+        )
+        uses_movie_id = self.feature_spec and "movie_id" in self.feature_spec.sparse_features
+
+        def rows() -> Iterable[Row]:
+            for item in candidate_items:
+                merged = {**user_features, **item}
+                if uses_movie_id and "item_id" in item and "movie_id" not in item:
+                    merged["movie_id"] = item["item_id"]
+                yield merged
+
+        scores = self.predict_rows(rows())
         recommendations = [
-            {"item_id": item.get("item_id"), "score": float(score)}
-            for item, score in zip(candidate_items, scores)
+            {"item_id": item.get("item_id", item.get("movie_id")), "score": score}
+            for item, score in zip(candidate_items, scores, strict=True)
         ]
         recommendations.sort(key=lambda entry: entry["score"], reverse=True)
-        if top_k is not None:
-            recommendations = recommendations[:top_k]
-        return {"user_id": user_id, "recommendations": recommendations}
-
-    def _combine_features(self, user_features: Any, item_features: Any) -> Tuple[List[Dict[str, Any]], List[int]]:
-        if isinstance(user_features, dict):
-            users = [user_features]
-        else:
-            users = list(user_features)
-        if not isinstance(item_features, list):
-            raise ValueError("item_features must be a list")
-        rows: List[Dict[str, Any]] = []
-        group_sizes: List[int] = []
-        if item_features and isinstance(item_features[0], list):
-            if len(users) != len(item_features):
-                raise ValueError("Batch user size must match batch item list size")
-            for user, items in zip(users, item_features):
-                group_sizes.append(len(items))
-                for item in items:
-                    rows.append({**user, **item})
-        else:
-            if len(users) == 1:
-                group_sizes.append(len(item_features))
-                for item in item_features:
-                    rows.append({**users[0], **item})
-            elif len(users) == len(item_features):
-                group_sizes = [1 for _ in users]
-                for user, item in zip(users, item_features):
-                    rows.append({**user, **item})
-            else:
-                raise ValueError("item_features must align with user_features")
-        return rows, group_sizes
-
-    def _predict_rows(self, rows: Iterable[Dict[str, Any]]) -> List[float]:
-        if not self.model or not self.processor:
-            raise RuntimeError("Model not loaded")
-        model_input = self.processor.build_model_input(rows)
-        if not model_input:
-            return []
-        if hasattr(self.model, "predict"):
-            with torch.no_grad():
-                scores = self.model.predict(model_input, batch_size=self.batch_size)
-            return np.asarray(scores).reshape(-1).tolist()
-        tensors = self._to_tensors(model_input)
-        with torch.no_grad():
-            output = self.model(tensors)
-        if isinstance(output, tuple):
-            output = output[0]
-        return output.detach().cpu().numpy().reshape(-1).tolist()
-
-    def _to_tensors(self, model_input: Dict[str, np.ndarray]) -> Dict[str, torch.Tensor]:
-        if not self.feature_spec or not self.device:
-            raise RuntimeError("Feature spec not loaded")
-        tensors: Dict[str, torch.Tensor] = {}
-        for name, values in model_input.items():
-            if name in self.feature_spec.dense_features:
-                dtype = torch.float32
-            else:
-                dtype = torch.long
-            tensors[name] = torch.as_tensor(values, dtype=dtype, device=self.device)
-        return tensors
-
-    def _group_scores(self, scores: List[float], group_sizes: List[int]) -> List[Any]:
-        if not group_sizes:
-            return []
-        if len(group_sizes) == 1:
-            return scores
-        grouped: List[List[float]] = []
-        cursor = 0
-        for size in group_sizes:
-            grouped.append(scores[cursor : cursor + size])
-            cursor += size
-        return grouped
+        return {"user_id": user_id, "recommendations": recommendations[:top_k]}

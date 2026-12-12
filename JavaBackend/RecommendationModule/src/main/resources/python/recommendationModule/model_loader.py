@@ -1,126 +1,50 @@
+"""Load a local TorchScript artifact or rebuild DeepCTR from a tensor state dict."""
+
 from __future__ import annotations
 
-import json
-import os
+import hashlib
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, Optional
+from pathlib import Path
 
-import numpy as np
 import torch
-from deepctr_torch.inputs import DenseFeat, SparseFeat, VarLenSparseFeat, get_feature_names
-from deepctr_torch import models as deepctr_models
 
+from .features import (
+    FeatureProcessor,
+    FeatureSpec,
+    SequenceFeatureSpec,
+    SparseFeatureSpec,
+    build_vocab_mapping,
+    normalize_sparse,
+)
 
-MODEL_REGISTRY: Dict[str, Any] = {
-    "DeepFM": deepctr_models.DeepFM,
-    "xDeepFM": deepctr_models.xDeepFM,
-    "DIN": deepctr_models.DIN,
-    "WDL": deepctr_models.WDL,
-    "NFM": deepctr_models.NFM,
-    "DCN": deepctr_models.DCN,
-    "AutoInt": deepctr_models.AutoInt,
-    "AFM": deepctr_models.AFM,
-    "FM": deepctr_models.FM,
-    "FNN": deepctr_models.FNN,
-    "DeepCrossing": deepctr_models.DeepCrossing,
+__all__ = [
+    "FeatureProcessor",
+    "FeatureSpec",
+    "ModelBundle",
+    "ModelLoader",
+    "SequenceFeatureSpec",
+    "SparseFeatureSpec",
+    "build_model_from_spec",
+    "file_digest",
+    "score_batch",
+    "build_vocab_mapping",
+    "normalize_sparse",
+]
+
+# DeepCTR 0.3.0 does not export every architecture supported by earlier releases.
+_SUPPORTED_MODELS = {
+    "DeepFM",
+    "xDeepFM",
+    "DIN",
+    "WDL",
+    "NFM",
+    "DCN",
+    "AutoInt",
+    "AFM",
+    "FM",
+    "FNN",
+    "DeepCrossing",
 }
-
-
-def build_vocab_mapping(vocab: Iterable[Any]) -> Dict[str, int]:
-    mapping: Dict[str, int] = {"unknown": 0}
-    for index, value in enumerate(vocab, start=1):
-        mapping[str(value)] = index
-    return mapping
-
-
-@dataclass(frozen=True)
-class SparseFeatureSpec:
-    name: str
-    vocab_size: int
-    vocab: list[Any]
-    embedding_dim: Optional[int] = None
-
-    def build_mapping(self) -> Dict[str, int]:
-        return build_vocab_mapping(self.vocab)
-
-
-@dataclass(frozen=True)
-class SequenceFeatureSpec:
-    name: str
-    vocab_size: int
-    max_len: int
-    vocab: list[Any]
-    embedding_dim: Optional[int] = None
-    combiner: str = "mean"
-    length_name: Optional[str] = None
-
-    def build_mapping(self) -> Dict[str, int]:
-        return build_vocab_mapping(self.vocab)
-
-
-@dataclass(frozen=True)
-class FeatureSpec:
-    model: str
-    embedding_dim: int
-    sparse_features: Dict[str, SparseFeatureSpec]
-    dense_features: list[str]
-    sequence_features: Dict[str, SequenceFeatureSpec]
-    feature_order: list[str]
-    label: Optional[str]
-    task: str
-    model_params: Dict[str, Any]
-
-    @classmethod
-    def from_json(cls, path: str) -> "FeatureSpec":
-        """Load feature specifications from a JSON file generated during training."""
-        if not os.path.exists(path):
-            raise FileNotFoundError(f"feature_spec.json not found: {path}")
-        with open(path, "r", encoding="utf-8") as handle:
-            payload = json.load(handle)
-        sparse_features: Dict[str, SparseFeatureSpec] = {}
-        for name, spec in payload.get("sparse_features", {}).items():
-            sparse_features[name] = SparseFeatureSpec(
-                name=name,
-                vocab_size=int(spec["vocab_size"]),
-                vocab=list(spec.get("vocab", [])),
-                embedding_dim=spec.get("embedding_dim"),
-            )
-        sequence_features: Dict[str, SequenceFeatureSpec] = {}
-        sequence_payload = payload.get("sequence_features", {})
-        if isinstance(sequence_payload, list):
-            for item in sequence_payload:
-                name = item["name"]
-                sequence_features[name] = SequenceFeatureSpec(
-                    name=name,
-                    vocab_size=int(item["vocab_size"]),
-                    max_len=int(item["max_len"]),
-                    vocab=list(item.get("vocab", [])),
-                    embedding_dim=item.get("embedding_dim"),
-                    combiner=item.get("combiner", "mean"),
-                    length_name=item.get("length_name"),
-                )
-        else:
-            for name, spec in sequence_payload.items():
-                sequence_features[name] = SequenceFeatureSpec(
-                    name=name,
-                    vocab_size=int(spec["vocab_size"]),
-                    max_len=int(spec["max_len"]),
-                    vocab=list(spec.get("vocab", [])),
-                    embedding_dim=spec.get("embedding_dim"),
-                    combiner=spec.get("combiner", "mean"),
-                    length_name=spec.get("length_name"),
-                )
-        return cls(
-            model=payload.get("model", "DeepFM"),
-            embedding_dim=int(payload.get("embedding_dim", 8)),
-            sparse_features=sparse_features,
-            dense_features=list(payload.get("dense_features", [])),
-            sequence_features=sequence_features,
-            feature_order=list(payload.get("feature_order", [])),
-            label=payload.get("label"),
-            task=payload.get("task", "regression"),
-            model_params=dict(payload.get("model_params", {})),
-        )
 
 
 @dataclass(frozen=True)
@@ -131,142 +55,121 @@ class ModelBundle:
     device: torch.device
 
 
-class FeatureProcessor:
-    def __init__(
-        self,
-        feature_spec: FeatureSpec,
-        feature_name_map: Optional[Dict[str, str]] = None,
-        feature_names: Optional[list[str]] = None,
-    ):
-        self.feature_spec = feature_spec
-        self.feature_name_map = feature_name_map or {}
-        self.sparse_mappings = {
-            name: spec.build_mapping() for name, spec in feature_spec.sparse_features.items()
-        }
-        self.sequence_mappings = {
-            name: spec.build_mapping() for name, spec in feature_spec.sequence_features.items()
-        }
-        self.sequence_lengths = {
-            name: spec.length_name
-            for name, spec in feature_spec.sequence_features.items()
-            if spec.length_name
-        }
-        self.feature_names = feature_names or feature_spec.feature_order
+def build_model_from_spec(
+    feature_spec: FeatureSpec, device: torch.device | str
+) -> tuple[torch.nn.Module, list[str]]:
+    """Build training and inference columns in the declared tensor order."""
+    # A scripted model needs only PyTorch. DeepCTR also starts a version check at import.
+    from deepctr_torch import models
+    from deepctr_torch.inputs import DenseFeat, SparseFeat, VarLenSparseFeat
 
-    def normalize_row(self, row: Dict[str, Any]) -> Dict[str, Any]:
-        """Apply feature name mapping to a single input feature row."""
-        normalized: Dict[str, Any] = {}
-        for key, value in row.items():
-            mapped = self.feature_name_map.get(key, key)
-            normalized[mapped] = value
-        return normalized
+    name = feature_spec.model
+    model_class = getattr(models, name, None) if name in _SUPPORTED_MODELS else None
+    if model_class is None:
+        raise ValueError(f"Unsupported model type: {name}")
 
-    def build_model_input(self, rows: Iterable[Dict[str, Any]]) -> Dict[str, np.ndarray]:
-        """Convert structured feature rows into model-ready numpy inputs."""
-        if not self.feature_names:
-            raise ValueError("Feature order is empty; provide feature_names in FeatureSpec.")
-        normalized_rows = [self.normalize_row(row) for row in rows]
-        if not normalized_rows:
-            return {}
-        prepared_rows: list[Dict[str, Any]] = []
-        for row in normalized_rows:
-            prepared = dict(row)
-            for name, spec in self.feature_spec.sequence_features.items():
-                mapping = self.sequence_mappings[name]
-                values = prepared.get(name, []) or []
-                if not isinstance(values, list):
-                    values = [values]
-                encoded = [int(mapping.get(str(val), 0)) for val in values][: spec.max_len]
-                padded = encoded + [0] * (spec.max_len - len(encoded))
-                prepared[name] = padded
-                if spec.length_name and spec.length_name not in prepared:
-                    prepared[spec.length_name] = len(encoded)
-            prepared_rows.append(prepared)
-        outputs: Dict[str, list[Any]] = {name: [] for name in self.feature_names}
-        for row in prepared_rows:
-            for name in self.feature_names:
-                if name in self.feature_spec.sparse_features:
-                    mapping = self.sparse_mappings[name]
-                    value = row.get(name, "unknown")
-                    lookup = "unknown" if value is None else str(value)
-                    outputs[name].append(int(mapping.get(lookup, 0)))
-                elif name in self.feature_spec.dense_features:
-                    value = row.get(name, 0.0)
-                    outputs[name].append(float(value))
-                elif name in self.feature_spec.sequence_features:
-                    outputs[name].append(row.get(name, []))
-                elif name in self.sequence_lengths.values():
-                    outputs[name].append(int(row.get(name, 0)))
-                else:
-                    outputs[name].append(row.get(name, 0))
-        return {name: np.asarray(values) for name, values in outputs.items()}
+    def sparse_column(spec: SparseFeatureSpec | SequenceFeatureSpec) -> SparseFeat:
+        return SparseFeat(
+            spec.name,
+            vocabulary_size=spec.vocab_size,
+            embedding_dim=spec.embedding_dim or feature_spec.embedding_dim,
+        )
+
+    # DeepCTR derives its input indices from linear columns followed by DNN-only
+    # sequences. Sequence length columns are inserted by VarLenSparseFeat.
+    linear_columns, dnn_columns = [], []
+    for column in feature_spec.feature_order:
+        if column in feature_spec.sparse_features:
+            feature = sparse_column(feature_spec.sparse_features[column])
+        elif column in feature_spec.dense_features:
+            feature = DenseFeat(column, 1)
+        elif column in feature_spec.sequence_features:
+            seq = feature_spec.sequence_features[column]
+            dnn_columns.append(
+                VarLenSparseFeat(
+                    sparse_column(seq),
+                    maxlen=seq.max_len,
+                    combiner=seq.combiner,
+                    length_name=seq.length_name,
+                )
+            )
+            continue
+        else:
+            continue
+        linear_columns.append(feature)
+        dnn_columns.append(feature)
+
+    params = dict(feature_spec.model_params)
+    params.setdefault("task", feature_spec.task)
+    params["device"] = str(device)
+    if name == "DIN":
+        model = model_class(dnn_columns, **params)
+    else:
+        model = model_class(linear_columns, dnn_columns, **params)
+    names = list(model.feature_index)
+    if names != feature_spec.feature_order:
+        raise ValueError("DeepCTR feature indices do not match feature_order")
+    return model, names
+
+
+def file_digest(stream) -> str:
+    """Compute SHA-256 without loading the entire model or requiring Python 3.11."""
+    digest = hashlib.sha256()
+    for block in iter(lambda: stream.read(1024 * 1024), b""):
+        digest.update(block)
+    return digest.hexdigest()
+
+
+@torch.inference_mode()
+def score_batch(model: torch.nn.Module, batch: torch.Tensor) -> torch.Tensor:
+    """Accept (N,) or (N, 1) outputs and validate one finite score per input."""
+    output = model(batch)
+    if isinstance(output, tuple):
+        output = output[0]
+    if output.shape not in ((len(batch),), (len(batch), 1)):
+        raise ValueError("Expected one score per input row")
+    scores = output.reshape(-1).to(device="cpu", dtype=torch.float32)
+    if not torch.isfinite(scores).all():
+        raise ValueError("Model returned non-finite scores")
+    return scores
 
 
 class ModelLoader:
-    def __init__(self, feature_spec_path: Optional[str] = None, device: Optional[str] = None):
+    def __init__(
+        self,
+        feature_spec_path: str | Path | None = None,
+        device: str | torch.device | None = None,
+    ):
         self.feature_spec_path = feature_spec_path
-        self.device = torch.device(device) if device else self._auto_device()
+        self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
 
-    def load(self, model_path: str) -> ModelBundle:
-        if not os.path.exists(model_path):
-            raise FileNotFoundError(f"Model file not found: {model_path}")
-        artifact = torch.load(model_path, map_location=self.device)
-        feature_spec = self._load_feature_spec(model_path)
-        if isinstance(artifact, torch.nn.Module):
-            model = artifact
-            feature_names = feature_spec.feature_order
-        elif isinstance(artifact, dict):
-            state_dict = artifact.get("state_dict") or artifact.get("model_state_dict") or artifact
-            model, feature_names = build_model_from_spec(feature_spec, self.device)
-            model.load_state_dict(state_dict)
-        else:
-            raise ValueError("Unsupported model artifact format")
-        model.to(self.device)
+    def load(self, model_path: str | Path) -> ModelBundle:
+        """Verify the declared digest, then load local weights or a trusted .pt archive."""
+        path = Path(model_path)
+        spec = FeatureSpec.from_json(self.feature_spec_path or path.with_name("feature_spec.json"))
+        return self.load_with_spec(path, spec)
+
+    def load_with_spec(self, model_path: str | Path, spec: FeatureSpec) -> ModelBundle:
+        """Reuse an already parsed feature contract during evaluation and export."""
+        path = Path(model_path)
+        scripted = path.suffix.lower() == ".pt"
+        checksum = spec.model_sha256 if scripted else spec.weights_sha256
+        if scripted and spec.schema_version == 2 and spec.weights_sha256 and not checksum:
+            raise ValueError("Missing model_sha256. Export TorchScript with the current training spec first.")
+        with path.open("rb") as artifact:
+            if checksum is not None:
+                if file_digest(artifact) != checksum.lower():
+                    raise ValueError(f"SHA-256 mismatch for {path.name}")
+                artifact.seek(0)
+            if scripted:
+                model = torch.jit.load(artifact, map_location=self.device)
+                names = spec.feature_order
+            else:
+                checkpoint = torch.load(artifact, map_location=self.device, weights_only=True)
+                if not isinstance(checkpoint, dict):
+                    raise ValueError("Expected a PyTorch state dict")
+                state = checkpoint.get("state_dict", checkpoint.get("model_state_dict", checkpoint))
+                model, names = build_model_from_spec(spec, self.device)
+                model.load_state_dict(state)
         model.eval()
-        return ModelBundle(model=model, feature_spec=feature_spec, feature_names=feature_names, device=self.device)
-
-    def _load_feature_spec(self, model_path: str) -> FeatureSpec:
-        if self.feature_spec_path:
-            return FeatureSpec.from_json(self.feature_spec_path)
-        default_path = os.path.join(os.path.dirname(model_path), "feature_spec.json")
-        return FeatureSpec.from_json(default_path)
-
-    @staticmethod
-    def _auto_device() -> torch.device:
-        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-
-def build_model_from_spec(feature_spec: FeatureSpec, device: torch.device) -> tuple[torch.nn.Module, list[str]]:
-    """Construct a DeepCTR-Torch model instance from the feature specification."""
-    if feature_spec.model not in MODEL_REGISTRY:
-        raise ValueError(f"Unsupported model type: {feature_spec.model}")
-    linear_columns: list[Any] = []
-    dnn_columns: list[Any] = []
-    for spec in feature_spec.sparse_features.values():
-        embedding_dim = spec.embedding_dim or feature_spec.embedding_dim
-        sparse_feat = SparseFeat(spec.name, vocabulary_size=spec.vocab_size, embedding_dim=embedding_dim)
-        linear_columns.append(sparse_feat)
-        dnn_columns.append(sparse_feat)
-    for name in feature_spec.dense_features:
-        dense_feat = DenseFeat(name, 1)
-        linear_columns.append(dense_feat)
-        dnn_columns.append(dense_feat)
-    for spec in feature_spec.sequence_features.values():
-        embedding_dim = spec.embedding_dim or feature_spec.embedding_dim
-        seq_sparse = SparseFeat(spec.name, vocabulary_size=spec.vocab_size, embedding_dim=embedding_dim)
-        varlen_feat = VarLenSparseFeat(
-            seq_sparse,
-            maxlen=spec.max_len,
-            combiner=spec.combiner,
-            length_name=spec.length_name,
-        )
-        dnn_columns.append(varlen_feat)
-    feature_names = feature_spec.feature_order
-    if not feature_names:
-        feature_names = get_feature_names(linear_columns + dnn_columns)
-    model_params = dict(feature_spec.model_params)
-    model_params.setdefault("task", feature_spec.task)
-    model_params.setdefault("device", device.type)
-    model_class = MODEL_REGISTRY[feature_spec.model]
-    model = model_class(linear_columns, dnn_columns, **model_params)
-    return model, feature_names
+        return ModelBundle(model, spec, names, self.device)
