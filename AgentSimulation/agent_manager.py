@@ -2,17 +2,11 @@
 
 from __future__ import annotations
 
-import time
 import random
-import logging
-from queue import Queue
-from concurrent.futures import ThreadPoolExecutor, Future
-from typing import Optional, Callable
-
-# These will be imported from sibling modules
-# from api_client import AgentApiClient
-# from deepseek_client import DeepSeekClient
-# import db
+import time
+from concurrent.futures import Future, ThreadPoolExecutor
+from queue import Empty, Queue
+from typing import Callable, Optional
 
 
 class AgentManager:
@@ -143,7 +137,7 @@ class AgentManager:
         return {
             "username": username,
             "password": f"pass_{uuid.uuid4().hex[:12]}",
-            "nickname": self._random_nickname(),
+            "nickname": self.random_nickname(),
             "age": age,
             "gender": gender,
             "occupation": occupation,
@@ -196,7 +190,9 @@ class AgentManager:
         self.log_queue.put(msg)
         return agent_id
 
-    def _random_nickname(self) -> str:
+    @staticmethod
+    def random_nickname() -> str:
+        """Pick a display name for generated and manually configured agents."""
         nicknames = [
             "电影迷", "剧荒患者", "追剧达人", "影评小白", "深夜看片人",
             "动画宅", "剧情控", "特效粉", "老片爱好者", "新片猎人",
@@ -393,8 +389,6 @@ class AgentManager:
                              char_ids: list[int],
                              on_agent_done: Optional[Callable] = None):
         """Run one simulation cycle for all agents in parallel via ThreadPoolExecutor."""
-        import db as database
-
         if self._running:
             self.log_queue.put("[WARN] Simulation already running")
             return
@@ -631,12 +625,23 @@ class AgentManager:
         # 利用 Future 对象的 .done() 状态进行并发判断
         return all(f.done() for f in self._futures)
 
+    def finish_completed_cycle(self) -> bool:
+        """Release a completed pool once, without requesting a stop."""
+        if not self._running or not self.are_all_tasks_done():
+            return False
+        self._running = False
+        if self.executor:
+            self.executor.shutdown(wait=False)
+            self.executor = None
+        self._futures.clear()
+        return True
+
     def get_logs(self) -> list[str]:
         """Drain all pending log messages."""
         logs = []
         while not self.log_queue.empty():
             try:
                 logs.append(self.log_queue.get_nowait())
-            except:
+            except Empty:
                 break
         return logs
